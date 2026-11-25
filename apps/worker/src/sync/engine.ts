@@ -155,6 +155,28 @@ async function loadAndPlan(
     sourceStart: r.source_start,
     status: r.status,
   }));
+  // Destination check (ADR 0008 amendment): copies the user deleted are missing from the
+  // destination window; mark them so the planner recreates them. Only on a complete listing.
+  const present = new Set<string>();
+  let destPage: string | undefined;
+  let destPages = 0;
+  let destComplete = true;
+  do {
+    if (++destPages > MAX_SCAN_PAGES) {
+      destComplete = false;
+      break;
+    }
+    const page = await dest.listIds(window, destPage);
+    for (const id of page.ids) present.add(id);
+    destPage = page.next;
+  } while (destPage);
+  if (destComplete) {
+    for (const m of mappings) {
+      if (m.status === "active" && inWindow(m.sourceStart, window) && !present.has(m.destEventId)) {
+        m.status = "dest_deleted";
+      }
+    }
+  }
   const plan = await planOneWay(events, mappings, options);
   return { profile, options, window, source, dest, events, mappings, plan };
 }

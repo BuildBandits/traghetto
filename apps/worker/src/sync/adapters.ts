@@ -11,6 +11,7 @@ import {
   getGoogleSourceEvent,
   googleCopyId,
   googleCopyStatus,
+  listGoogleEventIdsPage,
   listGoogleSourcePage,
   patchGoogleCopy,
 } from "@calendarbridge/provider-google";
@@ -18,6 +19,7 @@ import {
   createMicrosoftCopy,
   deleteMicrosoftCopy,
   getMicrosoftEvent,
+  listMicrosoftEventIdsPage,
   listMicrosoftEventsPage,
   microsoftCopyStatus,
   patchMicrosoftCopy,
@@ -38,6 +40,8 @@ export interface DestAdapter {
   patch(id: string, copy: CopyEvent): Promise<CopyWriteResult>;
   delete(id: string): Promise<void>;
   status(id: string): Promise<"active" | "cancelled" | "missing">;
+  /** Ids of the events currently present in the destination window (one page). */
+  listIds(window: Window, page?: string): Promise<{ ids: string[]; next?: string }>;
   /** Brings back a copy the user deleted; returns its (possibly new) id. */
   recreate(oldId: string, sourceEventId: string, copy: CopyEvent, attempt: string): Promise<string>;
 }
@@ -81,6 +85,10 @@ export function destAdapter(
       patch: (id, copy) => patchGoogleCopy(ctx, calendarId, id, copy),
       delete: (id) => deleteGoogleCopy(ctx, calendarId, id),
       status: (id) => googleCopyStatus(ctx, calendarId, id),
+      async listIds(window, page) {
+        const r = await listGoogleEventIdsPage(ctx, calendarId, window, page);
+        return { ids: r.ids, ...(r.nextPageToken && { next: r.nextPageToken }) };
+      },
       async recreate(oldId, sourceEventId, copy, attempt) {
         const restored = await patchGoogleCopy(ctx, calendarId, oldId, copy, { restore: true });
         if (restored.status === "written") return oldId;
@@ -97,6 +105,10 @@ export function destAdapter(
     patch: (id, copy) => patchMicrosoftCopy(ctx, calendarId, id, copy, timeZone),
     delete: (id) => deleteMicrosoftCopy(ctx, calendarId, id),
     status: (id) => microsoftCopyStatus(ctx, calendarId, id),
+    async listIds(window, page) {
+      const r = await listMicrosoftEventIdsPage(ctx, calendarId, window, page);
+      return { ids: r.ids, ...(r.nextPageUrl && { next: r.nextPageUrl }) };
+    },
     async recreate(oldId, sourceEventId, copy, attempt) {
       const patched = await patchMicrosoftCopy(ctx, calendarId, oldId, copy, timeZone);
       if (patched.status === "written") return oldId;

@@ -41,6 +41,10 @@ function fakes() {
       }
       return Response.json({ items: [...google.values()] });
     }
+    if (url.hostname === "graph.microsoft.com" && url.pathname.endsWith("/calendarView")) {
+      expect(url.pathname).toBe(`/v1.0/me/calendars/${WORK_CAL}/calendarView`);
+      return Response.json({ value: [...graph.keys()].map((id) => ({ id })) });
+    }
     if (url.hostname === "graph.microsoft.com") {
       const m = /^\/v1\.0\/me\/calendars\/([^/]+)\/events(?:\/(.+))?$/.exec(url.pathname)!;
       expect(decodeURIComponent(m[1]!)).toBe(WORK_CAL);
@@ -230,8 +234,7 @@ describe("Google to Microsoft", () => {
     // The user deletes the remaining copy in Outlook; the source changes again.
     fake.graph.clear();
     fake.google.get("a")!.summary = "A3";
-    await run(profile.id); // patch finds the copy gone
-    await run(profile.id); // recreated as a new Outlook event
+    await run(profile.id); // destination check finds the copy gone and recreates it
     expect([...fake.graph.values()].map((e) => e.subject)).toEqual(["A3"]);
     const posts = fake.calls.filter((c) => c.method === "POST");
     expect(posts).toHaveLength(3);

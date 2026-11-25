@@ -330,8 +330,7 @@ describe("one-way run", () => {
     const copyId = [...fake.google.keys()].find((k) => k !== "family-dinner")!;
     fake.google.get(copyId)!.status = "cancelled";
     fake.source.set("a", ev("a", 1, { subject: "Changed" }));
-    await run(profile.id); // patch finds the copy cancelled
-    await run(profile.id); // recreated by restoring it
+    await run(profile.id); // destination check finds it gone and restores it
 
     expect(fake.google.get(copyId)!.status).toBe("confirmed");
     expect(fake.google.get(copyId)!.body.summary).toBe("Changed");
@@ -605,5 +604,28 @@ describe("editing a profile", () => {
       })
     ).json()) as SyncProfileSummary;
     expect(patched).toMatchObject({ name: "Renamed", intervalMinutes: 15, enabled: true });
+  });
+});
+
+describe("destination check", () => {
+  it("restores a deleted copy even when the source did not change", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    const copyId = [...fake.google.keys()][0]!;
+
+    fake.google.get(copyId)!.status = "cancelled"; // the user deletes the copy
+    fake.mutations.length = 0;
+    await run(profile.id);
+    expect(fake.google.get(copyId)!.status).toBe("confirmed");
+    expect(fake.mutations).toEqual([{ method: "PATCH", id: copyId }]);
+
+    // Nothing else to do afterwards.
+    fake.mutations.length = 0;
+    await run(profile.id);
+    expect(fake.mutations).toEqual([]);
   });
 });

@@ -458,3 +458,29 @@ export async function listGoogleEventsPage(
   }
   return { events, ...(body.nextPageToken && { nextPageToken: body.nextPageToken }) };
 }
+
+/** Ids of non-cancelled events in a window (one page). Minimal payload via `fields`. */
+export async function listGoogleEventIdsPage(
+  ctx: ProviderContext,
+  calendarId: string,
+  window: { timeMin: string; timeMax: string },
+  pageToken?: string,
+): Promise<{ ids: string[]; nextPageToken?: string }> {
+  const url = new URL(`${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`);
+  url.searchParams.set("timeMin", window.timeMin);
+  url.searchParams.set("timeMax", window.timeMax);
+  url.searchParams.set("singleEvents", "true");
+  url.searchParams.set("maxResults", "2500");
+  url.searchParams.set("fields", "items(id,status),nextPageToken");
+  if (pageToken) url.searchParams.set("pageToken", pageToken);
+  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
+  if (!res.ok) throw await googleError(res, "Google event id list");
+  const body = (await res.json()) as {
+    items?: { id: string; status?: string }[];
+    nextPageToken?: string;
+  };
+  return {
+    ids: (body.items ?? []).filter((e) => e.status !== "cancelled").map((e) => e.id),
+    ...(body.nextPageToken && { nextPageToken: body.nextPageToken }),
+  };
+}

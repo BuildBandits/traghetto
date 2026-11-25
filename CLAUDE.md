@@ -35,7 +35,8 @@ migrations/      D1 SQL migrations (wrangler d1 migrations)
 docs/            Public architecture docs and ADRs
 ```
 
-Sync engine (in `packages/core`) arrives in 0.3.0.
+Sync planning lives in `packages/core`; run orchestration (scans, budget, writes) in
+`apps/worker/src/sync`.
 
 ## Commands
 

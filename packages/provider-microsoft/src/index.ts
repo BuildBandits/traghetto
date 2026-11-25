@@ -434,3 +434,31 @@ export async function microsoftCopyStatus(
   if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event lookup");
   return "active";
 }
+
+/** Ids of events in a calendar window (one page), for destination checks. */
+export async function listMicrosoftEventIdsPage(
+  ctx: ProviderContext,
+  calendarId: string,
+  window: { timeMin: string; timeMax: string },
+  pageUrl?: string,
+): Promise<{ ids: string[]; nextPageUrl?: string }> {
+  let url = pageUrl;
+  if (url === undefined) {
+    const u = new URL(`${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/calendarView`);
+    u.searchParams.set("startDateTime", window.timeMin);
+    u.searchParams.set("endDateTime", window.timeMax);
+    u.searchParams.set("$select", "id");
+    url = u.toString();
+  } else if (!url.startsWith(`${GRAPH}/`)) {
+    throw new ProviderError("unexpected_error", "Unexpected Graph continuation URL");
+  }
+  const res = await ctx.fetch(url, {
+    headers: { Authorization: `Bearer ${ctx.accessToken}`, Prefer: "odata.maxpagesize=500" },
+  });
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event id list");
+  const body = (await res.json()) as { value: { id: string }[]; "@odata.nextLink"?: string };
+  return {
+    ids: body.value.map((e) => e.id),
+    ...(body["@odata.nextLink"] && { nextPageUrl: body["@odata.nextLink"] }),
+  };
+}
