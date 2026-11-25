@@ -287,6 +287,16 @@ describe("two-way synchronization", () => {
       other_value: JSON.stringify("From family"),
       resolution: "origin_wins",
     });
+    const listed = (await (await app.request("/api/v1/conflicts", { cookie })).json()) as unknown[];
+    expect(listed).toEqual([
+      expect.objectContaining({
+        profileName: "Work and family",
+        field: "subject",
+        originValue: "From work",
+        otherValue: "From family",
+        resolution: "origin_wins",
+      }),
+    ]);
   });
 
   it("propagates deletions both ways", async () => {

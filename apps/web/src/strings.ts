@@ -159,6 +159,20 @@ export const strings = {
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",
     edit: "Edit",
+    twoWay: "Two-way: changes and deletions on either calendar are applied to the other",
+    twoWayNote:
+      "Events already in the other calendar are copied too. Meetings organized by someone else are never changed or deleted. Check the preview before starting.",
+    twoWaySummary: (p: {
+      onA: number;
+      onB: number;
+      nameA: string;
+      nameB: string;
+      updates: number;
+      conflicts: number;
+      same: number;
+    }) =>
+      `Would create ${p.onB} in ${p.nameB} and ${p.onA} in ${p.nameA}, update ${p.updates} pairs (${p.conflicts} conflicts); ${p.same} already in sync.`,
+    newIn: (name: string) => `New in ${name}`,
     interval: "Check for changes",
     editNote:
       "Changing what is copied or the days in the past pauses the profile: show the preview again, then start it. Existing copies are updated to the new settings.",
@@ -179,6 +193,24 @@ export const strings = {
     saveFailed: "Saving failed. Try again.",
     notice: "Set your time zone before starting a sync so copies show the right zone.",
     openSettings: "Open Settings",
+  },
+  conflictsPage: {
+    loadFailed: "Could not load conflicts.",
+    none: "No conflicts so far.",
+    intro:
+      "Shown when the same field changed on both sides between two runs. The side where the event was created wins; the other change is listed here.",
+    kept: "Kept",
+    discarded: "Discarded",
+    free: "free",
+    busy: "busy",
+    fields: {
+      subject: "Subject",
+      start: "Start",
+      end: "End",
+      free: "Free/busy",
+      location: "Location",
+    },
+    resolution: { origin_wins: "resolved automatically", pending: "needs your decision" },
   },
   activity: {
     loadFailed: "Could not load activity.",

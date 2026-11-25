@@ -37,9 +37,11 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
       ),
     );
   }
-  await env.DB.prepare("DELETE FROM sync_runs WHERE started_at < ?")
-    .bind(now - RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000)
-    .run();
+  const cutoff = now - RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sync_runs WHERE started_at < ?").bind(cutoff),
+    env.DB.prepare("DELETE FROM sync_conflicts WHERE created_at < ?").bind(cutoff),
+  ]);
   return results.length;
 }
 

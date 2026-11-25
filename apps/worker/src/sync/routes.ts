@@ -1,5 +1,6 @@
 import { DEFAULT_COPY_OPTIONS, ProviderError } from "@calendarbridge/core";
 import {
+  type ConflictSummary,
   DEFAULT_SYNC_INTERVAL,
   type ProfileSide,
   type SyncJobMessage,
@@ -381,6 +382,37 @@ export const syncRunRoutes = new Hono<AppEnv>().use(requireUser).get("/", async 
       providerCalls: r.provider_calls,
       errorCategory: r.error_category,
       errorMessage: r.error_message,
+    })),
+  );
+});
+
+export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT k.id, k.field, k.origin_value, k.other_value, k.resolution, k.created_at,
+            p.name AS profile_name
+       FROM sync_conflicts k JOIN sync_profiles p ON p.id = k.profile_id
+      WHERE k.user_id = ? ORDER BY k.created_at DESC LIMIT 100`,
+  )
+    .bind(c.var.userId)
+    .all<{
+      id: string;
+      field: ConflictSummary["field"];
+      origin_value: string | null;
+      other_value: string | null;
+      resolution: ConflictSummary["resolution"];
+      created_at: number;
+      profile_name: string;
+    }>();
+  const parse = (v: string | null): unknown => (v === null ? null : JSON.parse(v));
+  return c.json<ConflictSummary[]>(
+    results.map((r) => ({
+      id: r.id,
+      profileName: r.profile_name,
+      field: r.field,
+      originValue: parse(r.origin_value),
+      otherValue: parse(r.other_value),
+      resolution: r.resolution,
+      createdAt: new Date(r.created_at).toISOString(),
     })),
   );
 });

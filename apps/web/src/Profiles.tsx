@@ -5,6 +5,7 @@ import {
   type ProfileOptions,
   type SyncPreview,
   type SyncProfileSummary,
+  type TwoWayPreview,
   DEFAULT_SYNC_INTERVAL,
   SYNC_INTERVAL_PRESETS,
 } from "@calendarbridge/shared";
@@ -307,7 +308,7 @@ function ProfileCard({
   profile: SyncProfileSummary;
   onChange: () => void;
 }) {
-  const [preview, setPreview] = useState<SyncPreview | null>(null);
+  const [preview, setPreview] = useState<SyncPreview | TwoWayPreview | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -330,7 +331,11 @@ function ProfileCard({
     setBusy(true);
     setError(null);
     try {
-      setPreview(await api<SyncPreview>(`/sync-profiles/${p.id}/preview`, { method: "POST" }));
+      setPreview(
+        await api<SyncPreview | TwoWayPreview>(`/sync-profiles/${p.id}/preview`, {
+          method: "POST",
+        }),
+      );
       onChange();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
@@ -348,8 +353,9 @@ function ProfileCard({
         <div>
           <h2 className="text-lg font-semibold">{p.name}</h2>
           <p className="text-sm">
-            {p.source.calendarName} ({t.providerName[p.source.provider]}) →{" "}
-            {p.destination.calendarName} ({t.providerName[p.destination.provider]})
+            {p.source.calendarName} ({t.providerName[p.source.provider]}){" "}
+            {p.direction === "bidirectional" ? "⇄" : "→"} {p.destination.calendarName} (
+            {t.providerName[p.destination.provider]})
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {t.windowLabel(p.windowPastDays, p.windowFutureDays)} · {t.every(p.intervalMinutes)}
@@ -447,7 +453,12 @@ function ProfileCard({
           }}
         />
       )}
-      {preview && <PreviewView preview={preview} />}
+      {preview &&
+        ("createOnA" in preview ? (
+          <TwoWayPreviewView preview={preview} profile={p} />
+        ) : (
+          <PreviewView preview={preview} />
+        ))}
       {duplicates && (
         <DuplicatesView
           profileId={p.id}
@@ -612,6 +623,7 @@ function EditProfile({
   const [prefix, setPrefix] = useState(p.options.subjectPrefix);
   const [skipDeclined, setSkipDeclined] = useState(p.options.skipDeclined);
   const [copyLocation, setCopyLocation] = useState(p.options.copyLocation);
+  const [twoWay, setTwoWay] = useState(p.direction === "bidirectional");
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
@@ -627,6 +639,7 @@ function EditProfile({
         method: "PATCH",
         json: {
           name,
+          direction: twoWay ? "bidirectional" : "a_to_b",
           windowFutureDays: future,
           intervalMinutes: interval,
           ...(past !== p.windowPastDays && { windowPastDays: past }),
@@ -719,6 +732,18 @@ function EditProfile({
         />
         {t.copyLocation}
       </label>
+      <label className="flex items-start gap-2 text-sm md:col-span-2">
+        <input
+          type="checkbox"
+          checked={twoWay}
+          onChange={(e) => setTwoWay(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          {t.twoWay}
+          <span className="block text-xs text-slate-600 dark:text-slate-400">{t.twoWayNote}</span>
+        </span>
+      </label>
       <p className="text-xs md:col-span-2">{t.editNote}</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex gap-2 md:col-span-2">
@@ -728,5 +753,55 @@ function EditProfile({
         </Button>
       </div>
     </form>
+  );
+}
+
+function TwoWayPreviewView({
+  preview,
+  profile,
+}: {
+  preview: TwoWayPreview;
+  profile: SyncProfileSummary;
+}) {
+  const settings = useSettings();
+  const list = (items: TwoWayPreview["sampleOnA"]) => (
+    <ul className="mt-1 max-h-48 list-disc overflow-y-auto pl-5 text-xs">
+      {items.map((s, i) => (
+        <li key={i}>
+          {formatWhen(s.start, settings?.timeZone ?? null)} — {s.subject}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section
+      className="mt-4 rounded bg-slate-50 p-3 text-sm dark:bg-slate-900"
+      aria-label={t.preview}
+    >
+      <p data-testid="preview-summary">
+        {t.twoWaySummary({
+          onA: preview.createOnA,
+          onB: preview.createOnB,
+          nameA: profile.source.calendarName,
+          nameB: profile.destination.calendarName,
+          updates: preview.updates,
+          conflicts: preview.conflicts,
+          same: preview.unchanged,
+        })}
+      </p>
+      {preview.toVerify > 0 && <p className="mt-1">{t.toVerify(preview.toVerify)}</p>}
+      {preview.sampleOnB.length > 0 && (
+        <>
+          <p className="mt-2 font-medium">{t.newIn(profile.destination.calendarName)}</p>
+          {list(preview.sampleOnB)}
+        </>
+      )}
+      {preview.sampleOnA.length > 0 && (
+        <>
+          <p className="mt-2 font-medium">{t.newIn(profile.source.calendarName)}</p>
+          {list(preview.sampleOnA)}
+        </>
+      )}
+    </section>
   );
 }

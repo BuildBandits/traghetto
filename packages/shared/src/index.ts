@@ -183,3 +183,15 @@ export interface TwoWayPreview {
   sampleOnA: { subject: string; start: string; allDay: boolean }[];
   sampleOnB: { subject: string; start: string; allDay: boolean }[];
 }
+
+/** A same-field conflict resolved by the two-way engine (ADR 0009). */
+export interface ConflictSummary {
+  id: string;
+  profileName: string;
+  field: "subject" | "start" | "end" | "free" | "location";
+  /** Values as stored: strings, booleans, or time keys "d:YYYY-MM-DD" / "t:<epoch ms>". */
+  originValue: unknown;
+  otherValue: unknown;
+  resolution: "origin_wins" | "pending";
+  createdAt: string;
+}
