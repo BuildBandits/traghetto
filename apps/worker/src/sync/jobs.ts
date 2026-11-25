@@ -3,6 +3,7 @@ import { acquireJobLease, releaseJobLease } from "@calendarbridge/database";
 import type { SyncJobMessage } from "@calendarbridge/shared";
 import { type Deps, randomId } from "../context";
 import { type ProfileRow, recordRun, runProfile } from "./engine";
+import { runTwoWay } from "./twoway";
 
 const LEASE_MS = 5 * 60 * 1000;
 const MAX_DISPATCH_PER_TICK = 50;
@@ -70,7 +71,10 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
   }
 
   try {
-    const result = await runProfile(env, deps, profile);
+    const result =
+      profile.direction === "bidirectional"
+        ? await runTwoWay(env, deps, profile)
+        : await runProfile(env, deps, profile);
     await recordRun(env, profile, msg.trigger, now, deps.now(), result);
     await releaseJobLease(
       env.DB,

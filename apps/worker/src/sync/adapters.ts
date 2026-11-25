@@ -14,6 +14,7 @@ import {
   listGoogleEventIdsPage,
   listGoogleSourcePage,
   patchGoogleCopy,
+  patchGoogleFields,
 } from "@calendarbridge/provider-google";
 import {
   createMicrosoftCopy,
@@ -23,6 +24,7 @@ import {
   listMicrosoftEventsPage,
   microsoftCopyStatus,
   patchMicrosoftCopy,
+  patchMicrosoftFields,
 } from "@calendarbridge/provider-microsoft";
 
 type Window = { timeMin: string; timeMax: string };
@@ -40,6 +42,8 @@ export interface DestAdapter {
   patch(id: string, copy: CopyEvent): Promise<CopyWriteResult>;
   delete(id: string): Promise<void>;
   status(id: string): Promise<"active" | "cancelled" | "missing">;
+  /** Updates only the given synchronized fields (two-way writes, also to originals). */
+  patchFields(id: string, fields: Partial<CopyEvent>): Promise<CopyWriteResult>;
   /** Ids of the events currently present in the destination window (one page). */
   listIds(window: Window, page?: string): Promise<{ ids: string[]; next?: string }>;
   /** Brings back a copy the user deleted; returns its (possibly new) id. */
@@ -83,6 +87,7 @@ export function destAdapter(
         return createGoogleCopy(ctx, calendarId, id, copy, { profileId, sourceEventId });
       },
       patch: (id, copy) => patchGoogleCopy(ctx, calendarId, id, copy),
+      patchFields: (id, fields) => patchGoogleFields(ctx, calendarId, id, fields),
       delete: (id) => deleteGoogleCopy(ctx, calendarId, id),
       status: (id) => googleCopyStatus(ctx, calendarId, id),
       async listIds(window, page) {
@@ -103,6 +108,7 @@ export function destAdapter(
     create: (sourceEventId, copy) =>
       createMicrosoftCopy(ctx, calendarId, copy, { profileId, sourceEventId }, timeZone),
     patch: (id, copy) => patchMicrosoftCopy(ctx, calendarId, id, copy, timeZone),
+    patchFields: (id, fields) => patchMicrosoftFields(ctx, calendarId, id, fields, timeZone),
     delete: (id) => deleteMicrosoftCopy(ctx, calendarId, id),
     status: (id) => microsoftCopyStatus(ctx, calendarId, id),
     async listIds(window, page) {

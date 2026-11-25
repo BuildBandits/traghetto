@@ -213,3 +213,29 @@ export function planTwoWay(
   }
   return plan;
 }
+
+/**
+ * A side's event in canonical (origin) form: on the copy side the subject is mapped back, and a
+ * placeholder subject keeps the baseline's subject.
+ */
+export function canonicalFields(
+  mapping: TwoWayMapping,
+  side: Side,
+  event: CalendarEvent,
+  options: CopyOptions,
+): SyncedFields {
+  const f = syncedFields(event, options);
+  if (side === mapping.origin) return f;
+  return { ...f, subject: canonicalSubject(f.subject, options) ?? mapping.baseline.subject };
+}
+
+/** True when a side's event differs from the pair's baseline in any synchronized field. */
+export function changedSinceBaseline(
+  mapping: TwoWayMapping,
+  side: Side,
+  event: CalendarEvent,
+  options: CopyOptions,
+): boolean {
+  const c = canonicalFields(mapping, side, event, options);
+  return FIELDS.some((f) => c[f] !== mapping.baseline[f]);
+}

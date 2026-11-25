@@ -3,6 +3,7 @@ import { type CopyOptions, DEFAULT_COPY_OPTIONS } from "./copy";
 import type { CalendarEvent } from "./model";
 import {
   canonicalSubject,
+  changedSinceBaseline,
   mergePair,
   planTwoWay,
   type SideEvent,
@@ -167,5 +168,15 @@ describe("planTwoWay", () => {
       opts,
     );
     expect(plan.createOnB).toEqual([]);
+  });
+});
+
+describe("changedSinceBaseline", () => {
+  it("compares the copy side in canonical form", () => {
+    const { m, a, b } = pair();
+    expect(changedSinceBaseline(m, "a", a, opts)).toBe(false);
+    expect(changedSinceBaseline(m, "b", b, opts)).toBe(false);
+    expect(changedSinceBaseline(m, "b", { ...b, subject: "[W] Changed" }, opts)).toBe(true);
+    expect(changedSinceBaseline(m, "b", { ...b, start: at(12), end: at(13) }, opts)).toBe(true);
   });
 });

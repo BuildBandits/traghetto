@@ -96,6 +96,7 @@ export interface ProfileSide {
 export interface SyncProfileSummary {
   id: string;
   name: string;
+  direction: "a_to_b" | "b_to_a" | "bidirectional";
   source: ProfileSide;
   destination: ProfileSide;
   windowPastDays: number;
@@ -169,4 +170,16 @@ export interface DuplicateScan {
   pairs: DuplicatePair[];
   /** Copies with no matching pre-existing event. */
   unmatchedCopies: number;
+}
+
+/** Preview of a two-way profile (ADR 0009). */
+export interface TwoWayPreview {
+  createOnA: number;
+  createOnB: number;
+  updates: number;
+  conflicts: number;
+  toVerify: number;
+  unchanged: number;
+  sampleOnA: { subject: string; start: string; allDay: boolean }[];
+  sampleOnB: { subject: string; start: string; allDay: boolean }[];
 }

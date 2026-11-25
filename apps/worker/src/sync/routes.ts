@@ -12,6 +12,7 @@ import { requireUser } from "../auth";
 import { type AppContext, type AppEnv, apiError, parseBody, randomId } from "../context";
 import { adoptDuplicates, MAX_ADOPT_PER_REQUEST, scanDuplicates } from "./duplicates";
 import { type ProfileRow, parseOptions, previewProfile } from "./engine";
+import { previewTwoWay } from "./twoway";
 import { withProfileLease } from "./jobs";
 
 const str = (min: number, max: number) =>
@@ -51,6 +52,7 @@ const CreateBody = z.object({
 });
 
 const UpdateBody = z.object({
+  direction: z.optional(z.enum(["a_to_b", "bidirectional"])),
   name: z.optional(str(1, 100)),
   windowPastDays: z.optional(int(0, 365)),
   windowFutureDays: z.optional(int(1, 365)),
@@ -97,6 +99,7 @@ function summary(r: Row): SyncProfileSummary {
     windowFutureDays: r.window_future_days,
     intervalMinutes: r.sync_interval_minutes,
     options: parseOptions(r.options),
+    direction: r.direction,
     enabled: r.enabled === 1,
     previewedAt: iso(r.previewed_at),
     lastRunAt: iso(r.last_run_at),
@@ -194,13 +197,33 @@ export const profileRoutes = new Hono<AppEnv>()
     const options = body.options
       ? JSON.stringify({ ...parseOptions(row.options), ...body.options })
       : row.options;
-    // Changing what is copied requires a fresh preview before the next enable.
-    const resetPreview = body.options !== undefined || body.windowPastDays !== undefined;
+    const direction = body.direction ?? row.direction;
+    if (direction === "bidirectional" && row.direction !== "bidirectional") {
+      // Two-way writes to both calendars (ADR 0009).
+      const { results } = await c.env.DB.prepare(
+        "SELECT access FROM connections WHERE id IN (?, ?) AND user_id = ?",
+      )
+        .bind(row.a_connection_id, row.b_connection_id, c.var.userId)
+        .all<{ access: string }>();
+      if (results.length !== 2 || results.some((r) => r.access !== "readwrite")) {
+        return apiError(
+          c,
+          400,
+          "invalid_request",
+          "Two-way sync needs both accounts connected with write access",
+        );
+      }
+    }
+    // Changing what is copied, or the direction, requires a fresh preview before the next enable.
+    const resetPreview =
+      body.options !== undefined ||
+      body.windowPastDays !== undefined ||
+      direction !== row.direction;
     await c.env.DB.prepare(
       `UPDATE sync_profiles SET name = ?1, window_past_days = ?2, window_future_days = ?3,
          sync_interval_minutes = ?4, options = ?5, updated_at = ?6,
          previewed_at = CASE WHEN ?7 THEN NULL ELSE previewed_at END,
-         enabled = CASE WHEN ?7 THEN 0 ELSE enabled END
+         enabled = CASE WHEN ?7 THEN 0 ELSE enabled END, direction = ?9
        WHERE id = ?8`,
     )
       .bind(
@@ -212,6 +235,7 @@ export const profileRoutes = new Hono<AppEnv>()
         c.var.deps.now(),
         resetPreview ? 1 : 0,
         row.id,
+        direction,
       )
       .run();
     return c.json(summary((await ownedProfile(c))!));
@@ -227,7 +251,11 @@ export const profileRoutes = new Hono<AppEnv>()
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
     try {
-      return c.json(await previewProfile(c.env, c.var.deps, row));
+      return c.json(
+        row.direction === "bidirectional"
+          ? await previewTwoWay(c.env, c.var.deps, row)
+          : await previewProfile(c.env, c.var.deps, row),
+      );
     } catch (err) {
       if (err instanceof ProviderError) {
         const status = err.category === "authentication_required" ? 409 : 502;

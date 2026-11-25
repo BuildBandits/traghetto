@@ -50,6 +50,7 @@ export async function resetDb() {
   await env.DB.batch(
     [
       "user_settings",
+      "sync_conflicts",
       "sync_runs",
       "event_mappings",
       "sync_jobs",

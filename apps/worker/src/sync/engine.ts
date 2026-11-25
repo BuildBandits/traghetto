@@ -18,13 +18,14 @@ import { type DestAdapter, destAdapter, type SourceAdapter, sourceAdapter } from
 
 /** External calls allowed per run; the Free plan allows 50 per invocation (ADR 0003). */
 export const CALL_BUDGET = 40;
-const MAX_SCAN_PAGES = 15;
+export const MAX_SCAN_PAGES = 15;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ProfileRow {
   id: string;
   user_id: string;
   name: string;
+  direction: "a_to_b" | "b_to_a" | "bidirectional";
   a_connection_id: string;
   a_calendar_id: string;
   b_connection_id: string;
@@ -52,13 +53,13 @@ export function syncWindow(now: number, pastDays: number, futureDays: number) {
   };
 }
 
-function inWindow(start: string, window: { timeMin: string; timeMax: string }): boolean {
+export function inWindow(start: string, window: { timeMin: string; timeMax: string }): boolean {
   // Date-only starts compare as midnight UTC; good enough for a day-granular window.
   const t = Date.parse(start.length === 10 ? `${start}T00:00:00Z` : start);
   return t >= Date.parse(window.timeMin) && t < Date.parse(window.timeMax);
 }
 
-class Budget {
+export class Budget {
   used = 0;
   constructor(readonly max: number) {}
   get left() {
@@ -67,7 +68,7 @@ class Budget {
 }
 
 /** Wraps fetch so every outbound call (including token refreshes) counts against the budget. */
-function countingFetch(deps: Deps, budget: Budget): typeof fetch {
+export function countingFetch(deps: Deps, budget: Budget): typeof fetch {
   return (input, init) => {
     budget.used++;
     return deps.fetch(input, init);
