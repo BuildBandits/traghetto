@@ -1,0 +1,56 @@
+# Free plan analysis
+
+CalendarBridge targets the Cloudflare Workers Free plan for normal personal use. This is an
+engineering requirement to measure, not a guarantee.
+
+Figures checked on 2026-11-25. Always confirm against the official pages:
+
+- <https://developers.cloudflare.com/workers/platform/limits/>
+- <https://developers.cloudflare.com/workers/platform/pricing/>
+- <https://developers.cloudflare.com/d1/platform/limits/>
+- <https://developers.cloudflare.com/queues/platform/limits/>
+- <https://developers.cloudflare.com/durable-objects/platform/pricing/>
+
+## Relevant limits (Workers Free)
+
+| Resource | Limit | Consequence for CalendarBridge |
+|---|---|---|
+| Requests | 100,000 / day | Dashboard + API traffic only; static assets do not count |
+| CPU time | 10 ms per request, per cron run, per queue invocation | JSON parsing of large provider pages must be sliced |
+| External subrequests | 50 per invocation | Hard cap on provider API calls per slice (incl. token refresh) |
+| Cloudflare-service subrequests | 1,000 per invocation | D1 calls per slice |
+| Cron Triggers | 5 per account | One scheduler cron for all profiles |
+| Cron wall-clock | 15 min | Not the bottleneck; CPU is |
+| D1 rows read | 5,000,000 / day | Enforced since 2026-09-01: queries fail when exceeded |
+| D1 rows written | 100,000 / day | Do not write per unchanged event; batch writes |
+| Queues | 10,000 operations / day | Write + read + delete ≈ 3 ops per message |
+| Queue retention | 24 h, fixed on Free | Queue is not a source of truth |
+
+## Estimated baseline (1 user, 1 profile, 5-minute interval)
+
+| Item | Per day | Share of limit |
+|---|---|---|
+| Cron runs | 288 | — |
+| Queue operations | ~864 (288 × 3) | ~9 % |
+| D1 writes (job row + cursor checkpoint, no changes) | ~600–900 | <1 % |
+| D1 reads (due-profile scan + job state) | low thousands | <0.1 % |
+| Provider calls with no changes | 288 × (1 delta call per side + occasional token refresh) | well under 50 per slice |
+
+These are estimates. Milestone 0.9.0 replaces them with measured numbers.
+
+## Design rules that follow
+
+1. One scheduler cron. Profiles are selected by an indexed `next_run_at` query.
+2. Each profile run executes in queue invocations, each with its own budget.
+3. A slice stops at a configurable subrequest budget (default 40 of 50) and checkpoints.
+4. Cursors advance only after changes are durably recorded.
+5. No per-event log rows for unchanged events. Activity is aggregated per run.
+6. Log retention is configurable and enforced by the scheduler.
+7. When a daily budget nears its limit, defer work and lengthen intervals; never switch to paid.
+
+## Open risks
+
+- **10 ms CPU** may be too tight for large initial imports. Mitigation: small page sizes and
+  slicing. Must be measured in 0.3.0.
+- **Free plan queue ops** grow linearly with profiles × frequency. About 10 profiles at 5 minutes
+  reach ~86 % of the daily budget. Document a per-installation profile cap or longer intervals.
