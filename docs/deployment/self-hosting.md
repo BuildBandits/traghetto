@@ -79,6 +79,24 @@ Permissions requested:
 
 `calendar.events.owned` only allows changes in calendars you own.
 
+## Custom domain (optional)
+
+Attach a hostname from a zone in your Cloudflare account once, and pin it as the canonical URL:
+
+```sh
+npx wrangler deploy --domain calendar.example.com
+npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
+```
+
+- The domain stays attached on later `pnpm run deploy` runs; the flag is only needed once.
+- Set `PUBLIC_URL` as a **secret**: plain variables not listed in `wrangler.jsonc` are removed
+  on every deploy.
+- With `PUBLIC_URL` set, sign-in and changes only work on that hostname. The `workers.dev`
+  address still serves the page but refuses sign-in (Origin check).
+- Use a hostname with no existing DNS record. Attaching the zone apex replaces whatever it
+  currently serves.
+- Register the new redirect URIs (shown in the wizard) in both provider consoles.
+
 ## Optional settings
 
 | Name                                             | Type     | Purpose                                                                      |

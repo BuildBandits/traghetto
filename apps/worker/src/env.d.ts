@@ -14,7 +14,10 @@ declare global {
     ENCRYPTION_KEY_ID?: string;
     /** Owner sign-in password (ADR 0006). Required. */
     ADMIN_PASSWORD?: string;
-    /** Canonical public URL, e.g. https://calendar.example.com. Defaults to the request origin. */
+    /**
+     * Canonical public URL, e.g. https://calendar.example.com. Defaults to the request origin.
+     * Set it as a secret so deploys do not remove it.
+     */
     PUBLIC_URL?: string;
     /** Optional overrides for the setup wizard values (ADR 0005). */
     MICROSOFT_CLIENT_ID?: string;
