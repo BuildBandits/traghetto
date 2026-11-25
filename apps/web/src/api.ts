@@ -31,5 +31,7 @@ export async function api<T = void>(
       body?.error.message ?? `Request failed (${res.status})`,
     );
   }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+  // 202 and 204 responses have no body.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
