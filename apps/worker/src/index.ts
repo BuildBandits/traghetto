@@ -1,31 +1,24 @@
+import type { SyncJobMessage } from "@calendarbridge/shared";
 import { createApp } from "./app";
+import type { Deps } from "./context";
+import { dispatchDueProfiles, processSyncMessage } from "./sync/jobs";
 
-const app = createApp({ fetch: (input, init) => fetch(input, init), now: () => Date.now() });
+const deps: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now() };
+const app = createApp(deps);
 
-const handler: ExportedHandler<Env> = {
+const handler: ExportedHandler<Env, SyncJobMessage> = {
   fetch: app.fetch,
 
-  // Central scheduler (ADR 0003). Profile selection and dispatch arrive in 0.3.0.
-  async scheduled(controller) {
-    console.log(
-      JSON.stringify({
-        event: "scheduler_tick",
-        cron: controller.cron,
-        note: "sync not implemented yet; no profiles dispatched",
-      }),
-    );
+  // Central scheduler (ADR 0003): dispatches due profiles to the queue.
+  async scheduled(_controller, env) {
+    const dispatched = await dispatchDueProfiles(env, deps.now());
+    console.log(JSON.stringify({ event: "scheduler_tick", dispatched }));
   },
 
-  // Sync job consumer. Acknowledges without doing work until the engine exists.
-  async queue(batch) {
+  // One bounded run per message (ADR 0008). Errors are recorded, then the message is acked.
+  async queue(batch, env) {
     for (const message of batch.messages) {
-      console.log(
-        JSON.stringify({
-          event: "sync_job_skipped",
-          messageId: message.id,
-          note: "sync not implemented yet",
-        }),
-      );
+      await processSyncMessage(env, deps, message.body);
       message.ack();
     }
   },

@@ -1,0 +1,387 @@
+import {
+  type CalendarEvent,
+  type CopyOptions,
+  DEFAULT_COPY_OPTIONS,
+  exceedsDeleteThreshold,
+  type MappingState,
+  planOneWay,
+  type ProviderContext,
+  ProviderError,
+  startKey,
+  type SyncPlan,
+} from "@calendarbridge/core";
+import {
+  createGoogleCopy,
+  deleteGoogleCopy,
+  googleCopyId,
+  googleCopyStatus,
+  patchGoogleCopy,
+} from "@calendarbridge/provider-google";
+import { getMicrosoftEvent, listMicrosoftEventsPage } from "@calendarbridge/provider-microsoft";
+import type { SyncJobMessage, SyncPreview } from "@calendarbridge/shared";
+import { getAccessToken } from "../connections";
+import { type Deps, randomId } from "../context";
+
+/** External calls allowed per run; the Free plan allows 50 per invocation (ADR 0003). */
+export const CALL_BUDGET = 40;
+const MAX_SCAN_PAGES = 15;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface ProfileRow {
+  id: string;
+  user_id: string;
+  name: string;
+  a_connection_id: string;
+  a_calendar_id: string;
+  b_connection_id: string;
+  b_calendar_id: string;
+  window_past_days: number;
+  window_future_days: number;
+  interval_minutes: number;
+  options: string;
+  enabled: number;
+  previewed_at: number | null;
+  health_status: string;
+  health_reason: string | null;
+}
+
+export function parseOptions(json: string): CopyOptions {
+  return { ...DEFAULT_COPY_OPTIONS, ...(JSON.parse(json) as Partial<CopyOptions>) };
+}
+
+/** Window boundaries at UTC midnight, so the window only moves once a day. */
+export function syncWindow(now: number, pastDays: number, futureDays: number) {
+  const today = Math.floor(now / DAY_MS) * DAY_MS;
+  return {
+    timeMin: new Date(today - pastDays * DAY_MS).toISOString().replace(".000Z", "Z"),
+    timeMax: new Date(today + (futureDays + 1) * DAY_MS).toISOString().replace(".000Z", "Z"),
+  };
+}
+
+function inWindow(start: string, window: { timeMin: string; timeMax: string }): boolean {
+  // Date-only starts compare as midnight UTC; good enough for a day-granular window.
+  const t = Date.parse(start.length === 10 ? `${start}T00:00:00Z` : start);
+  return t >= Date.parse(window.timeMin) && t < Date.parse(window.timeMax);
+}
+
+class Budget {
+  used = 0;
+  constructor(readonly max: number) {}
+  get left() {
+    return this.max - this.used;
+  }
+}
+
+/** Wraps fetch so every outbound call (including token refreshes) counts against the budget. */
+function countingFetch(deps: Deps, budget: Budget): typeof fetch {
+  return (input, init) => {
+    budget.used++;
+    return deps.fetch(input, init);
+  };
+}
+
+interface Loaded {
+  profile: ProfileRow;
+  options: CopyOptions;
+  window: { timeMin: string; timeMax: string };
+  source: ProviderContext;
+  dest: ProviderContext;
+  events: CalendarEvent[];
+  mappings: MappingState[];
+  plan: SyncPlan;
+}
+
+async function loadAndPlan(
+  env: Env,
+  deps: Deps,
+  profile: ProfileRow,
+  budget: Budget,
+): Promise<Loaded> {
+  const options = parseOptions(profile.options);
+  const window = syncWindow(deps.now(), profile.window_past_days, profile.window_future_days);
+  const fetchFn = countingFetch(deps, budget);
+  const counted = { ...deps, fetch: fetchFn };
+  const source: ProviderContext = {
+    accessToken: await getAccessToken(env, counted, profile.a_connection_id, "microsoft"),
+    fetch: fetchFn,
+  };
+  const dest: ProviderContext = {
+    accessToken: await getAccessToken(env, counted, profile.b_connection_id, "google"),
+    fetch: fetchFn,
+  };
+
+  const events: CalendarEvent[] = [];
+  let pageUrl: string | undefined;
+  let pages = 0;
+  do {
+    if (++pages > MAX_SCAN_PAGES) {
+      throw new ProviderError(
+        "unexpected_error",
+        "Source window too large to scan in one run; shorten the window",
+      );
+    }
+    const page = await listMicrosoftEventsPage(source, profile.a_calendar_id, window, pageUrl);
+    events.push(...page.events);
+    pageUrl = page.nextPageUrl;
+  } while (pageUrl);
+
+  const { results } = await env.DB.prepare(
+    `SELECT source_event_id, dest_event_id, content_hash, source_start, status
+       FROM event_mappings WHERE profile_id = ?`,
+  )
+    .bind(profile.id)
+    .all<{
+      source_event_id: string;
+      dest_event_id: string;
+      content_hash: string;
+      source_start: string;
+      status: MappingState["status"];
+    }>();
+  const mappings = results.map((r) => ({
+    sourceEventId: r.source_event_id,
+    destEventId: r.dest_event_id,
+    contentHash: r.content_hash,
+    sourceStart: r.source_start,
+    status: r.status,
+  }));
+  const plan = await planOneWay(events, mappings, options);
+  return { profile, options, window, source, dest, events, mappings, plan };
+}
+
+/** Same plan as a run, without writing anything. Marks the profile as previewed. */
+export async function previewProfile(
+  env: Env,
+  deps: Deps,
+  profile: ProfileRow,
+): Promise<SyncPreview> {
+  const budget = new Budget(Number.MAX_SAFE_INTEGER);
+  const { plan, window, mappings, options } = await loadAndPlan(env, deps, profile, budget);
+  await env.DB.prepare("UPDATE sync_profiles SET previewed_at = ?, updated_at = ? WHERE id = ?")
+    .bind(deps.now(), deps.now(), profile.id)
+    .run();
+  const active = mappings.filter((m) => m.status === "active").length;
+  const possibleDeletes =
+    plan.removals.length + (options.propagateDeletes ? plan.missing.length : 0);
+  return {
+    window,
+    creates: plan.creates.length,
+    updates: plan.updates.length,
+    removals: plan.removals.length,
+    toVerify: plan.missing.length,
+    unchanged: plan.unchanged,
+    skipped: plan.skipped as Record<string, number>,
+    sample: plan.creates
+      .slice()
+      .sort((a, b) => a.sourceStart.localeCompare(b.sourceStart))
+      .slice(0, 50)
+      .map((c) => ({
+        subject: c.copy.subject,
+        start: c.sourceStart,
+        allDay: c.copy.start.kind === "date",
+      })),
+    bulkDeleteGuard: exceedsDeleteThreshold(possibleDeletes, active),
+  };
+}
+
+export interface RunResult {
+  outcome: "succeeded" | "partial" | "failed" | "paused";
+  created: number;
+  updated: number;
+  deleted: number;
+  skipped: number;
+  calls: number;
+  errorCategory?: string;
+}
+
+/** One bounded slice of a one-way run (ADR 0008). Idempotent: a rerun continues the work. */
+export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Promise<RunResult> {
+  const budget = new Budget(CALL_BUDGET);
+  const now = () => deps.now();
+  const result: RunResult = {
+    outcome: "succeeded",
+    created: 0,
+    updated: 0,
+    deleted: 0,
+    skipped: 0,
+    calls: 0,
+  };
+  const loaded = await loadAndPlan(env, deps, profile, budget);
+  const { plan, options, window, source, dest } = loaded;
+  result.skipped = Object.values(plan.skipped).reduce((a, b) => a + (b ?? 0), 0);
+
+  const mappingSql = {
+    setStatus: (sourceId: string, status: MappingState["status"]) =>
+      env.DB.prepare(
+        "UPDATE event_mappings SET status = ?, updated_at = ? WHERE profile_id = ? AND source_event_id = ?",
+      )
+        .bind(status, now(), profile.id, sourceId)
+        .run(),
+    remove: (sourceId: string) =>
+      env.DB.prepare("DELETE FROM event_mappings WHERE profile_id = ? AND source_event_id = ?")
+        .bind(profile.id, sourceId)
+        .run(),
+    upsert: (
+      sourceId: string,
+      destId: string,
+      hash: string,
+      start: string,
+      status: MappingState["status"],
+    ) =>
+      env.DB.prepare(
+        `INSERT INTO event_mappings
+           (profile_id, source_event_id, dest_event_id, content_hash, source_start, status, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+         ON CONFLICT (profile_id, source_event_id) DO UPDATE SET
+           dest_event_id = excluded.dest_event_id, content_hash = excluded.content_hash,
+           source_start = excluded.source_start, status = excluded.status, updated_at = excluded.updated_at`,
+      )
+        .bind(profile.id, sourceId, destId, hash, start, status, now())
+        .run(),
+  };
+
+  // 1. Missing sources: deleted, moved out of the window, or unknown. Never guess.
+  const deletions: MappingState[] = [];
+  let unresolved = 0;
+  for (const m of plan.missing) {
+    if (budget.left < 2) {
+      unresolved++;
+      continue;
+    }
+    const found = await getMicrosoftEvent(source, profile.a_calendar_id, m.sourceEventId);
+    if (!found) deletions.push(m);
+    else if (!inWindow(startKey(found.start), window)) {
+      await mappingSql.setStatus(m.sourceEventId, "out_of_window");
+    } else {
+      // Exists inside the window but was not in the scan: inconsistent read, retry next run.
+      unresolved++;
+    }
+  }
+
+  // 2. Bulk-delete guard, unless the user confirmed this once.
+  const toDelete = [
+    ...plan.removals.map((r) => r.mapping),
+    ...(options.propagateDeletes ? deletions : []),
+  ];
+  const active = loaded.mappings.filter((m) => m.status === "active").length;
+  if (exceedsDeleteThreshold(toDelete.length, active)) {
+    if (profile.health_reason !== "bulk_delete_confirmed") {
+      await env.DB.prepare(
+        `UPDATE sync_profiles SET health_status = 'paused', health_reason = 'bulk_delete_confirmation',
+           updated_at = ? WHERE id = ?`,
+      )
+        .bind(now(), profile.id)
+        .run();
+      return { ...result, outcome: "paused", calls: budget.used };
+    }
+  }
+  if (!options.propagateDeletes) {
+    // Keep the copies; stop tracking sources that are gone.
+    for (const m of deletions) await mappingSql.remove(m.sourceEventId);
+  }
+
+  // 3. Writes, until the budget is spent. Each write is recorded immediately.
+  let pending = 0;
+  for (const m of toDelete) {
+    if (budget.left < 1) {
+      pending++;
+      continue;
+    }
+    await deleteGoogleCopy(dest, profile.b_calendar_id, m.destEventId);
+    await mappingSql.remove(m.sourceEventId);
+    result.deleted++;
+  }
+  for (const u of plan.updates) {
+    if (budget.left < 1) {
+      pending++;
+      continue;
+    }
+    const r = await patchGoogleCopy(dest, profile.b_calendar_id, u.mapping.destEventId, u.copy);
+    if (r.status === "dest_deleted")
+      await mappingSql.setStatus(u.mapping.sourceEventId, "dest_deleted");
+    else
+      await mappingSql.upsert(
+        u.mapping.sourceEventId,
+        u.mapping.destEventId,
+        u.hash,
+        u.sourceStart,
+        "active",
+      );
+    result.updated++;
+  }
+  for (const c of plan.creates) {
+    if (budget.left < 3) {
+      pending++;
+      continue;
+    }
+    const id = await googleCopyId(profile.id, c.sourceEventId);
+    const r = await createGoogleCopy(dest, profile.b_calendar_id, id, c.copy, {
+      profileId: profile.id,
+      sourceEventId: c.sourceEventId,
+    });
+    if (r.status === "exists") {
+      // A previous run created it but did not record the mapping. Adopt it unless the user deleted it.
+      const status = await googleCopyStatus(dest, profile.b_calendar_id, id);
+      if (status !== "active") {
+        await mappingSql.upsert(c.sourceEventId, id, c.hash, c.sourceStart, "dest_deleted");
+        continue;
+      }
+      await patchGoogleCopy(dest, profile.b_calendar_id, id, c.copy);
+    }
+    await mappingSql.upsert(c.sourceEventId, id, c.hash, c.sourceStart, "active");
+    result.created++;
+  }
+
+  result.calls = budget.used;
+  result.outcome = pending > 0 || unresolved > 0 ? "partial" : "succeeded";
+
+  const done = now();
+  await env.DB.prepare(
+    `UPDATE sync_profiles SET last_run_at = ?1,
+       last_success_at = CASE WHEN ?2 THEN ?1 ELSE last_success_at END,
+       health_status = 'healthy',
+       health_reason = CASE WHEN health_reason = 'bulk_delete_confirmed' THEN NULL ELSE health_reason END,
+       updated_at = ?1
+     WHERE id = ?3`,
+  )
+    .bind(done, result.outcome === "succeeded" ? 1 : 0, profile.id)
+    .run();
+
+  if (pending > 0) {
+    await env.SYNC_QUEUE.send({
+      profileId: profile.id,
+      trigger: "continuation",
+    } satisfies SyncJobMessage);
+  }
+  return result;
+}
+
+export async function recordRun(
+  env: Env,
+  profile: ProfileRow,
+  trigger: SyncJobMessage["trigger"],
+  startedAt: number,
+  finishedAt: number,
+  r: RunResult,
+): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO sync_runs (id, profile_id, user_id, trigger, started_at, finished_at, outcome,
+       created, updated, deleted, skipped, provider_calls, error_category)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      randomId(),
+      profile.id,
+      profile.user_id,
+      trigger,
+      startedAt,
+      finishedAt,
+      r.outcome,
+      r.created,
+      r.updated,
+      r.deleted,
+      r.skipped,
+      r.calls,
+      r.errorCategory ?? null,
+    )
+    .run();
+}

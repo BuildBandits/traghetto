@@ -1,0 +1,305 @@
+import { DEFAULT_COPY_OPTIONS, ProviderError } from "@calendarbridge/core";
+import type {
+  ProfileSide,
+  SyncJobMessage,
+  SyncProfileSummary,
+  SyncRunSummary,
+} from "@calendarbridge/shared";
+import { Hono } from "hono";
+import { z } from "zod";
+import { requireUser } from "../auth";
+import { type AppContext, type AppEnv, apiError, parseBody, randomId } from "../context";
+import { type ProfileRow, parseOptions, previewProfile } from "./engine";
+
+const OptionsBody = z
+  .object({
+    copyDescription: z.literal(false), // descriptions are not copied in 0.3.0
+    copyLocation: z.boolean(),
+    privateEvents: z.enum(["busy_placeholder", "copy_subject", "skip"]),
+    privatePlaceholder: z.string().trim().min(1).max(100),
+    skipDeclined: z.boolean(),
+    skipFree: z.boolean(),
+    skipAllDay: z.boolean(),
+    subjectPrefix: z.string().max(50),
+    subjectSuffix: z.string().max(50),
+    propagateDeletes: z.boolean(),
+  })
+  .partial();
+
+const Side = z.object({
+  connectionId: z.string().min(1).max(100),
+  calendarId: z.string().min(1).max(1024),
+  calendarName: z.string().min(1).max(256),
+});
+
+const CreateBody = z.object({
+  name: z.string().trim().min(1).max(100),
+  source: Side,
+  destination: Side,
+  windowPastDays: z.number().int().min(0).max(365).default(15),
+  windowFutureDays: z.number().int().min(1).max(365).default(90),
+  intervalMinutes: z.union([5, 10, 15, 30, 60].map((n) => z.literal(n))).default(5),
+  options: OptionsBody.default({}),
+});
+
+const UpdateBody = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  windowPastDays: z.number().int().min(0).max(365).optional(),
+  windowFutureDays: z.number().int().min(1).max(365).optional(),
+  intervalMinutes: z.union([5, 10, 15, 30, 60].map((n) => z.literal(n))).optional(),
+  options: OptionsBody.optional(),
+});
+
+type Row = ProfileRow & {
+  a_calendar_name: string;
+  b_calendar_name: string;
+  a_provider: "microsoft" | "google";
+  b_provider: "microsoft" | "google";
+  last_run_at: number | null;
+  last_success_at: number | null;
+  next_run_at: number | null;
+};
+
+const SELECT_PROFILE = `SELECT p.*, a.provider AS a_provider, b.provider AS b_provider
+  FROM sync_profiles p
+  JOIN connections a ON a.id = p.a_connection_id
+  JOIN connections b ON b.id = p.b_connection_id`;
+
+const iso = (t: number | null) => (t === null ? null : new Date(t).toISOString());
+
+function summary(r: Row): SyncProfileSummary {
+  const side = (which: "a" | "b"): ProfileSide => ({
+    connectionId: which === "a" ? r.a_connection_id : r.b_connection_id,
+    provider: which === "a" ? r.a_provider : r.b_provider,
+    calendarId: which === "a" ? r.a_calendar_id : r.b_calendar_id,
+    calendarName: which === "a" ? r.a_calendar_name : r.b_calendar_name,
+  });
+  return {
+    id: r.id,
+    name: r.name,
+    source: side("a"),
+    destination: side("b"),
+    windowPastDays: r.window_past_days,
+    windowFutureDays: r.window_future_days,
+    intervalMinutes: r.interval_minutes,
+    options: parseOptions(r.options),
+    enabled: r.enabled === 1,
+    previewedAt: iso(r.previewed_at),
+    lastRunAt: iso(r.last_run_at),
+    lastSuccessAt: iso(r.last_success_at),
+    nextRunAt: iso(r.next_run_at),
+    health: r.health_status as SyncProfileSummary["health"],
+    healthReason: r.health_reason,
+  };
+}
+
+async function ownedProfile(c: AppContext): Promise<Row | null> {
+  return c.env.DB.prepare(`${SELECT_PROFILE} WHERE p.id = ? AND p.user_id = ?`)
+    .bind(c.req.param("id"), c.var.userId)
+    .first<Row>();
+}
+
+export const profileRoutes = new Hono<AppEnv>()
+  .use(requireUser)
+  .get("/", async (c) => {
+    const { results } = await c.env.DB.prepare(
+      `${SELECT_PROFILE} WHERE p.user_id = ? ORDER BY p.created_at`,
+    )
+      .bind(c.var.userId)
+      .all<Row>();
+    return c.json(results.map(summary));
+  })
+  .post("/", async (c) => {
+    const body = await parseBody(c, CreateBody);
+    if (!body) return apiError(c, 400, "invalid_request", "Invalid profile");
+    const conns = await c.env.DB.prepare(
+      "SELECT id, provider, access, status FROM connections WHERE user_id = ? AND id IN (?, ?)",
+    )
+      .bind(c.var.userId, body.source.connectionId, body.destination.connectionId)
+      .all<{ id: string; provider: string; access: string; status: string }>();
+    const src = conns.results.find((x) => x.id === body.source.connectionId);
+    const dst = conns.results.find((x) => x.id === body.destination.connectionId);
+    if (!src || !dst) return apiError(c, 404, "not_found", "Connection not found");
+    // 0.3.0 supports Microsoft 365 -> Google only (ADR 0008).
+    if (src.provider !== "microsoft" || dst.provider !== "google") {
+      return apiError(c, 400, "invalid_request", "Only Microsoft 365 to Google is supported yet");
+    }
+    if (dst.access !== "readwrite") {
+      return apiError(
+        c,
+        400,
+        "invalid_request",
+        "The destination account must be connected with write access",
+      );
+    }
+    const now = c.var.deps.now();
+    const id = randomId();
+    try {
+      await c.env.DB.prepare(
+        `INSERT INTO sync_profiles (id, user_id, name, direction, a_connection_id, a_calendar_id,
+           a_calendar_name, b_connection_id, b_calendar_id, b_calendar_name, window_past_days,
+           window_future_days, interval_minutes, options, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'a_to_b', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)`,
+      )
+        .bind(
+          id,
+          c.var.userId,
+          body.name,
+          body.source.connectionId,
+          body.source.calendarId,
+          body.source.calendarName,
+          body.destination.connectionId,
+          body.destination.calendarId,
+          body.destination.calendarName,
+          body.windowPastDays,
+          body.windowFutureDays,
+          body.intervalMinutes,
+          JSON.stringify({ ...DEFAULT_COPY_OPTIONS, ...body.options }),
+          now,
+        )
+        .run();
+    } catch (err) {
+      if (err instanceof Error && /UNIQUE/.test(err.message)) {
+        return apiError(c, 409, "invalid_request", "A profile for these calendars already exists");
+      }
+      throw err;
+    }
+    const row = await c.env.DB.prepare(`${SELECT_PROFILE} WHERE p.id = ?`).bind(id).first<Row>();
+    return c.json(summary(row!), 201);
+  })
+  .patch("/:id", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    const body = await parseBody(c, UpdateBody);
+    if (!body) return apiError(c, 400, "invalid_request", "Invalid changes");
+    const options = body.options
+      ? JSON.stringify({ ...parseOptions(row.options), ...body.options })
+      : row.options;
+    // Changing what is copied requires a fresh preview before the next enable.
+    const resetPreview = body.options !== undefined || body.windowPastDays !== undefined;
+    await c.env.DB.prepare(
+      `UPDATE sync_profiles SET name = ?1, window_past_days = ?2, window_future_days = ?3,
+         interval_minutes = ?4, options = ?5, updated_at = ?6,
+         previewed_at = CASE WHEN ?7 THEN NULL ELSE previewed_at END,
+         enabled = CASE WHEN ?7 THEN 0 ELSE enabled END
+       WHERE id = ?8`,
+    )
+      .bind(
+        body.name ?? row.name,
+        body.windowPastDays ?? row.window_past_days,
+        body.windowFutureDays ?? row.window_future_days,
+        body.intervalMinutes ?? row.interval_minutes,
+        options,
+        c.var.deps.now(),
+        resetPreview ? 1 : 0,
+        row.id,
+      )
+      .run();
+    return c.json(summary((await ownedProfile(c))!));
+  })
+  .delete("/:id", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    // Copies already created stay in the destination calendar (spec section 20).
+    await c.env.DB.prepare("DELETE FROM sync_profiles WHERE id = ?").bind(row.id).run();
+    return c.body(null, 204);
+  })
+  .post("/:id/preview", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    try {
+      return c.json(await previewProfile(c.env, c.var.deps, row));
+    } catch (err) {
+      if (err instanceof ProviderError) {
+        const status = err.category === "authentication_required" ? 409 : 502;
+        return apiError(c, status, err.category, err.message);
+      }
+      throw err;
+    }
+  })
+  .post("/:id/enable", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    if (!row.previewed_at) {
+      return apiError(c, 409, "invalid_request", "Show the preview before enabling");
+    }
+    await c.env.DB.prepare(
+      `UPDATE sync_profiles SET enabled = 1, health_status = 'unknown', health_reason = NULL,
+         next_run_at = ?1, updated_at = ?1 WHERE id = ?2`,
+    )
+      .bind(c.var.deps.now(), row.id)
+      .run();
+    await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
+    return c.json(summary((await ownedProfile(c))!));
+  })
+  .post("/:id/pause", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    await c.env.DB.prepare("UPDATE sync_profiles SET enabled = 0, updated_at = ? WHERE id = ?")
+      .bind(c.var.deps.now(), row.id)
+      .run();
+    return c.json(summary((await ownedProfile(c))!));
+  })
+  .post("/:id/run", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    if (!row.enabled) return apiError(c, 409, "invalid_request", "Enable the profile first");
+    await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
+    return c.body(null, 202);
+  })
+  .post("/:id/confirm-deletes", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    if (row.health_reason !== "bulk_delete_confirmation") {
+      return apiError(c, 409, "invalid_request", "Nothing to confirm");
+    }
+    // One-shot: the next run may exceed the bulk-delete threshold once.
+    await c.env.DB.prepare(
+      `UPDATE sync_profiles SET health_status = 'unknown', health_reason = 'bulk_delete_confirmed',
+         updated_at = ?1 WHERE id = ?2`,
+    )
+      .bind(c.var.deps.now(), row.id)
+      .run();
+    await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
+    return c.json(summary((await ownedProfile(c))!));
+  });
+
+export const activityRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT r.*, p.name AS profile_name FROM sync_runs r JOIN sync_profiles p ON p.id = r.profile_id
+      WHERE r.user_id = ? ORDER BY r.started_at DESC LIMIT 100`,
+  )
+    .bind(c.var.userId)
+    .all<{
+      id: string;
+      profile_id: string;
+      profile_name: string;
+      trigger: SyncRunSummary["trigger"];
+      started_at: number;
+      finished_at: number | null;
+      outcome: SyncRunSummary["outcome"];
+      created: number;
+      updated: number;
+      deleted: number;
+      skipped: number;
+      provider_calls: number;
+      error_category: string | null;
+    }>();
+  return c.json<SyncRunSummary[]>(
+    results.map((r) => ({
+      id: r.id,
+      profileId: r.profile_id,
+      profileName: r.profile_name,
+      trigger: r.trigger,
+      startedAt: new Date(r.started_at).toISOString(),
+      finishedAt: iso(r.finished_at),
+      outcome: r.outcome,
+      created: r.created,
+      updated: r.updated,
+      deleted: r.deleted,
+      skipped: r.skipped,
+      providerCalls: r.provider_calls,
+      errorCategory: r.error_category,
+    })),
+  );
+});

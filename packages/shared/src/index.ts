@@ -67,3 +67,78 @@ export interface CalendarSummary {
   canWrite: boolean;
   timeZone?: string;
 }
+
+/** Copy options as stored per profile (mirrors CopyOptions in core). */
+export interface ProfileOptions {
+  copyDescription: boolean;
+  copyLocation: boolean;
+  privateEvents: "busy_placeholder" | "copy_subject" | "skip";
+  privatePlaceholder: string;
+  skipDeclined: boolean;
+  skipFree: boolean;
+  skipAllDay: boolean;
+  subjectPrefix: string;
+  subjectSuffix: string;
+  propagateDeletes: boolean;
+}
+
+export interface ProfileSide {
+  connectionId: string;
+  provider: ProviderId;
+  calendarId: string;
+  calendarName: string;
+}
+
+export interface SyncProfileSummary {
+  id: string;
+  name: string;
+  source: ProfileSide;
+  destination: ProfileSide;
+  windowPastDays: number;
+  windowFutureDays: number;
+  intervalMinutes: number;
+  options: ProfileOptions;
+  enabled: boolean;
+  previewedAt: string | null;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  nextRunAt: string | null;
+  health: "unknown" | "healthy" | "degraded" | "reauth_required" | "paused";
+  healthReason: string | null;
+}
+
+export interface SyncPreview {
+  window: { timeMin: string; timeMax: string };
+  creates: number;
+  updates: number;
+  removals: number;
+  /** Copies whose source is gone from the window; checked individually during a real run. */
+  toVerify: number;
+  unchanged: number;
+  skipped: Record<string, number>;
+  /** Up to 50 events that would be created, in start order. */
+  sample: { subject: string; start: string; allDay: boolean }[];
+  /** True if applying now would trip the bulk-delete guard. */
+  bulkDeleteGuard: boolean;
+}
+
+export interface SyncRunSummary {
+  id: string;
+  profileId: string;
+  profileName: string;
+  trigger: "schedule" | "manual" | "continuation";
+  startedAt: string;
+  finishedAt: string | null;
+  outcome: "succeeded" | "partial" | "failed" | "paused" | null;
+  created: number;
+  updated: number;
+  deleted: number;
+  skipped: number;
+  providerCalls: number;
+  errorCategory: string | null;
+}
+
+export interface SyncJobMessage {
+  profileId: string;
+  trigger: "schedule" | "manual" | "continuation";
+}

@@ -1,0 +1,408 @@
+import type {
+  CalendarSummary,
+  ConnectionSummary,
+  ProfileOptions,
+  SyncPreview,
+  SyncProfileSummary,
+} from "@calendarbridge/shared";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { api, ApiRequestError } from "./api";
+import { strings } from "./strings";
+import { Button, Card, ErrorText, inputClass } from "./ui";
+
+const t = strings.profiles;
+
+export function Profiles() {
+  const [profiles, setProfiles] = useState<SyncProfileSummary[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api<SyncProfileSummary[]>("/sync-profiles")
+      .then(setProfiles)
+      .catch(() => setError(t.loadFailed));
+  }, []);
+  useEffect(load, [load]);
+
+  if (error) return <ErrorText>{error}</ErrorText>;
+  if (!profiles) return <p>{strings.loading}</p>;
+
+  return (
+    <div className="space-y-4">
+      {profiles.map((p) => (
+        <ProfileCard key={p.id} profile={p} onChange={load} />
+      ))}
+      {profiles.length === 0 && !creating && <p className="text-sm">{t.none}</p>}
+      {creating ? (
+        <CreateProfile
+          onCancel={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            load();
+          }}
+        />
+      ) : (
+        <Button onClick={() => setCreating(true)}>{t.create}</Button>
+      )}
+    </div>
+  );
+}
+
+function useCalendars(connectionId: string) {
+  const [calendars, setCalendars] = useState<CalendarSummary[] | null>(null);
+  useEffect(() => {
+    setCalendars(null);
+    if (!connectionId) return;
+    api<CalendarSummary[]>(`/connections/${connectionId}/calendars`)
+      .then(setCalendars)
+      .catch(() => setCalendars([]));
+  }, [connectionId]);
+  return calendars;
+}
+
+function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
+  const [connections, setConnections] = useState<ConnectionSummary[]>([]);
+  const [sourceConn, setSourceConn] = useState("");
+  const [destConn, setDestConn] = useState("");
+  const [sourceCal, setSourceCal] = useState("");
+  const [destCal, setDestCal] = useState("");
+  const [name, setName] = useState<string>(t.defaultName);
+  const [past, setPast] = useState(15);
+  const [future, setFuture] = useState(90);
+  const [privateEvents, setPrivateEvents] =
+    useState<ProfileOptions["privateEvents"]>("busy_placeholder");
+  const [copyLocation, setCopyLocation] = useState(false);
+  const [skipDeclined, setSkipDeclined] = useState(true);
+  const [prefix, setPrefix] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<ConnectionSummary[]>("/connections").then((list) => {
+      const active = list.filter((c) => c.status === "active");
+      setConnections(active);
+      setSourceConn(active.find((c) => c.provider === "microsoft")?.id ?? "");
+      setDestConn(
+        active.find((c) => c.provider === "google" && c.access === "readwrite")?.id ?? "",
+      );
+    });
+  }, []);
+  const sourceCals = useCalendars(sourceConn);
+  const destCals = useCalendars(destConn)?.filter((c) => c.canWrite) ?? null;
+
+  useEffect(() => {
+    if (sourceCals && !sourceCal) setSourceCal(sourceCals.find((c) => c.isPrimary)?.id ?? "");
+  }, [sourceCals, sourceCal]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const src = sourceCals?.find((c) => c.id === sourceCal);
+    const dst = destCals?.find((c) => c.id === destCal);
+    if (!src || !dst) return setError(t.pickCalendars);
+    try {
+      await api("/sync-profiles", {
+        method: "POST",
+        json: {
+          name,
+          source: { connectionId: sourceConn, calendarId: src.id, calendarName: src.name },
+          destination: { connectionId: destConn, calendarId: dst.id, calendarName: dst.name },
+          windowPastDays: past,
+          windowFutureDays: future,
+          options: { privateEvents, copyLocation, skipDeclined, subjectPrefix: prefix },
+        },
+      });
+      onCreated();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.createFailed);
+    }
+  };
+
+  const label = (c: ConnectionSummary) => `${c.email ?? c.displayName ?? c.id}`;
+  const microsoft = connections.filter((c) => c.provider === "microsoft");
+  const google = connections.filter((c) => c.provider === "google" && c.access === "readwrite");
+
+  return (
+    <Card>
+      <h2 className="mb-3 text-lg font-semibold">{t.create}</h2>
+      {(microsoft.length === 0 || google.length === 0) && (
+        <p className="mb-3 text-sm">{t.needAccounts}</p>
+      )}
+      <form onSubmit={submit} className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm md:col-span-2">
+          {t.name}
+          <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+        </label>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t.source}</legend>
+          <select
+            aria-label={t.sourceAccount}
+            value={sourceConn}
+            onChange={(e) => setSourceConn(e.target.value)}
+            className={inputClass}
+          >
+            {microsoft.map((c) => (
+              <option key={c.id} value={c.id}>
+                Microsoft 365 · {label(c)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t.sourceCalendar}
+            value={sourceCal}
+            onChange={(e) => setSourceCal(e.target.value)}
+            className={inputClass}
+          >
+            <option value="">{sourceCals ? t.chooseCalendar : strings.loading}</option>
+            {sourceCals?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t.destination}</legend>
+          <select
+            aria-label={t.destinationAccount}
+            value={destConn}
+            onChange={(e) => setDestConn(e.target.value)}
+            className={inputClass}
+          >
+            {google.map((c) => (
+              <option key={c.id} value={c.id}>
+                Google · {label(c)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t.destinationCalendar}
+            value={destCal}
+            onChange={(e) => setDestCal(e.target.value)}
+            className={inputClass}
+          >
+            <option value="">{destCals ? t.chooseCalendar : strings.loading}</option>
+            {destCals?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </fieldset>
+        <label className="block text-sm">
+          {t.pastDays}
+          <input
+            type="number"
+            min={0}
+            max={365}
+            value={past}
+            onChange={(e) => setPast(Number(e.target.value))}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          {t.futureDays}
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={future}
+            onChange={(e) => setFuture(Number(e.target.value))}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          {t.privateEvents}
+          <select
+            value={privateEvents}
+            onChange={(e) => setPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
+            className={inputClass}
+          >
+            <option value="busy_placeholder">{t.privateBusy}</option>
+            <option value="skip">{t.privateSkip}</option>
+            <option value="copy_subject">{t.privateCopy}</option>
+          </select>
+        </label>
+        <label className="block text-sm">
+          {t.prefix}
+          <input
+            value={prefix}
+            placeholder="[Work] "
+            onChange={(e) => setPrefix(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={skipDeclined}
+            onChange={(e) => setSkipDeclined(e.target.checked)}
+          />
+          {t.skipDeclined}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={copyLocation}
+            onChange={(e) => setCopyLocation(e.target.checked)}
+          />
+          {t.copyLocation}
+        </label>
+        <p className="text-xs text-slate-600 md:col-span-2 dark:text-slate-400">
+          {t.occurrencesNote}
+        </p>
+        {error && <ErrorText>{error}</ErrorText>}
+        <div className="flex gap-2 md:col-span-2">
+          <Button type="submit">{t.save}</Button>
+          <Button variant="secondary" onClick={onCancel}>
+            {strings.setup.cancel}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function ProfileCard({
+  profile: p,
+  onChange,
+}: {
+  profile: SyncProfileSummary;
+  onChange: () => void;
+}) {
+  const [preview, setPreview] = useState<SyncPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const act = async (path: string, method = "POST") => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/sync-profiles/${p.id}${path}`, { method });
+      onChange();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runPreview = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setPreview(await api<SyncPreview>(`/sync-profiles/${p.id}/preview`, { method: "POST" }));
+      onChange();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">{p.name}</h2>
+          <p className="text-sm">
+            {p.source.calendarName} (Microsoft 365) → {p.destination.calendarName} (Google)
+          </p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {t.windowLabel(p.windowPastDays, p.windowFutureDays)} · {t.every(p.intervalMinutes)}
+          </p>
+        </div>
+        <span
+          data-testid="profile-status"
+          className="rounded bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800"
+        >
+          {p.enabled ? t.health[p.health] : t.disabled}
+        </span>
+      </div>
+
+      {p.healthReason === "bulk_delete_confirmation" && (
+        <div role="alert" className="mt-3 rounded border border-amber-400 p-3 text-sm">
+          <p>{t.bulkDelete}</p>
+          <div className="mt-2 flex gap-2">
+            <Button variant="danger" disabled={busy} onClick={() => act("/confirm-deletes")}>
+              {t.confirmDeletes}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => act("/pause")}>
+              {t.pause}
+            </Button>
+          </div>
+        </div>
+      )}
+      {p.enabled && p.healthReason && p.healthReason !== "bulk_delete_confirmation" && (
+        <ErrorText>{t.problem(p.healthReason)}</ErrorText>
+      )}
+
+      <dl className="mt-3 grid grid-cols-2 gap-1 text-xs md:grid-cols-3">
+        <dt className="text-slate-600 dark:text-slate-400">{t.lastRun}</dt>
+        <dd className="md:col-span-2">{when(p.lastRunAt)}</dd>
+        <dt className="text-slate-600 dark:text-slate-400">{t.lastSuccess}</dt>
+        <dd className="md:col-span-2">{when(p.lastSuccessAt)}</dd>
+      </dl>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={busy} onClick={runPreview}>
+          {t.preview}
+        </Button>
+        {p.enabled ? (
+          <>
+            <Button variant="secondary" disabled={busy} onClick={() => act("/run")}>
+              {t.runNow}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => act("/pause")}>
+              {t.pause}
+            </Button>
+          </>
+        ) : (
+          <Button disabled={busy || !p.previewedAt} onClick={() => act("/enable")}>
+            {t.enable}
+          </Button>
+        )}
+        <Button variant="danger" disabled={busy} onClick={() => act("", "DELETE")}>
+          {t.delete}
+        </Button>
+      </div>
+      {!p.enabled && !p.previewedAt && <p className="mt-2 text-xs">{t.previewFirst}</p>}
+      {error && <ErrorText>{error}</ErrorText>}
+      {preview && <PreviewView preview={preview} />}
+    </Card>
+  );
+}
+
+function PreviewView({ preview }: { preview: SyncPreview }) {
+  const skipped = Object.entries(preview.skipped);
+  return (
+    <section
+      className="mt-4 rounded bg-slate-50 p-3 text-sm dark:bg-slate-900"
+      aria-label={t.preview}
+    >
+      <p data-testid="preview-summary">
+        {t.previewSummary(preview.creates, preview.updates, preview.removals, preview.unchanged)}
+      </p>
+      {preview.toVerify > 0 && <p className="mt-1">{t.toVerify(preview.toVerify)}</p>}
+      {skipped.length > 0 && (
+        <p className="mt-1 text-xs">
+          {t.skipped}:{" "}
+          {skipped
+            .map(([k, v]) => `${t.skipReasons[k as keyof typeof t.skipReasons] ?? k} ${v}`)
+            .join(", ")}
+        </p>
+      )}
+      {preview.bulkDeleteGuard && <ErrorText>{t.previewBulk}</ErrorText>}
+      {preview.sample.length > 0 && (
+        <ul className="mt-2 max-h-64 list-disc overflow-y-auto pl-5 text-xs">
+          {preview.sample.map((s, i) => (
+            <li key={i}>
+              {s.allDay ? s.start : new Date(s.start).toLocaleString()} — {s.subject}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

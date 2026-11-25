@@ -8,6 +8,7 @@ import { type AppEnv, apiError, type Deps } from "./context";
 import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
 import { setupRoutes } from "./setup";
+import { activityRoutes, profileRoutes } from "./sync/routes";
 
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>().basePath("/api");
@@ -43,6 +44,8 @@ export function createApp(deps: Deps) {
   app.route("/v1/setup", setupRoutes);
   app.route("/v1/connections", connectionRoutes);
   app.route("/v1/oauth", oauthCallbackRoutes);
+  app.route("/v1/sync-profiles", profileRoutes);
+  app.route("/v1/activity", activityRoutes);
 
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));
 

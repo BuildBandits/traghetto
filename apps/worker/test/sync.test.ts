@@ -1,0 +1,449 @@
+import { createSecretBox } from "@calendarbridge/security";
+import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@calendarbridge/shared";
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import { dispatchDueProfiles, processSyncMessage } from "../src/sync/jobs";
+import { login, resetDb, testApp } from "./helpers";
+
+// Fixed clock: 2026-11-25T10:00:00Z. Window -15/+90 days.
+const NOW = Date.UTC(2026, 10, 25, 10);
+const WORK_CAL = "work-cal";
+const FAMILY_CAL = "family-cal";
+
+interface SourceEvent {
+  id: string;
+  subject: string;
+  start: string; // UTC, Graph format without offset
+  end: string;
+  isAllDay?: boolean;
+  sensitivity?: string;
+  isCancelled?: boolean;
+  showAs?: string;
+  responseStatus?: { response: string };
+}
+
+/** In-memory Microsoft Graph (source) and Google Calendar (destination). */
+function fakeProviders() {
+  const source = new Map<string, SourceEvent>();
+  const google = new Map<string, { status: string; body: Record<string, unknown> }>();
+  const mutations: { method: string; id: string }[] = [];
+  let pageSize = 100;
+
+  const handler = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const req = new Request(input, init);
+    const url = new URL(req.url);
+
+    if (url.hostname === "graph.microsoft.com") {
+      const single = /^\/v1\.0\/me\/events\/(.+)$/.exec(url.pathname);
+      if (single) {
+        const e = source.get(decodeURIComponent(single[1]!));
+        return e ? Response.json(graph(e)) : new Response("", { status: 404 });
+      }
+      expect(url.pathname).toBe(`/v1.0/me/calendars/${WORK_CAL}/calendarView`);
+      const min = Date.parse(url.searchParams.get("startDateTime")!);
+      const max = Date.parse(url.searchParams.get("endDateTime")!);
+      const all = [...source.values()].filter((e) => {
+        const t = Date.parse(`${e.start}Z`);
+        return t >= min && t < max;
+      });
+      const skip = Number(url.searchParams.get("$skip") ?? 0);
+      const page = all.slice(skip, skip + pageSize);
+      const next = new URL(url);
+      next.searchParams.set("$skip", String(skip + pageSize));
+      return Response.json({
+        value: page.map(graph),
+        ...(skip + pageSize < all.length && { "@odata.nextLink": next.toString() }),
+      });
+    }
+
+    if (url.hostname === "www.googleapis.com") {
+      expect(url.searchParams.get("sendUpdates") ?? "none").toBe("none");
+      const m = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/(.+))?$/.exec(url.pathname)!;
+      expect(decodeURIComponent(m[1]!)).toBe(FAMILY_CAL);
+      const id = m[2] && decodeURIComponent(m[2]);
+      if (req.method === "POST") {
+        const body = (await req.json()) as Record<string, unknown>;
+        mutations.push({ method: "POST", id: body.id as string });
+        if (google.has(body.id as string)) return new Response("", { status: 409 });
+        google.set(body.id as string, { status: "confirmed", body });
+        return Response.json(body);
+      }
+      const existing = id ? google.get(id) : undefined;
+      if (req.method === "GET") {
+        return existing
+          ? Response.json({ status: existing.status })
+          : new Response("", { status: 404 });
+      }
+      mutations.push({ method: req.method, id: id! });
+      if (!existing) return new Response("", { status: 404 });
+      if (req.method === "PATCH") {
+        Object.assign(existing.body, await req.json());
+        return Response.json({ ...existing.body, status: existing.status });
+      }
+      if (req.method === "DELETE") {
+        existing.status = "cancelled";
+        return new Response(null, { status: 204 });
+      }
+    }
+    throw new Error(`Unexpected request ${req.method} ${req.url}`);
+  };
+
+  const graph = (e: SourceEvent) => ({
+    id: e.id,
+    subject: e.subject,
+    start: { dateTime: `${e.start}.0000000`, timeZone: "UTC" },
+    end: { dateTime: `${e.end}.0000000`, timeZone: "UTC" },
+    isAllDay: e.isAllDay ?? false,
+    isCancelled: e.isCancelled ?? false,
+    showAs: e.showAs ?? "busy",
+    sensitivity: e.sensitivity ?? "normal",
+    type: "singleInstance",
+    responseStatus: e.responseStatus ?? { response: "accepted" },
+  });
+
+  const activeCopies = () =>
+    [...google.values()].filter((g) => g.status !== "cancelled").map((g) => g.body);
+
+  return {
+    source,
+    google,
+    mutations,
+    activeCopies,
+    fetch: handler as typeof fetch,
+    setPageSize: (n: number) => (pageSize = n),
+  };
+}
+
+const ev = (id: string, day: number, over: Partial<SourceEvent> = {}): SourceEvent => {
+  const d = new Date(NOW + day * 86_400_000).toISOString().slice(0, 10);
+  return { id, subject: `Meeting ${id}`, start: `${d}T09:00:00`, end: `${d}T10:00:00`, ...over };
+};
+
+async function seedConnections(): Promise<{ app: ReturnType<typeof testApp>; cookie: string }> {
+  const fake = currentFake!;
+  const app = testApp(fake.fetch, () => NOW);
+  const cookie = await login(app);
+  const userId = (
+    (await (await app.request("/api/v1/me", { cookie })).json()) as { userId: string }
+  ).userId;
+  const box = await createSecretBox(env.ENCRYPTION_KEY!, "k1");
+  for (const [id, provider, access] of [
+    ["conn-ms", "microsoft", "read"],
+    ["conn-g", "google", "readwrite"],
+  ] as const) {
+    const aad = `oauth_tokens:${id}`;
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO connections (id, user_id, provider, provider_subject, access, granted_scopes, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, '', ?, ?)`,
+      ).bind(id, userId, provider, `sub-${id}`, access, NOW, NOW),
+      env.DB.prepare(
+        `INSERT INTO oauth_tokens (connection_id, refresh_token, access_token, access_expires_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).bind(
+        id,
+        await box.encrypt("rt", "oauth-token", aad),
+        await box.encrypt(`at-${id}`, "oauth-token", aad),
+        NOW + 3_600_000,
+        NOW,
+      ),
+    ]);
+  }
+  return { app, cookie };
+}
+
+let currentFake: ReturnType<typeof fakeProviders> | undefined;
+
+async function createProfile(
+  app: ReturnType<typeof testApp>,
+  cookie: string,
+  options: Record<string, unknown> = {},
+): Promise<SyncProfileSummary> {
+  const res = await app.request("/api/v1/sync-profiles", {
+    method: "POST",
+    cookie,
+    json: {
+      name: "Work to family",
+      source: { connectionId: "conn-ms", calendarId: WORK_CAL, calendarName: "Calendar" },
+      destination: { connectionId: "conn-g", calendarId: FAMILY_CAL, calendarName: "Family" },
+      options,
+    },
+  });
+  expect(res.status).toBe(201);
+  return (await res.json()) as SyncProfileSummary;
+}
+
+function run(profileId: string, queue: SyncJobMessage[] = []) {
+  const fakeEnv = { ...env, SYNC_QUEUE: { send: async (m: SyncJobMessage) => void queue.push(m) } };
+  return processSyncMessage(
+    fakeEnv as unknown as Env,
+    { fetch: currentFake!.fetch, now: () => NOW },
+    {
+      profileId,
+      trigger: "manual",
+    },
+  );
+}
+
+async function enable(app: ReturnType<typeof testApp>, cookie: string, id: string) {
+  expect(
+    (await app.request(`/api/v1/sync-profiles/${id}/preview`, { method: "POST", cookie })).status,
+  ).toBe(200);
+  expect(
+    (await app.request(`/api/v1/sync-profiles/${id}/enable`, { method: "POST", cookie })).status,
+  ).toBe(200);
+}
+
+beforeEach(async () => {
+  await resetDb();
+  currentFake = fakeProviders();
+});
+
+describe("profiles", () => {
+  it("requires a preview before enabling and shows what would be created", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    fake.source.set("p", ev("p", 2, { sensitivity: "private", subject: "Doctor" }));
+    fake.source.set("old", ev("old", -30));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+
+    const early = await app.request(`/api/v1/sync-profiles/${profile.id}/enable`, {
+      method: "POST",
+      cookie,
+    });
+    expect(early.status).toBe(409);
+
+    const preview = (await (
+      await app.request(`/api/v1/sync-profiles/${profile.id}/preview`, { method: "POST", cookie })
+    ).json()) as SyncPreview;
+    expect(preview.window).toEqual({
+      timeMin: "2026-11-10T00:00:00Z",
+      timeMax: "2027-02-24T00:00:00Z",
+    });
+    expect(preview.creates).toBe(2);
+    expect(preview.sample.map((s) => s.subject)).toEqual(["Meeting a", "Busy"]);
+    expect(fake.mutations).toEqual([]);
+  });
+
+  it("rejects a read-only destination and unsupported directions", async () => {
+    const { app, cookie } = await seedConnections();
+    const res = await app.request("/api/v1/sync-profiles", {
+      method: "POST",
+      cookie,
+      json: {
+        name: "x",
+        source: { connectionId: "conn-g", calendarId: "a", calendarName: "a" },
+        destination: { connectionId: "conn-ms", calendarId: "b", calendarName: "b" },
+      },
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("one-way run", () => {
+  it("creates copies once, records mappings and changes nothing on a rerun", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    fake.source.set(
+      "b",
+      ev("b", 3, { isAllDay: true, start: "2026-11-28T00:00:00", end: "2026-11-29T00:00:00" }),
+    );
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+
+    await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(2);
+    const allDay = fake.activeCopies().find((c) => c.summary === "Meeting b")!;
+    expect(allDay.start).toEqual({ date: "2026-11-28" });
+    expect(allDay.end).toEqual({ date: "2026-11-29" });
+    expect(allDay).not.toHaveProperty("attendees");
+
+    fake.mutations.length = 0;
+    await run(profile.id);
+    expect(fake.mutations).toEqual([]);
+
+    const runs = await env.DB.prepare(
+      "SELECT outcome, created FROM sync_runs ORDER BY started_at",
+    ).all();
+    expect(runs.results.map((r) => r.outcome)).toEqual(["succeeded", "succeeded"]);
+  });
+
+  it("updates a moved event and deletes a copy whose source was deleted", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    fake.source.set("b", ev("b", 2));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+
+    fake.source.set("a", ev("a", 1, { subject: "Moved" }));
+    fake.source.delete("b");
+    await run(profile.id);
+    expect(fake.activeCopies().map((c) => c.summary)).toEqual(["Moved"]);
+  });
+
+  it("leaves a copy alone when its source moved outside the window", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+
+    fake.source.set("a", ev("a", 200)); // outside +90
+    fake.mutations.length = 0;
+    await run(profile.id);
+    expect(fake.mutations).toEqual([]);
+    expect(fake.activeCopies()).toHaveLength(1);
+    expect(
+      await env.DB.prepare("SELECT status FROM event_mappings WHERE source_event_id = 'a'").first(
+        "status",
+      ),
+    ).toBe("out_of_window");
+  });
+
+  it("never recreates a copy the user deleted and never touches unmapped events", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    fake.google.set("family-dinner", { status: "confirmed", body: { summary: "Family dinner" } });
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+
+    // The user deletes the copy in Google, then the source changes.
+    const copyId = [...fake.google.keys()].find((k) => k !== "family-dinner")!;
+    fake.google.get(copyId)!.status = "cancelled";
+    fake.source.set("a", ev("a", 1, { subject: "Changed" }));
+    await run(profile.id);
+    await run(profile.id);
+
+    expect(fake.google.get(copyId)!.status).toBe("cancelled");
+    expect(fake.mutations.filter((m) => m.method === "POST")).toHaveLength(1);
+    expect(fake.mutations.some((m) => m.id === "family-dinner")).toBe(false);
+    expect(fake.google.get("family-dinner")!.status).toBe("confirmed");
+  });
+
+  it("removes the copy when the meeting is declined, and keeps private details out", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1, { sensitivity: "private", subject: "Therapy" }));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    expect(fake.activeCopies().map((c) => c.summary)).toEqual(["Busy"]);
+
+    fake.source.set("a", ev("a", 1, { responseStatus: { response: "declined" } }));
+    await run(profile.id);
+    expect(fake.activeCopies()).toEqual([]);
+  });
+
+  it("adopts a copy created by an interrupted run instead of duplicating it", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    // Simulate a lost mapping write.
+    await env.DB.prepare("DELETE FROM event_mappings").run();
+    await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(1);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM event_mappings").first("n")).toBe(1);
+  });
+
+  it("pauses on a bulk delete until the user confirms", async () => {
+    const fake = currentFake!;
+    for (let i = 0; i < 10; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + i));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(10);
+
+    fake.source.clear();
+    await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(10);
+    const paused = (await (
+      await app.request("/api/v1/sync-profiles", { cookie })
+    ).json()) as SyncProfileSummary[];
+    expect(paused[0]).toMatchObject({ health: "paused", healthReason: "bulk_delete_confirmation" });
+
+    const confirm = await app.request(`/api/v1/sync-profiles/${profile.id}/confirm-deletes`, {
+      method: "POST",
+      cookie,
+    });
+    expect(confirm.status).toBe(200);
+    await run(profile.id);
+    expect(fake.activeCopies()).toEqual([]);
+  });
+
+  it("stops at the call budget and enqueues a continuation", async () => {
+    const fake = currentFake!;
+    fake.setPageSize(20);
+    for (let i = 0; i < 60; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 80)));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+
+    const queue: SyncJobMessage[] = [];
+    await run(profile.id, queue);
+    const first = fake.activeCopies().length;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(60);
+    expect(queue).toEqual([{ profileId: profile.id, trigger: "continuation" }]);
+    const runRow = await env.DB.prepare("SELECT outcome, provider_calls FROM sync_runs").first<{
+      outcome: string;
+      provider_calls: number;
+    }>();
+    expect(runRow!.outcome).toBe("partial");
+    expect(runRow!.provider_calls).toBeLessThanOrEqual(40);
+
+    for (let i = 0; i < 5 && queue.length > 0; i++) {
+      queue.length = 0;
+      await run(profile.id, queue);
+    }
+    expect(fake.activeCopies()).toHaveLength(60);
+  });
+
+  it("does not run a paused or disabled profile, and skips when the lease is held", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await run(profile.id); // not enabled
+    expect(fake.mutations).toEqual([]);
+
+    await enable(app, cookie, profile.id);
+    await env.DB.prepare(
+      `INSERT INTO sync_jobs (id, profile_id, user_id, status, lease_owner, lease_expires_at, created_at, updated_at)
+       SELECT 'held', id, user_id, 'running', 'other', ?, 0, 0 FROM sync_profiles`,
+    )
+      .bind(NOW + 60_000)
+      .run();
+    await run(profile.id);
+    expect(fake.mutations).toEqual([]);
+  });
+});
+
+describe("scheduler", () => {
+  it("dispatches enabled, due profiles once per interval", async () => {
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    const sent: unknown[] = [];
+    const fakeEnv = {
+      ...env,
+      SYNC_QUEUE: {
+        sendBatch: async (msgs: { body: unknown }[]) => void sent.push(...msgs.map((m) => m.body)),
+      },
+    } as unknown as Env;
+    expect(await dispatchDueProfiles(fakeEnv, NOW)).toBe(1);
+    expect(sent).toEqual([{ profileId: profile.id, trigger: "schedule" }]);
+    expect(await dispatchDueProfiles(fakeEnv, NOW + 60_000)).toBe(0);
+    expect(await dispatchDueProfiles(fakeEnv, NOW + 5 * 60_000)).toBe(1);
+  });
+});

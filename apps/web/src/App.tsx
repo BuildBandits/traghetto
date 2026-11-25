@@ -1,8 +1,10 @@
 import type { HealthResponse } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { Accounts } from "./Accounts";
+import { Activity } from "./Activity";
 import { Gate } from "./Gate";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
+import { Profiles } from "./Profiles";
 import { strings } from "./strings";
 import { Button } from "./ui";
 
@@ -135,7 +137,9 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           </>
         )}
         {page.key === "accounts" && <Accounts />}
-        {page.key !== "overview" && page.key !== "accounts" && (
+        {page.key === "profiles" && <Profiles />}
+        {page.key === "activity" && <Activity />}
+        {(page.key === "conflicts" || page.key === "settings") && (
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             {strings.notImplemented}
           </p>

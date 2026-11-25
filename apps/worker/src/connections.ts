@@ -17,7 +17,15 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { z } from "zod";
 import { currentSession, requireUser, SESSION_COOKIE } from "./auth";
-import { type AppContext, type AppEnv, apiError, appOrigin, parseBody, randomId } from "./context";
+import {
+  type AppContext,
+  type AppEnv,
+  apiError,
+  appOrigin,
+  type Deps,
+  parseBody,
+  randomId,
+} from "./context";
 import { getOAuthClient, secretBox } from "./instance";
 
 const OAUTH_TRANSACTION_TTL_MS = 10 * 60 * 1000;
@@ -171,7 +179,7 @@ export const connectionRoutes = new Hono<AppEnv>()
       return apiError(c, 409, "authentication_required", "Reconnect this account first");
     }
     try {
-      const accessToken = await getAccessToken(c, conn.id, conn.provider);
+      const accessToken = await getAccessToken(c.env, c.var.deps, conn.id, conn.provider);
       const calendars = await listCalendarsFor[conn.provider]({
         accessToken,
         fetch: c.var.deps.fetch,
@@ -289,6 +297,14 @@ export const oauthCallbackRoutes = new Hono<AppEnv>().get("/:provider/callback",
         now,
       ),
     ]);
+    // Profiles waiting for this account to reconnect can run again.
+    await c.env.DB.prepare(
+      `UPDATE sync_profiles SET health_status = 'unknown', health_reason = NULL, updated_at = ?1
+        WHERE user_id = ?2 AND health_status = 'reauth_required'
+          AND (a_connection_id = ?3 OR b_connection_id = ?3)`,
+    )
+      .bind(now, session.userId, connectionId)
+      .run();
     return accountsRedirect(c, { connected: provider.data });
   } catch (err) {
     return fail(err instanceof ProviderError ? err.category : "unexpected_error");
@@ -300,12 +316,12 @@ export const oauthCallbackRoutes = new Hono<AppEnv>().get("/:provider/callback",
  * never refresh the same connection at once (ADR 0004).
  */
 export async function getAccessToken(
-  c: AppContext,
+  env: Env,
+  deps: Deps,
   connectionId: string,
   provider: ProviderId,
 ): Promise<string> {
-  const { env } = c;
-  const now = c.var.deps.now();
+  const now = deps.now();
   const box = await secretBox(env);
   const aad = tokenAad(connectionId);
   const row = await env.DB.prepare(
@@ -340,11 +356,7 @@ export async function getAccessToken(
   if (!resolved) throw new ProviderError("authorization_denied", "OAuth client is not set up");
   try {
     const refreshToken = await box.decrypt(row.refresh_token, "oauth-token", aad);
-    const tokens = await adapters[provider].refresh(
-      c.var.deps.fetch,
-      resolved.client,
-      refreshToken,
-    );
+    const tokens = await adapters[provider].refresh(deps.fetch, resolved.client, refreshToken);
     await env.DB.prepare(
       `UPDATE oauth_tokens SET access_token = ?1, access_expires_at = ?2,
          refresh_token = COALESCE(?3, refresh_token), refresh_lease_owner = NULL,
@@ -368,6 +380,13 @@ export async function getAccessToken(
     )
       .bind(connectionId, owner)
       .run();
+    if (err instanceof ReauthRequiredError) {
+      await env.DB.prepare(
+        "UPDATE connections SET status = 'reauth_required', updated_at = ? WHERE id = ?",
+      )
+        .bind(now, connectionId)
+        .run();
+    }
     throw err;
   }
 }

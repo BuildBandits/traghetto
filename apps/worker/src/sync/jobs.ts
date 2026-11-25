@@ -1,0 +1,116 @@
+import { ProviderError } from "@calendarbridge/core";
+import { acquireJobLease, releaseJobLease } from "@calendarbridge/database";
+import type { SyncJobMessage } from "@calendarbridge/shared";
+import { type Deps, randomId } from "../context";
+import { type ProfileRow, recordRun, runProfile } from "./engine";
+
+const LEASE_MS = 5 * 60 * 1000;
+const MAX_DISPATCH_PER_TICK = 50;
+const RUN_RETENTION_DAYS = 30;
+const BACKOFF_MINUTES = 30;
+
+/** Central scheduler (ADR 0003): one queue message per due profile. */
+export async function dispatchDueProfiles(env: Env, now: number): Promise<number> {
+  const { results } = await env.DB.prepare(
+    `SELECT id, interval_minutes FROM sync_profiles
+      WHERE enabled = 1 AND health_status NOT IN ('paused', 'reauth_required')
+        AND (next_run_at IS NULL OR next_run_at <= ?)
+      ORDER BY next_run_at LIMIT ?`,
+  )
+    .bind(now, MAX_DISPATCH_PER_TICK)
+    .all<{ id: string; interval_minutes: number }>();
+
+  if (results.length > 0) {
+    await env.SYNC_QUEUE.sendBatch(
+      results.map((p) => ({
+        body: { profileId: p.id, trigger: "schedule" } satisfies SyncJobMessage,
+      })),
+    );
+    // Claim the slot now so the next tick does not dispatch the same profile again.
+    await env.DB.batch(
+      results.map((p) =>
+        env.DB.prepare("UPDATE sync_profiles SET next_run_at = ? WHERE id = ?").bind(
+          now + p.interval_minutes * 60_000,
+          p.id,
+        ),
+      ),
+    );
+  }
+  await env.DB.prepare("DELETE FROM sync_runs WHERE started_at < ?")
+    .bind(now - RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000)
+    .run();
+  return results.length;
+}
+
+/** Runs one profile under a lease. Never throws for provider errors: they are recorded. */
+export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessage): Promise<void> {
+  const now = deps.now();
+  const profile = await env.DB.prepare("SELECT * FROM sync_profiles WHERE id = ?")
+    .bind(msg.profileId)
+    .first<ProfileRow>();
+  if (!profile || !profile.enabled || profile.health_status === "paused") return;
+
+  // One active job per profile (unique partial index); reuse it if it exists.
+  await env.DB.prepare(
+    `INSERT INTO sync_jobs (id, profile_id, user_id, status, created_at, updated_at)
+     VALUES (?1, ?2, ?3, 'queued', ?4, ?4) ON CONFLICT DO NOTHING`,
+  )
+    .bind(randomId(), profile.id, profile.user_id, now)
+    .run();
+  const job = await env.DB.prepare(
+    "SELECT id FROM sync_jobs WHERE profile_id = ? AND status IN ('queued', 'running', 'deferred')",
+  )
+    .bind(profile.id)
+    .first<{ id: string }>();
+  if (!job) return;
+  const owner = randomId();
+  if (!(await acquireJobLease(env.DB, job.id, owner, now, LEASE_MS))) {
+    console.log(JSON.stringify({ event: "sync_skipped_locked", profileId: profile.id }));
+    return;
+  }
+
+  try {
+    const result = await runProfile(env, deps, profile);
+    await recordRun(env, profile, msg.trigger, now, deps.now(), result);
+    await releaseJobLease(
+      env.DB,
+      job.id,
+      owner,
+      deps.now(),
+      result.outcome === "partial" ? "deferred" : "succeeded",
+    );
+    console.log(JSON.stringify({ event: "sync_run", profileId: profile.id, ...result }));
+  } catch (err) {
+    const category = err instanceof ProviderError ? err.category : "unexpected_error";
+    const health = category === "authentication_required" ? "reauth_required" : "degraded";
+    const retryAt =
+      category === "rate_limited" || category === "provider_unavailable"
+        ? deps.now() + BACKOFF_MINUTES * 60_000
+        : null;
+    await env.DB.prepare(
+      `UPDATE sync_profiles SET health_status = ?1, health_reason = ?2, last_run_at = ?3,
+         next_run_at = COALESCE(?4, next_run_at), updated_at = ?3 WHERE id = ?5`,
+    )
+      .bind(health, category, deps.now(), retryAt, profile.id)
+      .run();
+    await recordRun(env, profile, msg.trigger, now, deps.now(), {
+      outcome: "failed",
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      skipped: 0,
+      calls: 0,
+      errorCategory: category,
+    });
+    await releaseJobLease(env.DB, job.id, owner, deps.now(), "failed");
+    // Message only: provider errors never contain tokens (see requestToken).
+    console.warn(
+      JSON.stringify({
+        event: "sync_failed",
+        profileId: profile.id,
+        category,
+        message: err instanceof Error ? err.message : "unknown",
+      }),
+    );
+  }
+}
