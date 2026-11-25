@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { copyHash, DEFAULT_COPY_OPTIONS, toCopy } from "./copy";
+import type { CalendarEvent } from "./model";
+import { exceedsDeleteThreshold, type MappingState, planOneWay } from "./plan";
+
+function ev(id: string, over: Partial<CalendarEvent> = {}): CalendarEvent {
+  return {
+    provider: "microsoft",
+    calendarId: "work",
+    id,
+    kind: "single",
+    subject: `Meeting ${id}`,
+    start: { kind: "dateTime", dateTime: "2026-12-01T09:00:00Z", timeZone: "UTC" },
+    end: { kind: "dateTime", dateTime: "2026-12-01T10:00:00Z", timeZone: "UTC" },
+    availability: "busy",
+    visibility: "default",
+    cancelled: false,
+    ...over,
+  };
+}
+
+async function mappingFor(e: CalendarEvent, status: MappingState["status"] = "active") {
+  const r = toCopy(e, DEFAULT_COPY_OPTIONS);
+  if (!("copy" in r)) throw new Error("not copyable");
+  return {
+    sourceEventId: e.id,
+    destEventId: `dest-${e.id}`,
+    contentHash: await copyHash(r.copy),
+    sourceStart: "2026-12-01T09:00:00Z",
+    status,
+  } satisfies MappingState;
+}
+
+describe("toCopy privacy defaults", () => {
+  it("copies subject and times only", () => {
+    const r = toCopy(ev("a", { location: "Room 1", description: "secret" }), DEFAULT_COPY_OPTIONS);
+    expect(r).toEqual({
+      copy: {
+        subject: "Meeting a",
+        start: { kind: "dateTime", dateTime: "2026-12-01T09:00:00Z", timeZone: "UTC" },
+        end: { kind: "dateTime", dateTime: "2026-12-01T10:00:00Z", timeZone: "UTC" },
+        free: false,
+      },
+    });
+  });
+
+  it("replaces private and confidential subjects with a placeholder", () => {
+    for (const visibility of ["private", "confidential"] as const) {
+      const r = toCopy(ev("a", { visibility, location: "x" }), {
+        ...DEFAULT_COPY_OPTIONS,
+        copyLocation: true,
+      });
+      expect(r).toMatchObject({ copy: { subject: "Busy" } });
+      expect(r).not.toHaveProperty("copy.location");
+    }
+  });
+
+  it("skips cancelled, declined and series masters; keeps free time as free", () => {
+    expect(toCopy(ev("a", { cancelled: true }), DEFAULT_COPY_OPTIONS)).toEqual({
+      skip: "cancelled",
+    });
+    expect(toCopy(ev("a", { myResponse: "declined" }), DEFAULT_COPY_OPTIONS)).toEqual({
+      skip: "declined",
+    });
+    expect(toCopy(ev("a", { kind: "series_master" }), DEFAULT_COPY_OPTIONS)).toEqual({
+      skip: "series_master",
+    });
+    expect(toCopy(ev("a", { availability: "free" }), DEFAULT_COPY_OPTIONS)).toMatchObject({
+      copy: { free: true },
+    });
+  });
+
+  it("applies prefix and suffix", () => {
+    const r = toCopy(ev("a"), {
+      ...DEFAULT_COPY_OPTIONS,
+      subjectPrefix: "[W] ",
+      subjectSuffix: "!",
+    });
+    expect(r).toMatchObject({ copy: { subject: "[W] Meeting a!" } });
+  });
+});
+
+describe("planOneWay", () => {
+  it("creates unmapped events and leaves unchanged copies alone", async () => {
+    const a = ev("a");
+    const plan = await planOneWay([a, ev("b")], [await mappingFor(a)], DEFAULT_COPY_OPTIONS);
+    expect(plan.creates.map((c) => c.sourceEventId)).toEqual(["b"]);
+    expect(plan.unchanged).toBe(1);
+    expect(plan.updates).toEqual([]);
+  });
+
+  it("updates when the written fields change, not otherwise", async () => {
+    const a = ev("a");
+    const m = await mappingFor(a);
+    const moved = ev("a", {
+      start: { kind: "dateTime", dateTime: "2026-12-01T11:00:00Z", timeZone: "UTC" },
+    });
+    expect((await planOneWay([moved], [m], DEFAULT_COPY_OPTIONS)).updates).toHaveLength(1);
+    // A change in a field that is not copied (location) causes no write.
+    const relocated = ev("a", { location: "Elsewhere" });
+    expect((await planOneWay([relocated], [m], DEFAULT_COPY_OPTIONS)).unchanged).toBe(1);
+  });
+
+  it("removes a mapped copy when its source becomes cancelled or declined", async () => {
+    const a = ev("a");
+    const plan = await planOneWay(
+      [ev("a", { myResponse: "declined" })],
+      [await mappingFor(a)],
+      DEFAULT_COPY_OPTIONS,
+    );
+    expect(plan.removals).toEqual([
+      { mapping: expect.objectContaining({ sourceEventId: "a" }), reason: "declined" },
+    ]);
+  });
+
+  it("never recreates a copy the user deleted", async () => {
+    const a = ev("a", { subject: "changed" });
+    const plan = await planOneWay(
+      [a],
+      [await mappingFor(ev("a"), "dest_deleted")],
+      DEFAULT_COPY_OPTIONS,
+    );
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([]);
+    expect(plan.skipped.dest_deleted).toBe(1);
+  });
+
+  it("reports active copies missing from the scan for individual lookup", async () => {
+    const gone = await mappingFor(ev("gone"));
+    const userDeleted = await mappingFor(ev("x"), "dest_deleted");
+    const plan = await planOneWay([], [gone, userDeleted], DEFAULT_COPY_OPTIONS);
+    expect(plan.missing).toEqual([gone]);
+  });
+
+  it("refreshes a copy that comes back into the window", async () => {
+    const a = ev("a");
+    const plan = await planOneWay(
+      [a],
+      [await mappingFor(a, "out_of_window")],
+      DEFAULT_COPY_OPTIONS,
+    );
+    expect(plan.updates).toHaveLength(1);
+  });
+});
+
+describe("bulk delete guard", () => {
+  it("allows up to max(5, 20 %)", () => {
+    expect(exceedsDeleteThreshold(5, 3)).toBe(false);
+    expect(exceedsDeleteThreshold(6, 3)).toBe(true);
+    expect(exceedsDeleteThreshold(20, 100)).toBe(false);
+    expect(exceedsDeleteThreshold(21, 100)).toBe(true);
+  });
+});
