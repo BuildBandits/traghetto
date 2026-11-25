@@ -125,6 +125,8 @@ export const strings = {
       "The last run would delete many copies at once, so it stopped. Confirm only if you expect this (for example, you cleared or shortened the source calendar).",
     confirmDeletes: "Delete these copies",
     problem: (reason: string) => `Last run problem: ${reason}`,
+    stale: (minutes: number) =>
+      `No synchronization has run for ${minutes} minutes. If this persists, check Activity and the Cloudflare logs.`,
     lastRun: "Last run",
     lastSuccess: "Last complete run",
     preview: "Preview",

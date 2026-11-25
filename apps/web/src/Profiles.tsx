@@ -358,6 +358,7 @@ function ProfileCard({
           </div>
         </div>
       )}
+      {isStale(p) && <ErrorText>{t.stale(staleMinutes(p))}</ErrorText>}
       {p.enabled && p.healthReason && p.healthReason !== "bulk_delete_confirmation" && (
         <ErrorText>{t.problem(p.healthReason)}</ErrorText>
       )}
@@ -478,6 +479,18 @@ function PreviewView({ preview }: { preview: SyncPreview }) {
 }
 
 const ADOPT_BATCH = 30;
+
+/** Minutes since the last run, measured from when the profile was enabled if it never ran. */
+function staleMinutes(p: SyncProfileSummary): number {
+  const last = Date.parse(p.lastRunAt ?? p.nextRunAt ?? "");
+  return Number.isFinite(last) ? Math.floor((Date.now() - last) / 60_000) : 0;
+}
+
+/** An enabled, unpaused profile with no run for 3 intervals (at least 15 minutes). */
+function isStale(p: SyncProfileSummary): boolean {
+  if (!p.enabled || p.health === "paused" || p.health === "reauth_required") return false;
+  return staleMinutes(p) > Math.max(15, p.intervalMinutes * 3);
+}
 
 function DuplicatesView({
   profileId,
