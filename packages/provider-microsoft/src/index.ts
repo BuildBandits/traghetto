@@ -160,6 +160,8 @@ interface GraphEvent {
   type?: "singleInstance" | "occurrence" | "exception" | "seriesMaster";
   seriesMasterId?: string | null;
   location?: { displayName?: string };
+  isOrganizer?: boolean;
+  singleValueExtendedProperties?: { id: string; value: string }[];
   iCalUId?: string;
   lastModifiedDateTime?: string;
   changeKey?: string;
@@ -170,7 +172,7 @@ interface GraphEvent {
 }
 
 const EVENT_FIELDS =
-  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location";
+  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location,isOrganizer";
 
 // Graph returns date-times without offset in the zone named by the Prefer header; we ask for UTC.
 const UTC_HEADERS = (token: string) => ({
@@ -206,6 +208,11 @@ export function fromGraphEvent(calendarId: string, e: GraphEvent): CalendarEvent
     ...(e.seriesMasterId && { seriesId: e.seriesMasterId }),
     subject: e.subject ?? "",
     ...(e.location?.displayName && { location: e.location.displayName }),
+    // Only meetings have another organizer, so isOrganizer alone avoids fetching attendee lists.
+    ...(e.isOrganizer === false && { protectedMeeting: true }),
+    ...(e.singleValueExtendedProperties?.[0]?.value && {
+      copyOf: e.singleValueExtendedProperties[0].value.split(":")[0],
+    }),
     start: time(e.start),
     end: time(e.end),
     availability:
@@ -256,6 +263,7 @@ export async function listMicrosoftEventsPage(
     u.searchParams.set("startDateTime", window.timeMin);
     u.searchParams.set("endDateTime", window.timeMax);
     u.searchParams.set("$select", EVENT_FIELDS);
+    u.searchParams.set("$expand", MARKER_EXPAND);
     url = u.toString();
   } else if (!url.startsWith(`${GRAPH}/`)) {
     throw new ProviderError("unexpected_error", "Unexpected Graph continuation URL");
@@ -277,6 +285,7 @@ export async function getMicrosoftEvent(
 ): Promise<CalendarEvent | null> {
   const url = new URL(`${GRAPH}/me/events/${encodeURIComponent(eventId)}`);
   url.searchParams.set("$select", EVENT_FIELDS);
+  url.searchParams.set("$expand", MARKER_EXPAND);
   const res = await ctx.fetch(url, { headers: UTC_HEADERS(ctx.accessToken) });
   if (res.status === 404) return null;
   if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event lookup");
@@ -288,6 +297,7 @@ export async function getMicrosoftEvent(
  * Lets a retry find a copy whose mapping write was lost.
  */
 const MARKER_PROPERTY = "String {00020329-0000-0000-C000-000000000046} Name CalendarBridgeSource";
+const MARKER_EXPAND = `singleValueExtendedProperties($filter=id eq '${MARKER_PROPERTY}')`;
 
 /** Wall-clock "YYYY-MM-DDTHH:mm:ss" of an instant in an IANA zone. */
 export function wallClock(instant: string, timeZone: string): string {
@@ -461,4 +471,36 @@ export async function listMicrosoftEventIdsPage(
     ids: body.value.map((e) => e.id),
     ...(body["@odata.nextLink"] && { nextPageUrl: body["@odata.nextLink"] }),
   };
+}
+
+/**
+ * Updates only the given synchronized fields of an event (two-way writes to originals).
+ * Never touches body, attendees, reminders or anything else.
+ */
+export async function patchMicrosoftFields(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+  fields: Partial<CopyEvent>,
+  ianaZone: string | undefined,
+): Promise<CopyWriteResult> {
+  const zone =
+    ianaZone ?? (fields.start?.kind === "dateTime" ? fields.start.timeZone : undefined) ?? "UTC";
+  const body: Record<string, unknown> = {};
+  if (fields.subject !== undefined) body.subject = fields.subject;
+  if (fields.start && fields.end) {
+    body.start = graphTime(fields.start, zone);
+    body.end = graphTime(fields.end, zone);
+    body.isAllDay = fields.start.kind === "date";
+  }
+  if (fields.free !== undefined) body.showAs = fields.free ? "free" : "busy";
+  if (fields.location !== undefined) body.location = { displayName: fields.location };
+  const res = await ctx.fetch(calendarEventsUrl(calendarId, id), {
+    method: "PATCH",
+    headers: jsonHeaders(ctx.accessToken),
+    body: JSON.stringify(body),
+  });
+  if (res.status === 404) return { status: "dest_deleted" };
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event update");
+  return { status: "written", id };
 }

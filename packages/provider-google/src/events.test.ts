@@ -6,6 +6,7 @@ import {
   fromGoogleEvent,
   googleCopyId,
   patchGoogleCopy,
+  patchGoogleFields,
 } from "./index";
 
 const copy = {
@@ -128,5 +129,39 @@ describe("Google as a source", () => {
 
   it("ignores working-location entries", () => {
     expect(fromGoogleEvent("fam", { ...base, eventType: "workingLocation" })).toBeNull();
+  });
+});
+
+describe("two-way support (Google)", () => {
+  const base = {
+    id: "g1",
+    summary: "Dinner",
+    start: { dateTime: "2026-12-01T20:00:00+01:00" },
+    end: { dateTime: "2026-12-01T22:00:00+01:00" },
+  };
+
+  it("flags meetings organized by others and reads the copy marker", () => {
+    expect(
+      fromGoogleEvent("fam", {
+        ...base,
+        attendees: [{ self: true }, {}],
+        organizer: { self: false },
+      })?.protectedMeeting,
+    ).toBe(true);
+    expect(
+      fromGoogleEvent("fam", { ...base, attendees: [{ self: true }], organizer: { self: true } }),
+    ).not.toHaveProperty("protectedMeeting");
+    expect(
+      fromGoogleEvent("fam", {
+        ...base,
+        extendedProperties: { private: { calendarbridgeProfile: "profile-1" } },
+      })?.copyOf,
+    ).toBe("profile-1");
+  });
+
+  it("patches only the requested fields of an original", async () => {
+    const fetchFn = queuedFetch([Response.json({ status: "confirmed" })]);
+    await patchGoogleFields({ accessToken: "at", fetch: fetchFn }, "fam", "g1", { free: true });
+    expect(await fetchFn.calls[0]!.json()).toEqual({ transparency: "transparent" });
   });
 });

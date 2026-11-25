@@ -1,6 +1,11 @@
 import { queuedFetch } from "@calendarbridge/core/test-utils";
 import { describe, expect, it } from "vitest";
-import { fromGraphEvent, getMicrosoftEvent, listMicrosoftEventsPage } from "./index";
+import {
+  fromGraphEvent,
+  getMicrosoftEvent,
+  listMicrosoftEventsPage,
+  patchMicrosoftFields,
+} from "./index";
 
 const graphEvent = (over: Record<string, unknown> = {}) => ({
   id: "ev1",
@@ -89,5 +94,35 @@ describe("Microsoft event reading", () => {
     expect(await getMicrosoftEvent(ctx, "cal", "gone")).toBeNull();
     const page = await listMicrosoftEventsPage(ctx, "cal", { timeMin: "a", timeMax: "b" });
     expect(page.nextPageUrl).toContain("$skip=1");
+  });
+});
+
+describe("two-way support", () => {
+  it("flags meetings organized by others and reads the copy marker", () => {
+    expect(
+      fromGraphEvent("cal", graphEvent({ isOrganizer: false }) as never).protectedMeeting,
+    ).toBe(true);
+    expect(fromGraphEvent("cal", graphEvent({ isOrganizer: true }) as never)).not.toHaveProperty(
+      "protectedMeeting",
+    );
+    const copy = fromGraphEvent(
+      "cal",
+      graphEvent({
+        singleValueExtendedProperties: [{ id: "x", value: "profile-1:src-9" }],
+      }) as never,
+    );
+    expect(copy.copyOf).toBe("profile-1");
+  });
+
+  it("patches only the requested fields of an original", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "ev1" })]);
+    await patchMicrosoftFields(
+      { accessToken: "at", fetch: fetchFn },
+      "cal",
+      "ev1",
+      { subject: "New" },
+      "Europe/Rome",
+    );
+    expect(await fetchFn.calls[0]!.json()).toEqual({ subject: "New" });
   });
 });

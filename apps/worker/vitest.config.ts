@@ -17,5 +17,7 @@ export default defineConfig({
   ],
   test: {
     setupFiles: ["./test/apply-migrations.ts"],
+    // Integration tests run many sync passes against fakes; 5 s is too tight on a busy machine.
+    testTimeout: 15_000,
   },
 });

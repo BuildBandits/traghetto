@@ -320,6 +320,7 @@ interface GoogleEventResource {
   updated?: string;
   etag?: string;
   attendees?: { self?: boolean; responseStatus?: string }[];
+  organizer?: { self?: boolean };
 }
 
 function fromGoogleTime(t: GoogleEventResource["start"]): EventTime | null {
@@ -379,6 +380,10 @@ export function fromGoogleEvent(calendarId: string, e: GoogleEventResource): Cal
             : self === "tentative"
               ? "tentative"
               : "none",
+    }),
+    ...((e.attendees?.length ?? 0) > 0 && e.organizer?.self !== true && { protectedMeeting: true }),
+    ...(e.extendedProperties?.private?.[COPY_MARKER.profile] && {
+      copyOf: e.extendedProperties.private[COPY_MARKER.profile],
     }),
     ...(e.updated && { modifiedAt: e.updated }),
     ...(e.etag && { revision: e.etag }),
@@ -483,4 +488,31 @@ export async function listGoogleEventIdsPage(
     ids: (body.items ?? []).filter((e) => e.status !== "cancelled").map((e) => e.id),
     ...(body.nextPageToken && { nextPageToken: body.nextPageToken }),
   };
+}
+
+/**
+ * Updates only the given synchronized fields of an event (two-way writes to originals).
+ * Never touches description, attendees, reminders or anything else.
+ */
+export async function patchGoogleFields(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+  fields: Partial<CopyEvent>,
+): Promise<CopyWriteResult> {
+  const body: Record<string, unknown> = {};
+  if (fields.subject !== undefined) body.summary = fields.subject;
+  if (fields.start) body.start = googleTime(fields.start);
+  if (fields.end) body.end = googleTime(fields.end);
+  if (fields.free !== undefined) body.transparency = fields.free ? "transparent" : "opaque";
+  if (fields.location !== undefined) body.location = fields.location;
+  const res = await ctx.fetch(eventsUrl(calendarId, id), {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${ctx.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 404 || res.status === 410) return { status: "dest_deleted" };
+  if (!res.ok) throw await googleError(res, "Google event update");
+  const r = (await res.json()) as { status?: string };
+  return r.status === "cancelled" ? { status: "dest_deleted" } : { status: "written", id };
 }
