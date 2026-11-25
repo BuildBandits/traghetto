@@ -2,6 +2,8 @@ import {
   type AccessLevel,
   type Calendar,
   type CalendarEvent,
+  type CopyEvent,
+  type CopyWriteResult,
   type EventTime,
   checkIdTokenClaims,
   type OAuthAdapter,
@@ -10,7 +12,10 @@ import {
   providerErrorFromResponse,
   requestToken,
 } from "@calendarbridge/core";
-import { decodeJwtPayload } from "@calendarbridge/security";
+import { decodeJwtPayload, sha256Hex } from "@calendarbridge/security";
+import { windowsTimeZone } from "./windowsZones";
+
+export { windowsTimeZone } from "./windowsZones";
 
 // Default: multi-tenant endpoint (work and school accounts plus personal Microsoft accounts).
 // With a tenant ID, the single-tenant endpoint is used and only that directory can sign in.
@@ -276,4 +281,154 @@ export async function getMicrosoftEvent(
   if (res.status === 404) return null;
   if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event lookup");
   return fromGraphEvent(calendarId, (await res.json()) as GraphEvent);
+}
+
+/**
+ * Named MAPI property (PS_PUBLIC_STRINGS) marking CalendarBridge copies with "<profile>:<source>".
+ * Lets a retry find a copy whose mapping write was lost.
+ */
+const MARKER_PROPERTY = "String {00020329-0000-0000-C000-000000000046} Name CalendarBridgeSource";
+
+/** Wall-clock "YYYY-MM-DDTHH:mm:ss" of an instant in an IANA zone. */
+export function wallClock(instant: string, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(new Date(instant))
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/**
+ * Graph dateTimeTimeZone for a copy boundary. Graph documents Windows zone names, so the user's
+ * IANA zone is mapped (CLDR); unmapped zones are written in UTC.
+ */
+function graphTime(t: EventTime, ianaZone: string | undefined) {
+  const windows = windowsTimeZone(ianaZone);
+  if (t.kind === "date") return { dateTime: `${t.date}T00:00:00`, timeZone: windows };
+  const zone = windows === "UTC" ? "UTC" : (ianaZone as string);
+  return { dateTime: wallClock(t.dateTime, zone), timeZone: windows };
+}
+
+/** Body for create and patch. Never includes attendees or online meeting fields. */
+function graphCopyBody(copy: CopyEvent, ianaZone: string | undefined) {
+  // All-day boundaries must be midnight in one zone; use the user's zone for both.
+  const zone =
+    ianaZone ?? (copy.start.kind === "dateTime" ? copy.start.timeZone : undefined) ?? "UTC";
+  return {
+    subject: copy.subject,
+    start: graphTime(copy.start, zone),
+    end: graphTime(copy.end, zone),
+    isAllDay: copy.start.kind === "date",
+    showAs: copy.free ? "free" : "busy",
+    location: { displayName: copy.location ?? "" },
+    body: { contentType: "text", content: copy.description ?? "" },
+    // No reminders on copies: the source calendar already notifies its owner.
+    isReminderOn: false,
+  };
+}
+
+const calendarEventsUrl = (calendarId: string, eventId?: string) =>
+  `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${encodeURIComponent(eventId)}` : ""}`;
+
+const jsonHeaders = (token: string) => ({
+  Authorization: `Bearer ${token}`,
+  "Content-Type": "application/json",
+});
+
+/** Finds a copy by its marker, for recovery after a lost mapping. */
+async function findMicrosoftCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  marker: string,
+): Promise<string | null> {
+  const url = new URL(calendarEventsUrl(calendarId));
+  url.searchParams.set(
+    "$filter",
+    `singleValueExtendedProperties/Any(ep: ep/id eq '${MARKER_PROPERTY}' and ep/value eq '${marker.replace(/'/g, "''")}')`,
+  );
+  url.searchParams.set("$select", "id");
+  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft copy lookup");
+  const body = (await res.json()) as { value: { id: string }[] };
+  return body.value[0]?.id ?? null;
+}
+
+export async function createMicrosoftCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  copy: CopyEvent,
+  ref: { profileId: string; sourceEventId: string },
+  ianaZone: string | undefined,
+): Promise<CopyWriteResult> {
+  const marker = `${ref.profileId}:${ref.sourceEventId}`;
+  const res = await ctx.fetch(calendarEventsUrl(calendarId), {
+    method: "POST",
+    headers: jsonHeaders(ctx.accessToken),
+    body: JSON.stringify({
+      ...graphCopyBody(copy, ianaZone),
+      // Lets Graph discard a duplicate POST when a retry follows a lost response.
+      transactionId: (await sha256Hex(marker)).slice(0, 32),
+      singleValueExtendedProperties: [{ id: MARKER_PROPERTY, value: marker }],
+    }),
+  });
+  if (res.ok) return { status: "written", id: ((await res.json()) as { id: string }).id };
+  if (res.status === 409 || res.status === 400) {
+    const existing = await findMicrosoftCopy(ctx, calendarId, marker);
+    if (existing) return { status: "exists", id: existing };
+  }
+  throw providerErrorFromResponse(res, "Microsoft event create");
+}
+
+export async function patchMicrosoftCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+  copy: CopyEvent,
+  ianaZone: string | undefined,
+): Promise<CopyWriteResult> {
+  const res = await ctx.fetch(calendarEventsUrl(calendarId, id), {
+    method: "PATCH",
+    headers: jsonHeaders(ctx.accessToken),
+    body: JSON.stringify(graphCopyBody(copy, ianaZone)),
+  });
+  // Calendar-scoped path: an event the user deleted (moved to Deleted Items) is not found.
+  if (res.status === 404) return { status: "dest_deleted" };
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event update");
+  return { status: "written", id };
+}
+
+export async function deleteMicrosoftCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+): Promise<void> {
+  const res = await ctx.fetch(calendarEventsUrl(calendarId, id), {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${ctx.accessToken}` },
+  });
+  if (res.ok || res.status === 404) return;
+  throw providerErrorFromResponse(res, "Microsoft event delete");
+}
+
+export async function microsoftCopyStatus(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+): Promise<"active" | "missing"> {
+  const url = new URL(calendarEventsUrl(calendarId, id));
+  url.searchParams.set("$select", "id");
+  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
+  if (res.status === 404) return "missing";
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event lookup");
+  return "active";
 }

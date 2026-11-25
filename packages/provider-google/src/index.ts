@@ -1,7 +1,9 @@
 import {
   type AccessLevel,
   type Calendar,
+  type CalendarEvent,
   type CopyEvent,
+  type CopyWriteResult,
   type EventTime,
   checkIdTokenClaims,
   type OAuthAdapter,
@@ -215,13 +217,6 @@ const eventsUrl = (calendarId: string, eventId?: string) => {
   return url;
 };
 
-export type CopyWriteResult =
-  | { status: "written"; id: string }
-  /** The destination copy was deleted by the user; do not recreate it. */
-  | { status: "dest_deleted" }
-  /** The id already exists (lost mapping after an earlier create). */
-  | { status: "exists"; id: string };
-
 export async function createGoogleCopy(
   ctx: ProviderContext,
   calendarId: string,
@@ -315,12 +310,125 @@ interface GoogleEventResource {
   end?: { date?: string; dateTime?: string; timeZone?: string };
   recurringEventId?: string;
   extendedProperties?: { private?: Record<string, string> };
+  transparency?: "opaque" | "transparent";
+  visibility?: "default" | "public" | "private" | "confidential";
+  location?: string;
+  eventType?: string;
+  iCalUID?: string;
+  updated?: string;
+  etag?: string;
+  attendees?: { self?: boolean; responseStatus?: string }[];
 }
 
 function fromGoogleTime(t: GoogleEventResource["start"]): EventTime | null {
   if (t?.date) return { kind: "date", date: t.date };
   if (t?.dateTime) return { kind: "dateTime", dateTime: t.dateTime, timeZone: t.timeZone ?? "UTC" };
   return null;
+}
+
+/** "2026-12-01T10:00:00+01:00" -> "2026-12-01T09:00:00Z" */
+function toUtcInstant(t: EventTime): EventTime {
+  return t.kind === "date"
+    ? t
+    : {
+        kind: "dateTime",
+        dateTime: new Date(t.dateTime).toISOString().replace(".000Z", "Z"),
+        timeZone: "UTC",
+      };
+}
+
+/**
+ * Converts a Google event (expanded instance) to the canonical model, or null for entries that
+ * are not calendar appointments (working location, cancelled instances, malformed times).
+ */
+export function fromGoogleEvent(calendarId: string, e: GoogleEventResource): CalendarEvent | null {
+  const start = fromGoogleTime(e.start);
+  const end = fromGoogleTime(e.end);
+  if (!start || !end || e.eventType === "workingLocation") return null;
+  const self = e.attendees?.find((a) => a.self)?.responseStatus;
+  return {
+    provider: "google",
+    calendarId,
+    id: e.id,
+    ...(e.iCalUID && { iCalUid: e.iCalUID }),
+    kind: e.recurringEventId ? "occurrence" : "single",
+    ...(e.recurringEventId && { seriesId: e.recurringEventId }),
+    subject: e.summary ?? "",
+    ...(e.location && { location: e.location }),
+    start: toUtcInstant(start),
+    end: toUtcInstant(end),
+    availability:
+      e.eventType === "outOfOffice"
+        ? "out_of_office"
+        : e.transparency === "transparent"
+          ? "free"
+          : self === "tentative"
+            ? "tentative"
+            : "busy",
+    visibility:
+      e.visibility === "private" || e.visibility === "confidential" ? e.visibility : "default",
+    cancelled: e.status === "cancelled",
+    ...(self && {
+      myResponse:
+        self === "declined"
+          ? "declined"
+          : self === "accepted"
+            ? "accepted"
+            : self === "tentative"
+              ? "tentative"
+              : "none",
+    }),
+    ...(e.updated && { modifiedAt: e.updated }),
+    ...(e.etag && { revision: e.etag }),
+  };
+}
+
+/** Lists a source window as canonical events (one page). Cancelled instances are omitted. */
+export async function listGoogleSourcePage(
+  ctx: ProviderContext,
+  calendarId: string,
+  window: { timeMin: string; timeMax: string },
+  pageToken?: string,
+): Promise<{ events: CalendarEvent[]; nextPageToken?: string }> {
+  const body = await fetchEventsPage(ctx, calendarId, window, pageToken);
+  const events = (body.items ?? [])
+    .filter((e) => e.status !== "cancelled")
+    .map((e) => fromGoogleEvent(calendarId, e))
+    .filter((e): e is CalendarEvent => e !== null);
+  return { events, ...(body.nextPageToken && { nextPageToken: body.nextPageToken }) };
+}
+
+/** Fetches one source event. Deleted or cancelled events return null. */
+export async function getGoogleSourceEvent(
+  ctx: ProviderContext,
+  calendarId: string,
+  eventId: string,
+): Promise<CalendarEvent | null> {
+  const res = await ctx.fetch(
+    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    { headers: { Authorization: `Bearer ${ctx.accessToken}` } },
+  );
+  if (res.status === 404 || res.status === 410) return null;
+  if (!res.ok) throw await googleError(res, "Google event lookup");
+  const e = (await res.json()) as GoogleEventResource;
+  return e.status === "cancelled" ? null : fromGoogleEvent(calendarId, e);
+}
+
+async function fetchEventsPage(
+  ctx: ProviderContext,
+  calendarId: string,
+  window: { timeMin: string; timeMax: string },
+  pageToken?: string,
+): Promise<{ items?: GoogleEventResource[]; nextPageToken?: string }> {
+  const url = new URL(`${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`);
+  url.searchParams.set("timeMin", window.timeMin);
+  url.searchParams.set("timeMax", window.timeMax);
+  url.searchParams.set("singleEvents", "true");
+  url.searchParams.set("maxResults", "250");
+  if (pageToken) url.searchParams.set("pageToken", pageToken);
+  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
+  if (!res.ok) throw await googleError(res, "Google event list");
+  return (await res.json()) as { items?: GoogleEventResource[]; nextPageToken?: string };
 }
 
 /** Lists expanded, non-cancelled events of a calendar in a window (one page). */
@@ -330,15 +438,7 @@ export async function listGoogleEventsPage(
   window: { timeMin: string; timeMax: string },
   pageToken?: string,
 ): Promise<{ events: GoogleEventSummary[]; nextPageToken?: string }> {
-  const url = new URL(`${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`);
-  url.searchParams.set("timeMin", window.timeMin);
-  url.searchParams.set("timeMax", window.timeMax);
-  url.searchParams.set("singleEvents", "true");
-  url.searchParams.set("maxResults", "250");
-  if (pageToken) url.searchParams.set("pageToken", pageToken);
-  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
-  if (!res.ok) throw await googleError(res, "Google event list");
-  const body = (await res.json()) as { items?: GoogleEventResource[]; nextPageToken?: string };
+  const body = await fetchEventsPage(ctx, calendarId, window, pageToken);
   const events: GoogleEventSummary[] = [];
   for (const e of body.items ?? []) {
     const start = fromGoogleTime(e.start);

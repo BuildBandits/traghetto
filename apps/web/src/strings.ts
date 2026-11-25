@@ -94,7 +94,8 @@ export const strings = {
     chooseCalendar: "Choose a calendar",
     pickCalendars: "Choose both calendars.",
     needAccounts:
-      "Connect a Microsoft 365 account and a Google account with write access in Accounts first.",
+      "The destination must be an account of the other provider connected with write access. Connect it in Accounts first.",
+    providerName: { microsoft: "Microsoft 365", google: "Google" },
     pastDays: "Days in the past (0–365)",
     futureDays: "Days ahead (1–365)",
     privateEvents: "Private events",

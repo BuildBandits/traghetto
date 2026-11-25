@@ -7,20 +7,14 @@ import {
   planOneWay,
   type ProviderContext,
   ProviderError,
+  type ProviderId,
   startKey,
   type SyncPlan,
 } from "@calendarbridge/core";
-import {
-  createGoogleCopy,
-  deleteGoogleCopy,
-  googleCopyId,
-  googleCopyStatus,
-  patchGoogleCopy,
-} from "@calendarbridge/provider-google";
-import { getMicrosoftEvent, listMicrosoftEventsPage } from "@calendarbridge/provider-microsoft";
 import type { SyncJobMessage, SyncPreview } from "@calendarbridge/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
+import { type DestAdapter, destAdapter, type SourceAdapter, sourceAdapter } from "./adapters";
 
 /** External calls allowed per run; the Free plan allows 50 per invocation (ADR 0003). */
 export const CALL_BUDGET = 40;
@@ -84,8 +78,8 @@ interface Loaded {
   profile: ProfileRow;
   options: CopyOptions;
   window: { timeMin: string; timeMax: string };
-  source: ProviderContext;
-  dest: ProviderContext;
+  source: SourceAdapter;
+  dest: DestAdapter;
   events: CalendarEvent[];
   mappings: MappingState[];
   plan: SyncPlan;
@@ -104,14 +98,28 @@ async function loadAndPlan(
   const window = syncWindow(deps.now(), profile.window_past_days, profile.window_future_days);
   const fetchFn = countingFetch(deps, budget);
   const counted = { ...deps, fetch: fetchFn };
-  const source: ProviderContext = {
-    accessToken: await getAccessToken(env, counted, profile.a_connection_id, "microsoft"),
+  const { results: conns } = await env.DB.prepare(
+    "SELECT id, provider FROM connections WHERE id IN (?, ?)",
+  )
+    .bind(profile.a_connection_id, profile.b_connection_id)
+    .all<{ id: string; provider: ProviderId }>();
+  const providerOf = (id: string) => {
+    const conn = conns.find((c) => c.id === id);
+    if (!conn) throw new ProviderError("authentication_required", "Connection removed");
+    return conn.provider;
+  };
+  const aProvider = providerOf(profile.a_connection_id);
+  const bProvider = providerOf(profile.b_connection_id);
+  const sourceCtx: ProviderContext = {
+    accessToken: await getAccessToken(env, counted, profile.a_connection_id, aProvider),
     fetch: fetchFn,
   };
-  const dest: ProviderContext = {
-    accessToken: await getAccessToken(env, counted, profile.b_connection_id, "google"),
+  const destCtx: ProviderContext = {
+    accessToken: await getAccessToken(env, counted, profile.b_connection_id, bProvider),
     fetch: fetchFn,
   };
+  const source = sourceAdapter(aProvider, sourceCtx, profile.a_calendar_id);
+  const dest = destAdapter(bProvider, destCtx, profile.b_calendar_id, profile.id, options.timeZone);
 
   const events: CalendarEvent[] = [];
   let pageUrl: string | undefined;
@@ -123,9 +131,9 @@ async function loadAndPlan(
         "Source window too large to scan in one run; shorten the window",
       );
     }
-    const page = await listMicrosoftEventsPage(source, profile.a_calendar_id, window, pageUrl);
+    const page = await source.list(window, pageUrl);
     events.push(...page.events);
-    pageUrl = page.nextPageUrl;
+    pageUrl = page.next;
   } while (pageUrl);
 
   const { results } = await env.DB.prepare(
@@ -250,7 +258,7 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
       unresolved++;
       continue;
     }
-    const found = await getMicrosoftEvent(source, profile.a_calendar_id, m.sourceEventId);
+    const found = await source.get(m.sourceEventId);
     if (!found) deletions.push(m);
     else if (!inWindow(startKey(found.start), window)) {
       await mappingSql.setStatus(m.sourceEventId, "out_of_window");
@@ -289,7 +297,7 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
       pending++;
       continue;
     }
-    await deleteGoogleCopy(dest, profile.b_calendar_id, m.destEventId);
+    await dest.delete(m.destEventId);
     await mappingSql.remove(m.sourceEventId);
     result.deleted++;
   }
@@ -298,7 +306,7 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
       pending++;
       continue;
     }
-    const r = await patchGoogleCopy(dest, profile.b_calendar_id, u.mapping.destEventId, u.copy);
+    const r = await dest.patch(u.mapping.destEventId, u.copy);
     if (r.status === "dest_deleted")
       await mappingSql.setStatus(u.mapping.sourceEventId, "dest_deleted");
     else
@@ -316,21 +324,17 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
       pending++;
       continue;
     }
-    const id = await googleCopyId(profile.id, c.sourceEventId);
-    const r = await createGoogleCopy(dest, profile.b_calendar_id, id, c.copy, {
-      profileId: profile.id,
-      sourceEventId: c.sourceEventId,
-    });
+    const r = await dest.create(c.sourceEventId, c.copy);
+    if (r.status === "dest_deleted") continue;
     if (r.status === "exists") {
       // A previous run created it but did not record the mapping. Adopt it unless the user deleted it.
-      const status = await googleCopyStatus(dest, profile.b_calendar_id, id);
-      if (status !== "active") {
-        await mappingSql.upsert(c.sourceEventId, id, c.hash, c.sourceStart, "dest_deleted");
+      if ((await dest.status(r.id)) !== "active") {
+        await mappingSql.upsert(c.sourceEventId, r.id, c.hash, c.sourceStart, "dest_deleted");
         continue;
       }
-      await patchGoogleCopy(dest, profile.b_calendar_id, id, c.copy);
+      await dest.patch(r.id, c.copy);
     }
-    await mappingSql.upsert(c.sourceEventId, id, c.hash, c.sourceStart, "active");
+    await mappingSql.upsert(c.sourceEventId, r.id, c.hash, c.sourceStart, "active");
     result.created++;
   }
 

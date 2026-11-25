@@ -1,6 +1,12 @@
 import { queuedFetch } from "@calendarbridge/core/test-utils";
 import { describe, expect, it } from "vitest";
-import { createGoogleCopy, deleteGoogleCopy, googleCopyId, patchGoogleCopy } from "./index";
+import {
+  createGoogleCopy,
+  deleteGoogleCopy,
+  fromGoogleEvent,
+  googleCopyId,
+  patchGoogleCopy,
+} from "./index";
 
 const copy = {
   subject: "Weekly sync",
@@ -71,5 +77,56 @@ describe("Google copy writes", () => {
       transparency: "transparent",
     });
     await expect(deleteGoogleCopy(ctx, "fam", "cbid")).resolves.toBeUndefined();
+  });
+});
+
+describe("Google as a source", () => {
+  const base = {
+    id: "g1",
+    summary: "Dinner",
+    start: { dateTime: "2026-12-01T20:00:00+01:00", timeZone: "Europe/Rome" },
+    end: { dateTime: "2026-12-01T22:00:00+01:00", timeZone: "Europe/Rome" },
+  };
+
+  it("normalizes offsets to UTC instants and keeps all-day dates", () => {
+    expect(fromGoogleEvent("fam", base)).toMatchObject({
+      kind: "single",
+      start: { kind: "dateTime", dateTime: "2026-12-01T19:00:00Z", timeZone: "UTC" },
+      availability: "busy",
+      visibility: "default",
+      cancelled: false,
+    });
+    expect(
+      fromGoogleEvent("fam", {
+        ...base,
+        start: { date: "2026-12-24" },
+        end: { date: "2026-12-25" },
+      }),
+    ).toMatchObject({ start: { kind: "date", date: "2026-12-24" } });
+  });
+
+  it("maps privacy, free time, out of office, declines and series instances", () => {
+    expect(
+      fromGoogleEvent("fam", {
+        ...base,
+        visibility: "private",
+        transparency: "transparent",
+        recurringEventId: "series1",
+        attendees: [{ self: true, responseStatus: "declined" }, { responseStatus: "accepted" }],
+      }),
+    ).toMatchObject({
+      visibility: "private",
+      availability: "free",
+      kind: "occurrence",
+      seriesId: "series1",
+      myResponse: "declined",
+    });
+    expect(fromGoogleEvent("fam", { ...base, eventType: "outOfOffice" })).toMatchObject({
+      availability: "out_of_office",
+    });
+  });
+
+  it("ignores working-location entries", () => {
+    expect(fromGoogleEvent("fam", { ...base, eventType: "workingLocation" })).toBeNull();
   });
 });

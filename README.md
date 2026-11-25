@@ -3,10 +3,10 @@
 Open-source, cloud-native calendar synchronization between Microsoft 365 and Google Calendar,
 running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on PC.
 
-> **Status: early development (milestone 0.2.0).**
-> You can deploy CalendarBridge, sign in, register your own Microsoft and Google OAuth apps through
-> a setup wizard, connect accounts and list their calendars. It does **not** synchronize events
-> yet.
+> **Status: early development (milestone 0.3.0).**
+> One-way synchronization works in both directions between Microsoft 365 and Google Calendar,
+> with preview, privacy options and per-user time zone. Two-way synchronization and real recurring
+> series arrive with 0.4.0.
 
 ## Goals
 

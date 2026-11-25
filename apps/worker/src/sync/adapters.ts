@@ -1,0 +1,91 @@
+import type {
+  CalendarEvent,
+  CopyEvent,
+  CopyWriteResult,
+  ProviderContext,
+  ProviderId,
+} from "@calendarbridge/core";
+import {
+  createGoogleCopy,
+  deleteGoogleCopy,
+  getGoogleSourceEvent,
+  googleCopyId,
+  googleCopyStatus,
+  listGoogleSourcePage,
+  patchGoogleCopy,
+} from "@calendarbridge/provider-google";
+import {
+  createMicrosoftCopy,
+  deleteMicrosoftCopy,
+  getMicrosoftEvent,
+  listMicrosoftEventsPage,
+  microsoftCopyStatus,
+  patchMicrosoftCopy,
+} from "@calendarbridge/provider-microsoft";
+
+type Window = { timeMin: string; timeMax: string };
+
+/** Reads the source side of a profile. */
+export interface SourceAdapter {
+  list(window: Window, page?: string): Promise<{ events: CalendarEvent[]; next?: string }>;
+  /** Null when the event no longer exists. */
+  get(id: string): Promise<CalendarEvent | null>;
+}
+
+/** Writes copies on the destination side. Never touches events it is not given ids for. */
+export interface DestAdapter {
+  create(sourceEventId: string, copy: CopyEvent): Promise<CopyWriteResult>;
+  patch(id: string, copy: CopyEvent): Promise<CopyWriteResult>;
+  delete(id: string): Promise<void>;
+  status(id: string): Promise<"active" | "cancelled" | "missing">;
+}
+
+export function sourceAdapter(
+  provider: ProviderId,
+  ctx: ProviderContext,
+  calendarId: string,
+): SourceAdapter {
+  if (provider === "microsoft") {
+    return {
+      async list(window, page) {
+        const r = await listMicrosoftEventsPage(ctx, calendarId, window, page);
+        return { events: r.events, ...(r.nextPageUrl && { next: r.nextPageUrl }) };
+      },
+      get: (id) => getMicrosoftEvent(ctx, calendarId, id),
+    };
+  }
+  return {
+    async list(window, page) {
+      const r = await listGoogleSourcePage(ctx, calendarId, window, page);
+      return { events: r.events, ...(r.nextPageToken && { next: r.nextPageToken }) };
+    },
+    get: (id) => getGoogleSourceEvent(ctx, calendarId, id),
+  };
+}
+
+export function destAdapter(
+  provider: ProviderId,
+  ctx: ProviderContext,
+  calendarId: string,
+  profileId: string,
+  timeZone: string | undefined,
+): DestAdapter {
+  if (provider === "google") {
+    return {
+      async create(sourceEventId, copy) {
+        const id = await googleCopyId(profileId, sourceEventId);
+        return createGoogleCopy(ctx, calendarId, id, copy, { profileId, sourceEventId });
+      },
+      patch: (id, copy) => patchGoogleCopy(ctx, calendarId, id, copy),
+      delete: (id) => deleteGoogleCopy(ctx, calendarId, id),
+      status: (id) => googleCopyStatus(ctx, calendarId, id),
+    };
+  }
+  return {
+    create: (sourceEventId, copy) =>
+      createMicrosoftCopy(ctx, calendarId, copy, { profileId, sourceEventId }, timeZone),
+    patch: (id, copy) => patchMicrosoftCopy(ctx, calendarId, id, copy, timeZone),
+    delete: (id) => deleteMicrosoftCopy(ctx, calendarId, id),
+    status: (id) => microsoftCopyStatus(ctx, calendarId, id),
+  };
+}

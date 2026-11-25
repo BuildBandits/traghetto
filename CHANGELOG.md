@@ -4,6 +4,25 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-25
+
+### Added
+
+- One-way synchronization in both directions: Microsoft 365 to Google and Google to Microsoft 365
+  (ADR 0008). Window scan with content hashes, ownership through event mappings, recurring
+  events as occurrences, bounded runs with continuations, bulk-delete guard, mandatory preview.
+- Sync profiles: create, edit, preview, start, pause, run now, delete (copies stay); Activity page.
+- Privacy defaults for work-to-personal copies: subject and times only; private events as "Busy",
+  configurable to copy the subject or skip.
+- Per-user time zone; Microsoft copies use Windows zone names mapped from CLDR.
+- Find and adopt duplicates already in a Google destination (migration from gSyncit).
+- New CalendarBridge icon.
+
+### Verified
+
+- Microsoft 365 to Google on a real account, including adoption of existing gSyncit copies.
+  Google to Microsoft 365 is covered by integration tests against API fakes only.
+
 ## [0.2.0] - 2026-11-25
 
 ### Added

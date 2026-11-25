@@ -6,7 +6,7 @@ import type {
   SyncPreview,
   SyncProfileSummary,
 } from "@calendarbridge/shared";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { formatWhen, useSettings } from "./userSettings";
 import { strings } from "./strings";
@@ -88,6 +88,18 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
       );
     });
   }, []);
+  const sourceProvider = connections.find((c) => c.id === sourceConn)?.provider;
+  // The destination is a writable account of the other provider (one-way, ADR 0008).
+  const destOptions = useMemo(
+    () => connections.filter((c) => c.provider !== sourceProvider && c.access === "readwrite"),
+    [connections, sourceProvider],
+  );
+  useEffect(() => {
+    if (!destOptions.some((c) => c.id === destConn)) {
+      setDestConn(destOptions[0]?.id ?? "");
+      setDestCal("");
+    }
+  }, [destOptions, destConn]);
   const sourceCals = useCalendars(sourceConn);
   const destCals = useCalendars(destConn)?.filter((c) => c.canWrite) ?? null;
 
@@ -120,13 +132,13 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
   };
 
   const label = (c: ConnectionSummary) => `${c.email ?? c.displayName ?? c.id}`;
-  const microsoft = connections.filter((c) => c.provider === "microsoft");
-  const google = connections.filter((c) => c.provider === "google" && c.access === "readwrite");
+  const providerName = (c: ConnectionSummary) =>
+    c.provider === "microsoft" ? "Microsoft 365" : "Google";
 
   return (
     <Card>
       <h2 className="mb-3 text-lg font-semibold">{t.create}</h2>
-      {(microsoft.length === 0 || google.length === 0) && (
+      {destOptions.length === 0 && connections.length > 0 && (
         <p className="mb-3 text-sm">{t.needAccounts}</p>
       )}
       <form onSubmit={submit} className="grid gap-3 md:grid-cols-2">
@@ -139,12 +151,15 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
           <select
             aria-label={t.sourceAccount}
             value={sourceConn}
-            onChange={(e) => setSourceConn(e.target.value)}
+            onChange={(e) => {
+              setSourceConn(e.target.value);
+              setSourceCal("");
+            }}
             className={inputClass}
           >
-            {microsoft.map((c) => (
+            {connections.map((c) => (
               <option key={c.id} value={c.id}>
-                Microsoft 365 · {label(c)}
+                {providerName(c)} · {label(c)}
               </option>
             ))}
           </select>
@@ -167,12 +182,15 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
           <select
             aria-label={t.destinationAccount}
             value={destConn}
-            onChange={(e) => setDestConn(e.target.value)}
+            onChange={(e) => {
+              setDestConn(e.target.value);
+              setDestCal("");
+            }}
             className={inputClass}
           >
-            {google.map((c) => (
+            {destOptions.map((c) => (
               <option key={c.id} value={c.id}>
-                Google · {label(c)}
+                {providerName(c)} · {label(c)}
               </option>
             ))}
           </select>
@@ -312,7 +330,8 @@ function ProfileCard({
         <div>
           <h2 className="text-lg font-semibold">{p.name}</h2>
           <p className="text-sm">
-            {p.source.calendarName} (Microsoft 365) → {p.destination.calendarName} (Google)
+            {p.source.calendarName} ({t.providerName[p.source.provider]}) →{" "}
+            {p.destination.calendarName} ({t.providerName[p.destination.provider]})
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {t.windowLabel(p.windowPastDays, p.windowFutureDays)} · {t.every(p.intervalMinutes)}
@@ -368,25 +387,27 @@ function ProfileCard({
             {t.enable}
           </Button>
         )}
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError(null);
-            try {
-              setDuplicates(
-                await api<DuplicateScan>(`/sync-profiles/${p.id}/duplicates`, { method: "POST" }),
-              );
-            } catch (err) {
-              setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {t.findDuplicates}
-        </Button>
+        {p.destination.provider === "google" && (
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                setDuplicates(
+                  await api<DuplicateScan>(`/sync-profiles/${p.id}/duplicates`, { method: "POST" }),
+                );
+              } catch (err) {
+                setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t.findDuplicates}
+          </Button>
+        )}
         <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
           {t.edit}
         </Button>

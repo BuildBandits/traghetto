@@ -64,3 +64,19 @@ and cancelled events are skipped. Free/busy status is kept.
   rewritten at the source, old copies are deleted and new ones created.
 - Original time zones are not preserved: copies use UTC instants and render in the viewer's zone.
   All-day events stay date-only.
+
+## Addendum: Google to Microsoft (same milestone)
+
+- Source adapters (Microsoft `calendarView`, Google `events.list` with `singleEvents=true`) and
+  destination adapters (Google, Microsoft) share one engine.
+- Microsoft destination: events are written through calendar-scoped paths
+  (`/me/calendars/{id}/events/{id}`), so a copy the user deleted (moved to Deleted Items) reads as
+  gone. No attendees, `isReminderOn: false`.
+- Graph documents Windows time zone names for event times. The user's IANA zone is mapped with
+  Unicode CLDR `windowsZones.xml` (vendored, covers every zone the runtime offers except
+  `Antarctica/Troll`); timed copies use the local wall clock in that zone, all-day copies use
+  midnight in that zone. Unmapped zones fall back to UTC.
+- Idempotent creation: a `transactionId` derived from profile and source ids, plus a named MAPI
+  property marking the copy. Graph does not document the response to a duplicate
+  `transactionId`; if creation fails with 400/409, the copy is looked up by its marker and adopted.
+- Duplicate detection and adoption (gSyncit migration) support Google destinations only.

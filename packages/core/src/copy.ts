@@ -94,3 +94,11 @@ export async function copyHash(copy: CopyEvent): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Outcome of writing a copy to a destination provider. */
+export type CopyWriteResult =
+  | { status: "written"; id: string }
+  /** The destination copy was deleted by the user; do not recreate it. */
+  | { status: "dest_deleted" }
+  /** The id already exists (lost mapping after an earlier create). */
+  | { status: "exists"; id: string };

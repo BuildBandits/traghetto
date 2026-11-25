@@ -122,9 +122,14 @@ export const profileRoutes = new Hono<AppEnv>()
     const src = conns.results.find((x) => x.id === body.source.connectionId);
     const dst = conns.results.find((x) => x.id === body.destination.connectionId);
     if (!src || !dst) return apiError(c, 404, "not_found", "Connection not found");
-    // 0.3.0 supports Microsoft 365 -> Google only (ADR 0008).
-    if (src.provider !== "microsoft" || dst.provider !== "google") {
-      return apiError(c, 400, "invalid_request", "Only Microsoft 365 to Google is supported yet");
+    // One-way between the two providers (ADR 0008); bidirectional arrives in 0.4.0.
+    if (src.provider === dst.provider) {
+      return apiError(
+        c,
+        400,
+        "invalid_request",
+        "Source and destination must use different providers",
+      );
     }
     if (dst.access !== "readwrite") {
       return apiError(
@@ -252,11 +257,27 @@ export const profileRoutes = new Hono<AppEnv>()
   .post("/:id/duplicates", async (c) => {
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    if (row.b_provider !== "google") {
+      return apiError(
+        c,
+        400,
+        "invalid_request",
+        "Duplicate detection supports Google destinations",
+      );
+    }
     return c.json(await scanDuplicates(c.env, c.var.deps, row));
   })
   .post("/:id/adopt", async (c) => {
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    if (row.b_provider !== "google") {
+      return apiError(
+        c,
+        400,
+        "invalid_request",
+        "Duplicate detection supports Google destinations",
+      );
+    }
     const body = await parseBody(
       c,
       z.object({
