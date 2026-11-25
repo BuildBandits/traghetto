@@ -136,16 +136,20 @@ describe("planOneWay", () => {
     ]);
   });
 
-  it("never recreates a copy the user deleted", async () => {
-    const a = ev("a", { subject: "changed" });
-    const plan = await planOneWay(
-      [a],
-      [await mappingFor(ev("a"), "dest_deleted")],
-      DEFAULT_COPY_OPTIONS,
-    );
+  it("recreates a copy the user deleted while its source still qualifies", async () => {
+    const deleted = await mappingFor(ev("a"), "dest_deleted");
+    const plan = await planOneWay([ev("a")], [deleted], DEFAULT_COPY_OPTIONS);
+    expect(plan.recreates.map((r) => r.mapping.sourceEventId)).toEqual(["a"]);
     expect(plan.creates).toEqual([]);
     expect(plan.updates).toEqual([]);
-    expect(plan.skipped.dest_deleted).toBe(1);
+    // If the source no longer qualifies, the deleted copy is simply forgotten.
+    const declined = await planOneWay(
+      [ev("a", { myResponse: "declined" })],
+      [deleted],
+      DEFAULT_COPY_OPTIONS,
+    );
+    expect(declined.recreates).toEqual([]);
+    expect(declined.removals).toEqual([]);
   });
 
   it("reports active copies missing from the scan for individual lookup", async () => {

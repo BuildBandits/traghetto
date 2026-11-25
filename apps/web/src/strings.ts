@@ -148,7 +148,6 @@ export const strings = {
       all_day: "all-day",
       private: "private",
       series_master: "series",
-      dest_deleted: "deleted by you in the destination",
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",

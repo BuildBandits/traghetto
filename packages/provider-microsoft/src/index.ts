@@ -367,17 +367,19 @@ export async function createMicrosoftCopy(
   ctx: ProviderContext,
   calendarId: string,
   copy: CopyEvent,
-  ref: { profileId: string; sourceEventId: string },
+  ref: { profileId: string; sourceEventId: string; attempt?: string },
   ianaZone: string | undefined,
 ): Promise<CopyWriteResult> {
   const marker = `${ref.profileId}:${ref.sourceEventId}`;
+  // A recreate must not be deduplicated against the deleted original.
+  const transactionKey = ref.attempt ? `${marker}#${ref.attempt}` : marker;
   const res = await ctx.fetch(calendarEventsUrl(calendarId), {
     method: "POST",
     headers: jsonHeaders(ctx.accessToken),
     body: JSON.stringify({
       ...graphCopyBody(copy, ianaZone),
       // Lets Graph discard a duplicate POST when a retry follows a lost response.
-      transactionId: (await sha256Hex(marker)).slice(0, 32),
+      transactionId: (await sha256Hex(transactionKey)).slice(0, 32),
       singleValueExtendedProperties: [{ id: MARKER_PROPERTY, value: marker }],
     }),
   });

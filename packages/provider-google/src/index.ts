@@ -248,11 +248,13 @@ export async function patchGoogleCopy(
   calendarId: string,
   id: string,
   copy: CopyEvent,
+  options: { restore?: boolean } = {},
 ): Promise<CopyWriteResult> {
   const res = await ctx.fetch(eventsUrl(calendarId, id), {
     method: "PATCH",
     headers: { Authorization: `Bearer ${ctx.accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify(copyBody(copy)),
+    // restore: a deleted event stays "cancelled" and comes back when confirmed again.
+    body: JSON.stringify({ ...copyBody(copy), ...(options.restore && { status: "confirmed" }) }),
   });
   if (res.status === 404 || res.status === 410) return { status: "dest_deleted" };
   if (!res.ok) throw await googleError(res, "Google event update");

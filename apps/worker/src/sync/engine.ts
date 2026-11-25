@@ -175,7 +175,7 @@ export async function previewProfile(
     plan.removals.length + (options.propagateDeletes ? plan.missing.length : 0);
   return {
     window,
-    creates: plan.creates.length,
+    creates: plan.creates.length + plan.recreates.length,
     updates: plan.updates.length,
     removals: plan.removals.length,
     toVerify: plan.missing.length,
@@ -318,6 +318,20 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
         "active",
       );
     result.updated++;
+  }
+  for (const r of plan.recreates) {
+    if (budget.left < 3) {
+      pending++;
+      continue;
+    }
+    const id = await dest.recreate(
+      r.mapping.destEventId,
+      r.mapping.sourceEventId,
+      r.copy,
+      String(now()),
+    );
+    await mappingSql.upsert(r.mapping.sourceEventId, id, r.hash, r.sourceStart, "active");
+    result.created++;
   }
   for (const c of plan.creates) {
     if (budget.left < 3) {

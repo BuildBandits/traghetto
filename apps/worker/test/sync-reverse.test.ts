@@ -214,7 +214,7 @@ describe("Google to Microsoft", () => {
     });
   });
 
-  it("updates, deletes, never recreates user-deleted copies and never writes to Google", async () => {
+  it("updates, deletes, recreates user-deleted copies and never writes to Google", async () => {
     const at = (h: number) => ({ dateTime: `2026-12-0${h}T10:00:00+01:00` });
     fake.google.set("a", { id: "a", summary: "A", start: at(1), end: at(2) });
     fake.google.set("b", { id: "b", summary: "B", start: at(3), end: at(4) });
@@ -230,10 +230,13 @@ describe("Google to Microsoft", () => {
     // The user deletes the remaining copy in Outlook; the source changes again.
     fake.graph.clear();
     fake.google.get("a")!.summary = "A3";
-    await run(profile.id);
-    await run(profile.id);
-    expect(fake.graph.size).toBe(0);
-    expect(fake.calls.filter((c) => c.method === "POST")).toHaveLength(2);
+    await run(profile.id); // patch finds the copy gone
+    await run(profile.id); // recreated as a new Outlook event
+    expect([...fake.graph.values()].map((e) => e.subject)).toEqual(["A3"]);
+    const posts = fake.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(3);
+    // The recreate must not reuse the original transactionId (Graph could deduplicate it).
+    expect(posts[2]!.body!.transactionId).not.toBe(posts[0]!.body!.transactionId);
   });
 
   it("treats a declined or cancelled Google event as removed", async () => {

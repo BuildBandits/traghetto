@@ -24,6 +24,9 @@ export interface PlannedUpdate {
   hash: string;
 }
 
+/** Copies the user deleted in the destination; recreated (ADR 0008 amendment). */
+export type PlannedRecreate = PlannedUpdate;
+
 /** Copies to remove because their source is still there but no longer qualifies. */
 export interface PlannedRemoval {
   mapping: MappingState;
@@ -33,11 +36,12 @@ export interface PlannedRemoval {
 export interface SyncPlan {
   creates: PlannedCreate[];
   updates: PlannedUpdate[];
+  recreates: PlannedRecreate[];
   removals: PlannedRemoval[];
   /** Active copies whose source was not in the scan: look each up before deciding. */
   missing: MappingState[];
   unchanged: number;
-  skipped: Partial<Record<SkipReason | "dest_deleted", number>>;
+  skipped: Partial<Record<SkipReason, number>>;
 }
 
 export function startKey(t: EventTime): string {
@@ -58,12 +62,13 @@ export async function planOneWay(
   const plan: SyncPlan = {
     creates: [],
     updates: [],
+    recreates: [],
     removals: [],
     missing: [],
     unchanged: 0,
     skipped: {},
   };
-  const skip = (reason: SkipReason | "dest_deleted") => {
+  const skip = (reason: SkipReason) => {
     plan.skipped[reason] = (plan.skipped[reason] ?? 0) + 1;
   };
 
@@ -73,18 +78,18 @@ export async function planOneWay(
     const result = toCopy(event, options);
     const sourceStart = startKey(event.start);
 
-    if (mapping?.status === "dest_deleted") {
-      // The user deleted our copy: never recreate it.
-      skip("dest_deleted");
-      continue;
-    }
     if ("skip" in result) {
-      if (mapping) plan.removals.push({ mapping, reason: result.skip });
-      else skip(result.skip);
+      // A deleted copy of an event that no longer qualifies needs no removal, only forgetting.
+      if (mapping && mapping.status !== "dest_deleted") {
+        plan.removals.push({ mapping, reason: result.skip });
+      } else skip(result.skip);
       continue;
     }
     const hash = await copyHash(result.copy);
-    if (!mapping) {
+    if (mapping?.status === "dest_deleted") {
+      // The user deleted the copy; the source still qualifies, so it comes back.
+      plan.recreates.push({ mapping, sourceStart, copy: result.copy, hash });
+    } else if (!mapping) {
       plan.creates.push({ sourceEventId: event.id, sourceStart, copy: result.copy, hash });
     } else if (mapping.contentHash !== hash || mapping.status === "out_of_window") {
       plan.updates.push({ mapping, sourceStart, copy: result.copy, hash });

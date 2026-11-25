@@ -87,7 +87,9 @@ function fakeProviders() {
       mutations.push({ method: req.method, id: id! });
       if (!existing) return new Response("", { status: 404 });
       if (req.method === "PATCH") {
-        Object.assign(existing.body, await req.json());
+        const patch = (await req.json()) as Record<string, unknown>;
+        if (typeof patch.status === "string") existing.status = patch.status;
+        Object.assign(existing.body, patch);
         return Response.json({ ...existing.body, status: existing.status });
       }
       if (req.method === "DELETE") {
@@ -315,7 +317,7 @@ describe("one-way run", () => {
     ).toBe("out_of_window");
   });
 
-  it("never recreates a copy the user deleted and never touches unmapped events", async () => {
+  it("recreates a copy the user deleted and never touches unmapped events", async () => {
     const fake = currentFake!;
     fake.source.set("a", ev("a", 1));
     fake.google.set("family-dinner", { status: "confirmed", body: { summary: "Family dinner" } });
@@ -328,10 +330,11 @@ describe("one-way run", () => {
     const copyId = [...fake.google.keys()].find((k) => k !== "family-dinner")!;
     fake.google.get(copyId)!.status = "cancelled";
     fake.source.set("a", ev("a", 1, { subject: "Changed" }));
-    await run(profile.id);
-    await run(profile.id);
+    await run(profile.id); // patch finds the copy cancelled
+    await run(profile.id); // recreated by restoring it
 
-    expect(fake.google.get(copyId)!.status).toBe("cancelled");
+    expect(fake.google.get(copyId)!.status).toBe("confirmed");
+    expect(fake.google.get(copyId)!.body.summary).toBe("Changed");
     expect(fake.mutations.filter((m) => m.method === "POST")).toHaveLength(1);
     expect(fake.mutations.some((m) => m.id === "family-dinner")).toBe(false);
     expect(fake.google.get("family-dinner")!.status).toBe("confirmed");

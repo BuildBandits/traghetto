@@ -38,6 +38,8 @@ export interface DestAdapter {
   patch(id: string, copy: CopyEvent): Promise<CopyWriteResult>;
   delete(id: string): Promise<void>;
   status(id: string): Promise<"active" | "cancelled" | "missing">;
+  /** Brings back a copy the user deleted; returns its (possibly new) id. */
+  recreate(oldId: string, sourceEventId: string, copy: CopyEvent, attempt: string): Promise<string>;
 }
 
 export function sourceAdapter(
@@ -79,6 +81,14 @@ export function destAdapter(
       patch: (id, copy) => patchGoogleCopy(ctx, calendarId, id, copy),
       delete: (id) => deleteGoogleCopy(ctx, calendarId, id),
       status: (id) => googleCopyStatus(ctx, calendarId, id),
+      async recreate(oldId, sourceEventId, copy, attempt) {
+        const restored = await patchGoogleCopy(ctx, calendarId, oldId, copy, { restore: true });
+        if (restored.status === "written") return oldId;
+        // Purged for good: a fresh deterministic id for this attempt.
+        const id = await googleCopyId(profileId, `${sourceEventId}#${attempt}`);
+        const r = await createGoogleCopy(ctx, calendarId, id, copy, { profileId, sourceEventId });
+        return r.status === "dest_deleted" ? id : r.id;
+      },
     };
   }
   return {
@@ -87,5 +97,18 @@ export function destAdapter(
     patch: (id, copy) => patchMicrosoftCopy(ctx, calendarId, id, copy, timeZone),
     delete: (id) => deleteMicrosoftCopy(ctx, calendarId, id),
     status: (id) => microsoftCopyStatus(ctx, calendarId, id),
+    async recreate(oldId, sourceEventId, copy, attempt) {
+      const patched = await patchMicrosoftCopy(ctx, calendarId, oldId, copy, timeZone);
+      if (patched.status === "written") return oldId;
+      const r = await createMicrosoftCopy(
+        ctx,
+        calendarId,
+        copy,
+        { profileId, sourceEventId, attempt },
+        timeZone,
+      );
+      if (r.status === "dest_deleted") throw new Error("Unexpected create result");
+      return r.id;
+    },
   };
 }
