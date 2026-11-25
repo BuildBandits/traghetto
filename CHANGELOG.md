@@ -20,6 +20,19 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - Calendar discovery for both providers; disconnect (with Google token revocation).
 - Canonical event model, provider and OAuth adapter contracts, in-memory mock provider.
 - Self-hosting guide.
+- Optional Microsoft tenant ID for single-tenant app registrations (avoids `AADSTS50194`).
+- Public `/privacy` and `/terms` pages, required by Google before publishing the OAuth app.
+- OAuth callback errors report the OAuth and AADSTS codes.
+
+### Fixed
+
+- First deploy failed because migrations ran before D1 was provisioned.
+
+### Verified
+
+- Deployed to a real Cloudflare account with a custom domain; connected a Microsoft 365 work
+  account (single-tenant registration) and a Google account (published, unverified app) and
+  listed calendars on both.
 
 ## [0.1.0] - 2026-11-25
 
