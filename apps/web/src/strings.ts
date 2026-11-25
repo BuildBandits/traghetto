@@ -148,6 +148,14 @@ export const strings = {
       dest_deleted: "deleted by you in the destination",
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
+    findDuplicates: "Find duplicates",
+    duplicatesIntro: (pairs: number, unmatched: number) =>
+      `${pairs} copies have an identical event that already existed in the destination (same subject and times). ${unmatched} copies have no match.`,
+    adoptExplain:
+      "Adopting keeps the existing event and removes the CalendarBridge copy. From then on CalendarBridge updates the existing event when the source changes, replacing its notes and reminders. Nothing else is touched.",
+    recurringExisting: "part of a recurring series",
+    adoptSelected: (n: number) => `Adopt ${n} selected`,
+    adopted: (n: number) => `${n} events adopted.`,
   },
   settingsPage: {
     timeZone: "Time zone",

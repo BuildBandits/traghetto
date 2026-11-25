@@ -114,3 +114,34 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
     );
   }
 }
+
+/**
+ * Runs fn while holding the profile's job lease, so it never overlaps a sync run.
+ * Returns null when a run currently holds the lease.
+ */
+export async function withProfileLease<T>(
+  env: Env,
+  deps: Deps,
+  profile: { id: string; user_id: string },
+  fn: () => Promise<T>,
+): Promise<T | null> {
+  const now = deps.now();
+  await env.DB.prepare(
+    `INSERT INTO sync_jobs (id, profile_id, user_id, status, created_at, updated_at)
+     VALUES (?1, ?2, ?3, 'queued', ?4, ?4) ON CONFLICT DO NOTHING`,
+  )
+    .bind(randomId(), profile.id, profile.user_id, now)
+    .run();
+  const job = await env.DB.prepare(
+    "SELECT id FROM sync_jobs WHERE profile_id = ? AND status IN ('queued', 'running', 'deferred')",
+  )
+    .bind(profile.id)
+    .first<{ id: string }>();
+  const owner = randomId();
+  if (!job || !(await acquireJobLease(env.DB, job.id, owner, now, LEASE_MS))) return null;
+  try {
+    return await fn();
+  } finally {
+    await releaseJobLease(env.DB, job.id, owner, deps.now(), "succeeded");
+  }
+}

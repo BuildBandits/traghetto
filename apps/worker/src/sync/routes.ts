@@ -9,7 +9,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireUser } from "../auth";
 import { type AppContext, type AppEnv, apiError, parseBody, randomId } from "../context";
+import { adoptDuplicates, MAX_ADOPT_PER_REQUEST, scanDuplicates } from "./duplicates";
 import { type ProfileRow, parseOptions, previewProfile } from "./engine";
+import { withProfileLease } from "./jobs";
 
 const OptionsBody = z
   .object({
@@ -246,6 +248,30 @@ export const profileRoutes = new Hono<AppEnv>()
     if (!row.enabled) return apiError(c, 409, "invalid_request", "Enable the profile first");
     await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
     return c.body(null, 202);
+  })
+  .post("/:id/duplicates", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    return c.json(await scanDuplicates(c.env, c.var.deps, row));
+  })
+  .post("/:id/adopt", async (c) => {
+    const row = await ownedProfile(c);
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    const body = await parseBody(
+      c,
+      z.object({
+        pairs: z
+          .array(z.object({ sourceEventId: z.string().min(1), existingId: z.string().min(1) }))
+          .min(1)
+          .max(MAX_ADOPT_PER_REQUEST),
+      }),
+    );
+    if (!body) return apiError(c, 400, "invalid_request", "Invalid selection");
+    const result = await withProfileLease(c.env, c.var.deps, row, () =>
+      adoptDuplicates(c.env, c.var.deps, row, body.pairs),
+    );
+    if (!result) return apiError(c, 409, "invalid_request", "A sync is running; try again shortly");
+    return c.json(result);
   })
   .post("/:id/confirm-deletes", async (c) => {
     const row = await ownedProfile(c);

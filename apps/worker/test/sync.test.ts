@@ -69,6 +69,16 @@ function fakeProviders() {
         return Response.json(body);
       }
       const existing = id ? google.get(id) : undefined;
+      if (req.method === "GET" && !id) {
+        expect(url.searchParams.get("singleEvents")).toBe("true");
+        return Response.json({
+          items: [...google.entries()].map(([gid, g]) => ({
+            ...g.body,
+            id: gid,
+            status: g.status,
+          })),
+        });
+      }
       if (req.method === "GET") {
         return existing
           ? Response.json({ status: existing.status })
@@ -474,5 +484,78 @@ describe("time zone setting", () => {
     await run(profile.id);
     const [copy] = fake.activeCopies();
     expect(copy!.start).toEqual({ dateTime: expect.stringMatching(/Z$/), timeZone: "Europe/Rome" });
+  });
+});
+
+describe("adopting pre-existing copies (gSyncit migration)", () => {
+  const day1 = new Date(NOW + 86_400_000).toISOString().slice(0, 10);
+  const old = (subject: string, startH: number, endH: number) => ({
+    status: "confirmed",
+    body: {
+      summary: subject,
+      start: { dateTime: `${day1}T${String(startH).padStart(2, "0")}:00:00+00:00` },
+      end: { dateTime: `${day1}T${String(endH).padStart(2, "0")}:00:00+00:00` },
+      description: "Synced by gSyncit",
+    },
+  });
+
+  it("finds identical pairs, adopts confirmed ones and keeps the old event", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1)); // 09:00-10:00 "Meeting a"
+    fake.source.set("b", ev("b", 1, { start: `${day1}T14:00:00`, end: `${day1}T15:00:00` }));
+    fake.google.set("gsync-a", old("Meeting a", 9, 10));
+    fake.google.set("gsync-other", old("Meeting b", 9, 10)); // same subject as b, wrong time
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(4);
+
+    const scan = (await (
+      await app.request(`/api/v1/sync-profiles/${profile.id}/duplicates`, {
+        method: "POST",
+        cookie,
+      })
+    ).json()) as {
+      pairs: { sourceEventId: string; existingId: string }[];
+      unmatchedCopies: number;
+    };
+    expect(scan.pairs).toEqual([
+      expect.objectContaining({ sourceEventId: "a", existingId: "gsync-a", subject: "Meeting a" }),
+    ]);
+    expect(scan.unmatchedCopies).toBe(1);
+
+    const adopt = await app.request(`/api/v1/sync-profiles/${profile.id}/adopt`, {
+      method: "POST",
+      cookie,
+      json: {
+        pairs: [
+          { sourceEventId: "a", existingId: "gsync-a" },
+          // Not a scanned pair: must be refused.
+          { sourceEventId: "b", existingId: "gsync-other" },
+        ],
+      },
+    });
+    expect(await adopt.json()).toEqual({ adopted: 1, rejected: 1 });
+    expect(
+      fake
+        .activeCopies()
+        .map((c) => c.summary)
+        .sort(),
+    ).toEqual(["Meeting a", "Meeting b", "Meeting b"]);
+    expect(fake.google.get("gsync-a")!.status).toBe("confirmed");
+    expect(fake.google.get("gsync-other")!.status).toBe("confirmed");
+
+    // Unchanged source: the adopted event is left as it is.
+    fake.mutations.length = 0;
+    await run(profile.id);
+    expect(fake.mutations).toEqual([]);
+    expect(fake.google.get("gsync-a")!.body.description).toBe("Synced by gSyncit");
+
+    // Source changes: the adopted event is updated, no new copy appears.
+    fake.source.set("a", ev("a", 1, { subject: "Renamed" }));
+    await run(profile.id);
+    expect(fake.google.get("gsync-a")!.body.summary).toBe("Renamed");
+    expect(fake.mutations.filter((m) => m.method === "POST")).toEqual([]);
   });
 });

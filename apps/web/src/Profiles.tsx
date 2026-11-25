@@ -1,5 +1,6 @@
 import type {
   CalendarSummary,
+  DuplicateScan,
   ConnectionSummary,
   ProfileOptions,
   SyncPreview,
@@ -271,6 +272,7 @@ function ProfileCard({
   onChange: () => void;
 }) {
   const [preview, setPreview] = useState<SyncPreview | null>(null);
+  const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -365,6 +367,25 @@ function ProfileCard({
             {t.enable}
           </Button>
         )}
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              setDuplicates(
+                await api<DuplicateScan>(`/sync-profiles/${p.id}/duplicates`, { method: "POST" }),
+              );
+            } catch (err) {
+              setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t.findDuplicates}
+        </Button>
         <Button variant="danger" disabled={busy} onClick={() => act("", "DELETE")}>
           {t.delete}
         </Button>
@@ -372,6 +393,16 @@ function ProfileCard({
       {!p.enabled && !p.previewedAt && <p className="mt-2 text-xs">{t.previewFirst}</p>}
       {error && <ErrorText>{error}</ErrorText>}
       {preview && <PreviewView preview={preview} />}
+      {duplicates && (
+        <DuplicatesView
+          profileId={p.id}
+          scan={duplicates}
+          onDone={() => {
+            setDuplicates(null);
+            onChange();
+          }}
+        />
+      )}
     </Card>
   );
 }
@@ -405,6 +436,93 @@ function PreviewView({ preview }: { preview: SyncPreview }) {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+const ADOPT_BATCH = 30;
+
+function DuplicatesView({
+  profileId,
+  scan,
+  onDone,
+}: {
+  profileId: string;
+  scan: DuplicateScan;
+  onDone: () => void;
+}) {
+  const settings = useSettings();
+  const [selected, setSelected] = useState(() => new Set(scan.pairs.map((p) => p.sourceEventId)));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const adopt = async () => {
+    setBusy(true);
+    setMessage(null);
+    const chosen = scan.pairs.filter((p) => selected.has(p.sourceEventId));
+    let adopted = 0;
+    try {
+      for (let i = 0; i < chosen.length; i += ADOPT_BATCH) {
+        const r = await api<{ adopted: number }>(`/sync-profiles/${profileId}/adopt`, {
+          method: "POST",
+          json: {
+            pairs: chosen
+              .slice(i, i + ADOPT_BATCH)
+              .map((p) => ({ sourceEventId: p.sourceEventId, existingId: p.existingId })),
+          },
+        });
+        adopted += r.adopted;
+      }
+      setMessage(t.adopted(adopted));
+      onDone();
+    } catch (err) {
+      setMessage(err instanceof ApiRequestError ? err.message : t.actionFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      className="mt-4 rounded bg-slate-50 p-3 text-sm dark:bg-slate-900"
+      aria-label={t.findDuplicates}
+    >
+      <p>{t.duplicatesIntro(scan.pairs.length, scan.unmatchedCopies)}</p>
+      {scan.pairs.length > 0 && (
+        <>
+          <p className="mt-1 text-xs">{t.adoptExplain}</p>
+          <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto text-xs">
+            {scan.pairs.map((p) => (
+              <li key={p.sourceEventId}>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(p.sourceEventId)}
+                    onChange={(e) => {
+                      const next = new Set(selected);
+                      if (e.target.checked) next.add(p.sourceEventId);
+                      else next.delete(p.sourceEventId);
+                      setSelected(next);
+                    }}
+                  />
+                  <span>
+                    {formatWhen(p.start, settings?.timeZone ?? null)} — {p.subject}
+                    {p.existingRecurring && ` (${t.recurringExisting})`}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <Button className="mt-3" disabled={busy || selected.size === 0} onClick={adopt}>
+            {t.adoptSelected(selected.size)}
+          </Button>
+        </>
+      )}
+      {message && (
+        <p role="status" className="mt-2">
+          {message}
+        </p>
       )}
     </section>
   );

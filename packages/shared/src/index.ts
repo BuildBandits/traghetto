@@ -147,3 +147,21 @@ export interface UserSettings {
   /** IANA time zone, e.g. Europe/Rome. Null until set. */
   timeZone: string | null;
 }
+
+/** A CalendarBridge copy and a pre-existing destination event that look identical. */
+export interface DuplicatePair {
+  sourceEventId: string;
+  copyId: string;
+  existingId: string;
+  subject: string;
+  start: string;
+  allDay: boolean;
+  /** The existing event is an occurrence of a recurring series in the destination. */
+  existingRecurring: boolean;
+}
+
+export interface DuplicateScan {
+  pairs: DuplicatePair[];
+  /** Copies with no matching pre-existing event. */
+  unmatchedCopies: number;
+}

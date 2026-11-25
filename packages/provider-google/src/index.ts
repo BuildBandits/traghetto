@@ -295,3 +295,64 @@ export async function googleCopyStatus(
   const body = (await res.json()) as { status?: string };
   return body.status === "cancelled" ? "cancelled" : "active";
 }
+
+/** A destination event as needed for duplicate detection. */
+export interface GoogleEventSummary {
+  id: string;
+  subject: string;
+  start: EventTime;
+  end: EventTime;
+  /** Set when the event carries CalendarBridge's private marker. */
+  copyOfProfile?: string;
+  recurring: boolean;
+}
+
+interface GoogleEventResource {
+  id: string;
+  status?: string;
+  summary?: string;
+  start?: { date?: string; dateTime?: string; timeZone?: string };
+  end?: { date?: string; dateTime?: string; timeZone?: string };
+  recurringEventId?: string;
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+function fromGoogleTime(t: GoogleEventResource["start"]): EventTime | null {
+  if (t?.date) return { kind: "date", date: t.date };
+  if (t?.dateTime) return { kind: "dateTime", dateTime: t.dateTime, timeZone: t.timeZone ?? "UTC" };
+  return null;
+}
+
+/** Lists expanded, non-cancelled events of a calendar in a window (one page). */
+export async function listGoogleEventsPage(
+  ctx: ProviderContext,
+  calendarId: string,
+  window: { timeMin: string; timeMax: string },
+  pageToken?: string,
+): Promise<{ events: GoogleEventSummary[]; nextPageToken?: string }> {
+  const url = new URL(`${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`);
+  url.searchParams.set("timeMin", window.timeMin);
+  url.searchParams.set("timeMax", window.timeMax);
+  url.searchParams.set("singleEvents", "true");
+  url.searchParams.set("maxResults", "250");
+  if (pageToken) url.searchParams.set("pageToken", pageToken);
+  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
+  if (!res.ok) throw await googleError(res, "Google event list");
+  const body = (await res.json()) as { items?: GoogleEventResource[]; nextPageToken?: string };
+  const events: GoogleEventSummary[] = [];
+  for (const e of body.items ?? []) {
+    const start = fromGoogleTime(e.start);
+    const end = fromGoogleTime(e.end);
+    if (e.status === "cancelled" || !start || !end) continue;
+    const profile = e.extendedProperties?.private?.[COPY_MARKER.profile];
+    events.push({
+      id: e.id,
+      subject: e.summary ?? "",
+      start,
+      end,
+      ...(profile && { copyOfProfile: profile }),
+      recurring: e.recurringEventId !== undefined,
+    });
+  }
+  return { events, ...(body.nextPageToken && { nextPageToken: body.nextPageToken }) };
+}
