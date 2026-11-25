@@ -6,50 +6,61 @@ import type {
   SyncRunSummary,
 } from "@calendarbridge/shared";
 import { Hono } from "hono";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { requireUser } from "../auth";
 import { type AppContext, type AppEnv, apiError, parseBody, randomId } from "../context";
 import { adoptDuplicates, MAX_ADOPT_PER_REQUEST, scanDuplicates } from "./duplicates";
 import { type ProfileRow, parseOptions, previewProfile } from "./engine";
 import { withProfileLease } from "./jobs";
 
-const OptionsBody = z
-  .object({
+const str = (min: number, max: number) =>
+  z.string().check(z.trim(), z.minLength(min), z.maxLength(max));
+const int = (min: number, max: number) => z.number().check(z.int(), z.minimum(min), z.maximum(max));
+const interval = z.union([5, 10, 15, 30, 60].map((n) => z.literal(n)));
+
+const OptionsBody = z.partial(
+  z.object({
     copyDescription: z.literal(false), // descriptions are not copied in 0.3.0
     copyLocation: z.boolean(),
     privateEvents: z.enum(["busy_placeholder", "copy_subject", "skip"]),
-    privatePlaceholder: z.string().trim().min(1).max(100),
+    privatePlaceholder: str(1, 100),
     skipDeclined: z.boolean(),
     skipFree: z.boolean(),
     skipAllDay: z.boolean(),
-    subjectPrefix: z.string().max(50),
-    subjectSuffix: z.string().max(50),
+    subjectPrefix: z.string().check(z.maxLength(50)),
+    subjectSuffix: z.string().check(z.maxLength(50)),
     propagateDeletes: z.boolean(),
-  })
-  .partial();
+  }),
+);
 
 const Side = z.object({
-  connectionId: z.string().min(1).max(100),
-  calendarId: z.string().min(1).max(1024),
-  calendarName: z.string().min(1).max(256),
+  connectionId: str(1, 100),
+  calendarId: str(1, 1024),
+  calendarName: str(1, 256),
 });
 
 const CreateBody = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: str(1, 100),
   source: Side,
   destination: Side,
-  windowPastDays: z.number().int().min(0).max(365).default(15),
-  windowFutureDays: z.number().int().min(1).max(365).default(90),
-  intervalMinutes: z.union([5, 10, 15, 30, 60].map((n) => z.literal(n))).default(5),
-  options: OptionsBody.default({}),
+  windowPastDays: z.optional(int(0, 365)),
+  windowFutureDays: z.optional(int(1, 365)),
+  intervalMinutes: z.optional(interval),
+  options: z.optional(OptionsBody),
 });
 
 const UpdateBody = z.object({
-  name: z.string().trim().min(1).max(100).optional(),
-  windowPastDays: z.number().int().min(0).max(365).optional(),
-  windowFutureDays: z.number().int().min(1).max(365).optional(),
-  intervalMinutes: z.union([5, 10, 15, 30, 60].map((n) => z.literal(n))).optional(),
-  options: OptionsBody.optional(),
+  name: z.optional(str(1, 100)),
+  windowPastDays: z.optional(int(0, 365)),
+  windowFutureDays: z.optional(int(1, 365)),
+  intervalMinutes: z.optional(interval),
+  options: z.optional(OptionsBody),
+});
+
+const AdoptBody = z.object({
+  pairs: z
+    .array(z.object({ sourceEventId: str(1, 1024), existingId: str(1, 1024) }))
+    .check(z.minLength(1), z.maxLength(MAX_ADOPT_PER_REQUEST)),
 });
 
 type Row = ProfileRow & {
@@ -158,9 +169,9 @@ export const profileRoutes = new Hono<AppEnv>()
           body.destination.connectionId,
           body.destination.calendarId,
           body.destination.calendarName,
-          body.windowPastDays,
-          body.windowFutureDays,
-          body.intervalMinutes,
+          body.windowPastDays ?? 15,
+          body.windowFutureDays ?? 90,
+          body.intervalMinutes ?? 5,
           JSON.stringify({ ...DEFAULT_COPY_OPTIONS, ...body.options }),
           now,
         )
@@ -278,15 +289,7 @@ export const profileRoutes = new Hono<AppEnv>()
         "Duplicate detection supports Google destinations",
       );
     }
-    const body = await parseBody(
-      c,
-      z.object({
-        pairs: z
-          .array(z.object({ sourceEventId: z.string().min(1), existingId: z.string().min(1) }))
-          .min(1)
-          .max(MAX_ADOPT_PER_REQUEST),
-      }),
-    );
+    const body = await parseBody(c, AdoptBody);
     if (!body) return apiError(c, 400, "invalid_request", "Invalid selection");
     const result = await withProfileLease(c.env, c.var.deps, row, () =>
       adoptDuplicates(c.env, c.var.deps, row, body.pairs),

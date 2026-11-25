@@ -6,6 +6,8 @@
   "name": "calendarbridge",
   "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-11-01",
+  // Smaller bundle = less code to parse on every cold start (Free plan CPU budget).
+  "minify": true,
   "observability": { "enabled": true },
   "assets": {
     "directory": "apps/web/dist",

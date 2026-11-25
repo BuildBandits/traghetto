@@ -17,7 +17,8 @@ without provider credentials. Hosted and self-hosted installs must share one cod
 - Tests: Vitest (unit, and Worker integration tests through `@cloudflare/vitest-plugin`, the
   renamed successor of the deprecated `@cloudflare/vitest-pool-workers`),
   Playwright for end-to-end smoke tests.
-- Validation: zod at API boundaries.
+- Validation: `zod/mini` at API boundaries (classic zod added ~740 KB to the Worker bundle and
+  measurable cold-start CPU; `zod/mini` is ~20 KB for the same schemas).
 - TypeScript 6.0. TypeScript 7 exists but `typescript-eslint` supports `<6.1`.
 - Vitest 5.1.
 

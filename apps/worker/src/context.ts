@@ -1,7 +1,7 @@
 import type { ApiError } from "@calendarbridge/shared";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 
 export interface Deps {
   /** Outbound fetch for provider calls; injectable for tests. */
@@ -26,7 +26,7 @@ export function apiError(
 }
 
 /** Parses a JSON body with a zod schema. Returns null after writing a 400 response. */
-export async function parseBody<S extends z.ZodType>(
+export async function parseBody<S extends z.ZodMiniType>(
   c: AppContext,
   schema: S,
 ): Promise<z.infer<S> | null> {

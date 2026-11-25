@@ -48,6 +48,17 @@ These are estimates. Milestone 0.9.0 replaces them with measured numbers.
 6. Log retention is configurable and enforced by the scheduler.
 7. When a daily budget nears its limit, defer work and lengthen intervals; never switch to paid.
 
+## Measurements (0.3.1, one user, two profiles, ~30 events each)
+
+| Invocation                         | CPU    |
+| ---------------------------------- | ------ |
+| Sync run, access token still valid | ~5 ms  |
+| Sync run with a token refresh      | ~12 ms |
+| Scheduler tick                     | 1–3 ms |
+| API request, cold isolate          | 4–7 ms |
+
+Before 0.3.1 (947 KB bundle) sync runs measured 10–26 ms.
+
 ## Open risks
 
 - **10 ms CPU** may be too tight for large initial imports. Mitigation: small page sizes and

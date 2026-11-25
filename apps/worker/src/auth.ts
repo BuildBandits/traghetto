@@ -1,7 +1,7 @@
 import { randomToken, secretEquals, sha256Hex } from "@calendarbridge/security";
 import { Hono, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { type AppEnv, apiError, appOrigin, parseBody, randomId } from "./context";
 import { secretsStatus } from "./instance";
 
@@ -87,7 +87,7 @@ async function recordFailure(env: Env, clientHash: string, now: number): Promise
     .run();
 }
 
-const LoginBody = z.object({ password: z.string().min(1).max(1024) });
+const LoginBody = z.object({ password: z.string().check(z.minLength(1), z.maxLength(1024)) });
 
 export const authRoutes = new Hono<AppEnv>()
   .post("/login", async (c) => {

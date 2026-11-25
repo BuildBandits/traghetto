@@ -15,9 +15,17 @@ export function secretsStatus(env: Env): SecretsStatus {
   };
 }
 
+// Key derivation is the costliest crypto step; reuse it for the lifetime of the isolate.
+let cachedBox: { root: string; keyId: string; box: Promise<SecretBox> } | null = null;
+
 export function secretBox(env: Env): Promise<SecretBox> {
   if (!secretsStatus(env).encryptionKey) throw new Error("ENCRYPTION_KEY is not configured");
-  return createSecretBox(env.ENCRYPTION_KEY!, env.ENCRYPTION_KEY_ID ?? "k1");
+  const root = env.ENCRYPTION_KEY!;
+  const keyId = env.ENCRYPTION_KEY_ID ?? "k1";
+  if (cachedBox?.root !== root || cachedBox.keyId !== keyId) {
+    cachedBox = { root, keyId, box: createSecretBox(root, keyId) };
+  }
+  return cachedBox.box;
 }
 
 const clientKey = (provider: ProviderId) => `oauth_client:${provider}`;

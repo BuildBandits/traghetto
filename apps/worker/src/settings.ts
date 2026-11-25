@@ -1,6 +1,6 @@
 import type { UserSettings } from "@calendarbridge/shared";
 import { Hono } from "hono";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { requireUser } from "./auth";
 import { type AppEnv, apiError, parseBody } from "./context";
 
@@ -14,7 +14,9 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
-const Body = z.object({ timeZone: z.string().min(1).max(64).refine(isValidTimeZone) });
+const Body = z.object({
+  timeZone: z.string().check(z.minLength(1), z.maxLength(64), z.refine(isValidTimeZone)),
+});
 
 export const settingsRoutes = new Hono<AppEnv>()
   .use(requireUser)

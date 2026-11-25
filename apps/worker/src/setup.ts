@@ -1,18 +1,19 @@
 import type { ProviderId } from "@calendarbridge/core";
 import type { OAuthSetupStatus } from "@calendarbridge/shared";
 import { Hono } from "hono";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { requireUser } from "./auth";
 import { type AppEnv, apiError, parseBody } from "./context";
 import { redirectUri } from "./connections";
 import { deleteOAuthClient, getOAuthClient, saveOAuthClient } from "./instance";
 
-const guid = z
-  .string()
-  .trim()
-  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const guid = z.string().check(z.trim(), z.regex(GUID));
 // Empty secret on update = keep the stored one (lets users change only the tenant or client ID).
-const secret = z.string().trim().min(8).max(512).regex(/^\S+$/, "no whitespace").or(z.literal(""));
+const secret = z.union([
+  z.string().check(z.trim(), z.minLength(8), z.maxLength(512), z.regex(/^\S+$/)),
+  z.literal(""),
+]);
 
 // Format checks catch copy-paste mistakes (e.g. pasting the secret ID instead of the value).
 const ClientBody = {
@@ -20,16 +21,15 @@ const ClientBody = {
     clientId: guid,
     clientSecret: secret,
     // Directory (tenant) ID for single-tenant registrations; empty means multi-tenant.
-    tenantId: z.union([guid, z.literal("").transform(() => undefined)]).optional(),
+    tenantId: z.optional(z.union([guid, z.literal("")])),
   }),
   google: z.object({
     clientId: z
       .string()
-      .trim()
-      .regex(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/),
+      .check(z.trim(), z.regex(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/)),
     clientSecret: secret,
   }),
-} satisfies Record<ProviderId, z.ZodType>;
+} satisfies Record<ProviderId, z.ZodMiniType>;
 
 const ProviderParam = z.enum(["microsoft", "google"]);
 

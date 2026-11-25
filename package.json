@@ -1,6 +1,6 @@
 {
   "name": "calendarbridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Open-source calendar synchronization for Microsoft 365 and Google Calendar on Cloudflare Workers.",
   "license": "AGPL-3.0-or-later",

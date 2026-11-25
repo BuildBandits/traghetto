@@ -15,7 +15,7 @@ import { createPkcePair, randomToken, sha256Hex } from "@calendarbridge/security
 import type { ConnectionSummary } from "@calendarbridge/shared";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { currentSession, requireUser, SESSION_COOKIE } from "./auth";
 import {
   type AppContext,

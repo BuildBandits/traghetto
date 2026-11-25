@@ -4,6 +4,23 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-25
+
+### Changed
+
+- Worker bundle reduced from 947 KB to 122 KB: `zod/mini` instead of classic zod, minified
+  build. Measured CPU per sync run dropped from 10–26 ms to 5–12 ms (Free plan limit: 10 ms).
+- Derived encryption keys are cached per isolate.
+
+### Fixed
+
+- The write-access checkbox now reflects the existing connection.
+- Empty 202/204 API responses no longer show an error ("Run now").
+
+### Verified
+
+- Google to Microsoft 365 on a real account.
+
 ## [0.3.0] - 2026-11-25
 
 ### Added
@@ -21,7 +38,6 @@ All notable changes are documented here. The project follows [Semantic Versionin
 ### Verified
 
 - Microsoft 365 to Google on a real account, including adoption of existing gSyncit copies.
-  Google to Microsoft 365 is covered by integration tests against API fakes only.
 
 ## [0.2.0] - 2026-11-25
 
