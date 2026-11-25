@@ -56,7 +56,15 @@ export function Accounts() {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         {PROVIDERS.map((p) => (
-          <ProviderCard key={p} provider={p} status={setup[p]} onChange={load} />
+          <ProviderCard
+            key={p}
+            provider={p}
+            status={setup[p]}
+            connectedWithWrite={connections.some(
+              (c) => c.provider === p && c.access === "readwrite",
+            )}
+            onChange={load}
+          />
         ))}
       </div>
       <ConnectionList connections={connections} onChange={load} />
@@ -67,15 +75,21 @@ export function Accounts() {
 function ProviderCard({
   provider,
   status,
+  connectedWithWrite,
   onChange,
 }: {
   provider: ProviderId;
   status: OAuthClientStatus;
+  connectedWithWrite: boolean;
   onChange: () => void;
 }) {
   const guide = guides[provider];
   const [editing, setEditing] = useState(!status.configured);
-  const [write, setWrite] = useState(provider === "google");
+  // Start from what is already granted, so reconnecting never silently drops write access.
+  const [write, setWrite] = useState(connectedWithWrite || provider === "google");
+  useEffect(() => {
+    if (connectedWithWrite) setWrite(true);
+  }, [connectedWithWrite]);
   const [error, setError] = useState<string | null>(null);
 
   const connect = async () => {
