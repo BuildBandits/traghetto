@@ -1,6 +1,6 @@
 # ADR 0009: Bidirectional synchronization
 
-- Status: Proposed
+- Status: Accepted (owner decisions recorded 2026-11-25)
 - Date: 2026-11-25
 
 ## Context
@@ -50,13 +50,16 @@ new source event; it is reported as an orphan copy.
   read-only as targets: changes coming from the other side are not applied and are reported.
   Their copies on the other side are still updated from them.
 
-**Conflicts.** Policies from the spec: `manual` (default), `last_modified_wins`, `prefer_a`,
-`prefer_b`, `merge_compatible_changes`. Non-overlapping field changes are always merged.
-A `sync_conflicts` row stores both versions and the baseline (synchronized fields only); the pair
-is frozen until resolved in the Conflicts page.
+**Conflicts.** Non-overlapping field changes are always merged. Default policy (owner decision,
+deviating from the spec's `manual` default): when the same field changed on both sides, the
+**origin side wins**; delete-versus-edit is resolved in favour of the **edit** (no data loss).
+Every automatic resolution is recorded in `sync_conflicts` with both versions and the baseline
+(synchronized fields only) and shown as "resolved automatically". Per-profile alternatives:
+`manual` (the pair is frozen until resolved), `last_modified_wins`, `prefer_a`, `prefer_b`.
 
-**Deletions.** See open question 1. Deletion on either side is subject to the bulk-delete guard.
-"Delete on one side, edit on the other" is always a conflict.
+**Deletions.** In two-way mode a deletion on either side deletes the other side's event, subject
+to the bulk-delete guard. Exception: a meeting organized by someone else is never deleted because
+its copy was deleted; the copy is recreated instead.
 
 **New events** on either side (unmapped, not a copy) are created on the other side as in the
 one-way engine, with deterministic ids on Google and transactionId plus marker on Microsoft.
@@ -64,15 +67,12 @@ one-way engine, with deterministic ids on Google and transactionId plus marker o
 **Budget.** A two-way run scans two windows (about twice the calls of a one-way run) and stays
 within the 40-call slice with continuations.
 
-## Open questions for the owner
+## Owner decisions (2026-11-25)
 
-1. **Deleting a copy**: when the user deletes, on side B, a copy of an event that was born on A,
-   should CalendarBridge delete the original on A, or only stop syncing that pair?
-   Proposal: only stop syncing (unlink). Deletions propagate from the origin side only.
-2. **Default conflict policy**: `manual` (spec default), or "origin side wins"?
-3. **Existing one-way profiles**: can they be switched to two-way in place (keeping mappings), or
-   should two-way always start from a new profile with a preview?
-   Proposal: switch in place, with a mandatory new preview.
+1. One-way: the source is never touched; a copy deleted in the destination is recreated on the
+   next run (amends ADR 0008). Two-way: deletions propagate both ways, with the exception above.
+2. Conflict default as described under **Conflicts**.
+3. Existing one-way profiles can switch to two-way in place, after a mandatory preview.
 
 ## Consequences
 

@@ -80,3 +80,9 @@ and cancelled events are skipped. Free/busy status is kept.
   property marking the copy. Graph does not document the response to a duplicate
   `transactionId`; if creation fails with 400/409, the copy is looked up by its marker and adopted.
 - Duplicate detection and adoption (gSyncit migration) support Google destinations only.
+
+## Amendment (2026-11-25, owner decision)
+
+Copies the user deletes in the destination are **recreated** on the next run, replacing the
+"never recreate" rule above (spec section 14.5 preferred not recreating). The source is never
+touched by a one-way profile. To keep an event out of the destination permanently, use filters.

@@ -1,6 +1,6 @@
 # ADR 0010: Recurring series instead of occurrences
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 
 ## Context
