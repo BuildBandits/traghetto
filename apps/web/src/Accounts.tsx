@@ -195,6 +195,7 @@ function SetupWizard({
                 {step.link.label}
               </a>
             )}
+            {step.showPublicUrls && <PublicUrls redirectUri={status.redirectUri} />}
             {step.showRedirectUri && (
               <span className="mt-1 flex flex-wrap items-center gap-2">
                 <code
@@ -351,5 +352,29 @@ function ConnectionItem({
         </ul>
       )}
     </li>
+  );
+}
+
+function PublicUrls({ redirectUri }: { redirectUri: string }) {
+  const url = new URL(redirectUri);
+  const rows = [
+    [strings.setup.publicUrls.home, `${url.origin}/`],
+    [strings.setup.publicUrls.privacy, `${url.origin}/privacy`],
+    [strings.setup.publicUrls.terms, `${url.origin}/terms`],
+    // shortcut: last two labels; wrong for multi-part suffixes (co.uk, workers.dev). Use a public
+    // suffix list if self-hosters report it.
+    [strings.setup.publicUrls.domain, url.hostname.split(".").slice(-2).join(".")],
+  ];
+  return (
+    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-slate-600 dark:text-slate-400">{label}</dt>
+          <dd>
+            <code className="break-all">{value}</code>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

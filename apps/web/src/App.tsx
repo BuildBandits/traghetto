@@ -2,6 +2,7 @@ import type { HealthResponse } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { Accounts } from "./Accounts";
 import { Gate } from "./Gate";
+import { PrivacyPolicy, TermsOfService } from "./Legal";
 import { strings } from "./strings";
 import { Button } from "./ui";
 
@@ -75,6 +76,9 @@ function ApiStatus() {
 }
 
 export function App() {
+  // Public pages, reachable without signing in (linked from the OAuth consent screen).
+  if (location.pathname === "/privacy") return <PrivacyPolicy />;
+  if (location.pathname === "/terms") return <TermsOfService />;
   return <Gate>{(logout) => <Shell onLogout={logout} />}</Gate>;
 }
 

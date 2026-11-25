@@ -38,6 +38,12 @@ export const strings = {
     copied: "Copied",
     save: "Save",
     keepSecret: "Leave empty to keep the saved secret",
+    publicUrls: {
+      home: "Home page",
+      privacy: "Privacy policy",
+      terms: "Terms of service",
+      domain: "Authorized domain",
+    },
     cancel: "Cancel",
     change: "Change app registration",
     invalidFormat:

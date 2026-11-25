@@ -77,3 +77,12 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
   );
   expect(authUrl!.searchParams.get("code_challenge_method")).toBe("S256");
 });
+
+test("privacy policy and terms are public", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
+  await expect(page.getByText("Limited Use requirements")).toBeVisible();
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terms of use");
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+});

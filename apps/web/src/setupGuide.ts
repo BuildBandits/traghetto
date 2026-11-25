@@ -8,6 +8,8 @@ export interface GuideStep {
   link?: { label: string; href: string };
   /** Show this installation's redirect URI with a copy button. */
   showRedirectUri?: boolean;
+  /** Show this installation's public page URLs (home, privacy, terms) and its domain. */
+  showPublicUrls?: boolean;
 }
 
 export interface ProviderGuide {
@@ -92,7 +94,12 @@ export const guides: Record<ProviderId, ProviderGuide> = {
         text: "Select Create, then copy the Client ID and Client secret into the fields below.",
       },
       {
-        text: 'Open Audience and choose Publish app so the status becomes "In production".',
+        text: "Open Branding and fill in the app home page, privacy policy and terms of service links with these pages of your installation, and add its domain under Authorized domains. Do not upload a logo: a logo makes Google require brand verification.",
+        link: { label: "Branding", href: "https://console.cloud.google.com/auth/branding" },
+        showPublicUrls: true,
+      },
+      {
+        text: 'Open Audience and choose Publish app so the status becomes "In production". This step is required: in Testing mode only listed test users can sign in, and access expires after 7 days.',
         link: { label: "Audience", href: "https://console.cloud.google.com/auth/audience" },
       },
     ],
