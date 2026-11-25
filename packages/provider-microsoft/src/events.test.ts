@@ -1,0 +1,93 @@
+import { queuedFetch } from "@calendarbridge/core/test-utils";
+import { describe, expect, it } from "vitest";
+import { fromGraphEvent, getMicrosoftEvent, listMicrosoftEventsPage } from "./index";
+
+const graphEvent = (over: Record<string, unknown> = {}) => ({
+  id: "ev1",
+  subject: "Weekly sync",
+  start: { dateTime: "2026-12-01T09:00:00.0000000", timeZone: "UTC" },
+  end: { dateTime: "2026-12-01T09:30:00.0000000", timeZone: "UTC" },
+  isAllDay: false,
+  isCancelled: false,
+  showAs: "busy",
+  sensitivity: "normal",
+  type: "occurrence",
+  seriesMasterId: "master1",
+  responseStatus: { response: "accepted" },
+  location: { displayName: "Room 1" },
+  ...over,
+});
+
+describe("Microsoft event reading", () => {
+  it("converts timed events to UTC instants and asks Graph for UTC", async () => {
+    const fetchFn = queuedFetch([Response.json({ value: [graphEvent()] })]);
+    const page = await listMicrosoftEventsPage({ accessToken: "at", fetch: fetchFn }, "cal", {
+      timeMin: "2026-11-10T00:00:00Z",
+      timeMax: "2027-02-23T00:00:00Z",
+    });
+    expect(page.events[0]).toMatchObject({
+      id: "ev1",
+      kind: "occurrence",
+      seriesId: "master1",
+      start: { kind: "dateTime", dateTime: "2026-12-01T09:00:00Z", timeZone: "UTC" },
+      end: { kind: "dateTime", dateTime: "2026-12-01T09:30:00Z", timeZone: "UTC" },
+      availability: "busy",
+      visibility: "default",
+      myResponse: "accepted",
+      location: "Room 1",
+    });
+    expect(page.nextPageUrl).toBeUndefined();
+    const req = fetchFn.calls[0]!;
+    expect(req.headers.get("Prefer")).toContain('outlook.timezone="UTC"');
+    const url = new URL(req.url);
+    expect(url.pathname).toBe("/v1.0/me/calendars/cal/calendarView");
+    expect(url.searchParams.get("startDateTime")).toBe("2026-11-10T00:00:00Z");
+  });
+
+  it("keeps all-day events date-only with an exclusive end", () => {
+    const e = fromGraphEvent(
+      "cal",
+      graphEvent({
+        isAllDay: true,
+        start: { dateTime: "2026-12-24T00:00:00.0000000", timeZone: "UTC" },
+        end: { dateTime: "2026-12-26T00:00:00.0000000", timeZone: "UTC" },
+      }) as never,
+    );
+    expect(e.start).toEqual({ kind: "date", date: "2026-12-24" });
+    expect(e.end).toEqual({ kind: "date", date: "2026-12-26" });
+  });
+
+  it("maps privacy, free/busy, declined and cancelled", () => {
+    const e = fromGraphEvent(
+      "cal",
+      graphEvent({
+        sensitivity: "private",
+        showAs: "free",
+        responseStatus: { response: "declined" },
+        isCancelled: true,
+        type: "singleInstance",
+      }) as never,
+    );
+    expect(e).toMatchObject({
+      visibility: "private",
+      availability: "free",
+      myResponse: "declined",
+      cancelled: true,
+      kind: "single",
+    });
+  });
+
+  it("returns null for a deleted event and follows pages", async () => {
+    const fetchFn = queuedFetch([
+      new Response("", { status: 404 }),
+      Response.json({
+        value: [graphEvent()],
+        "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendars/cal/calendarView?$skip=1",
+      }),
+    ]);
+    const ctx = { accessToken: "at", fetch: fetchFn };
+    expect(await getMicrosoftEvent(ctx, "cal", "gone")).toBeNull();
+    const page = await listMicrosoftEventsPage(ctx, "cal", { timeMin: "a", timeMax: "b" });
+    expect(page.nextPageUrl).toContain("$skip=1");
+  });
+});

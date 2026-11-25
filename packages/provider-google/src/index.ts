@@ -1,6 +1,8 @@
 import {
   type AccessLevel,
   type Calendar,
+  type CopyEvent,
+  type EventTime,
   checkIdTokenClaims,
   type OAuthAdapter,
   type ProviderContext,
@@ -155,4 +157,141 @@ async function googleError(res: Response, what: string): Promise<ProviderError> 
     }
   }
   return providerErrorFromResponse(res, what);
+}
+
+/** Private extended property keys that mark CalendarBridge copies. */
+export const COPY_MARKER = { profile: "calendarbridgeProfile", source: "calendarbridgeSource" };
+
+/**
+ * Deterministic Google event id for a copy (base32hex alphabet a-v0-9, as Google requires).
+ * Re-creating the same copy after a lost write yields 409 instead of a duplicate.
+ */
+export async function googleCopyId(profileId: string, sourceEventId: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`${profileId}\n${sourceEventId}`),
+    ),
+  );
+  const alphabet = "0123456789abcdefghijklmnopqrstuv";
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of digest) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  return `cb${out}`;
+}
+
+function googleTime(t: EventTime) {
+  return t.kind === "date" ? { date: t.date } : { dateTime: t.dateTime, timeZone: t.timeZone };
+}
+
+/** Body for insert and patch. Never includes attendees, conferencing or organizer fields. */
+function copyBody(copy: CopyEvent) {
+  return {
+    summary: copy.subject,
+    start: googleTime(copy.start),
+    end: googleTime(copy.end),
+    transparency: copy.free ? "transparent" : "opaque",
+    description: copy.description ?? "",
+    location: copy.location ?? "",
+    // No reminders on copies: the source calendar already notifies its owner.
+    reminders: { useDefault: false, overrides: [] },
+  };
+}
+
+const eventsUrl = (calendarId: string, eventId?: string) => {
+  const url = new URL(
+    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${encodeURIComponent(eventId)}` : ""}`,
+  );
+  // Copies have no attendees; this also guarantees no notification e-mails are sent.
+  url.searchParams.set("sendUpdates", "none");
+  return url;
+};
+
+export type CopyWriteResult =
+  | { status: "written"; id: string }
+  /** The destination copy was deleted by the user; do not recreate it. */
+  | { status: "dest_deleted" }
+  /** The id already exists (lost mapping after an earlier create). */
+  | { status: "exists"; id: string };
+
+export async function createGoogleCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+  copy: CopyEvent,
+  marker: { profileId: string; sourceEventId: string },
+): Promise<CopyWriteResult> {
+  const res = await ctx.fetch(eventsUrl(calendarId), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ctx.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id,
+      ...copyBody(copy),
+      extendedProperties: {
+        private: {
+          [COPY_MARKER.profile]: marker.profileId,
+          [COPY_MARKER.source]: marker.sourceEventId,
+        },
+      },
+    }),
+  });
+  if (res.status === 409) return { status: "exists", id };
+  if (!res.ok) throw await googleError(res, "Google event create");
+  return { status: "written", id };
+}
+
+export async function patchGoogleCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+  copy: CopyEvent,
+): Promise<CopyWriteResult> {
+  const res = await ctx.fetch(eventsUrl(calendarId, id), {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${ctx.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(copyBody(copy)),
+  });
+  if (res.status === 404 || res.status === 410) return { status: "dest_deleted" };
+  if (!res.ok) throw await googleError(res, "Google event update");
+  const body = (await res.json()) as { status?: string };
+  // Patching an event the user deleted leaves it cancelled; treat it as deleted.
+  return body.status === "cancelled" ? { status: "dest_deleted" } : { status: "written", id };
+}
+
+/** Deletes a copy. Already-deleted events count as deleted. */
+export async function deleteGoogleCopy(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+): Promise<void> {
+  const res = await ctx.fetch(eventsUrl(calendarId, id), {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${ctx.accessToken}` },
+  });
+  if (res.ok || res.status === 404 || res.status === 410) return;
+  throw await googleError(res, "Google event delete");
+}
+
+/** Reads a copy's status: 'active', 'cancelled' (deleted by the user) or 'missing'. */
+export async function googleCopyStatus(
+  ctx: ProviderContext,
+  calendarId: string,
+  id: string,
+): Promise<"active" | "cancelled" | "missing"> {
+  const res = await ctx.fetch(
+    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}`,
+    { headers: { Authorization: `Bearer ${ctx.accessToken}` } },
+  );
+  if (res.status === 404 || res.status === 410) return "missing";
+  if (!res.ok) throw await googleError(res, "Google event lookup");
+  const body = (await res.json()) as { status?: string };
+  return body.status === "cancelled" ? "cancelled" : "active";
 }

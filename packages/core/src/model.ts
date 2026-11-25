@@ -67,6 +67,8 @@ export interface CalendarEvent {
   visibility: Visibility;
   recurrence?: RecurrenceRule;
   cancelled: boolean;
+  /** The calendar owner's own response when the event is a meeting they were invited to. */
+  myResponse?: "accepted" | "declined" | "tentative" | "none";
   organizer?: Person;
   attendees?: (Person & { response?: "accepted" | "declined" | "tentative" | "none" })[];
   categories?: string[];

@@ -1,0 +1,89 @@
+import type { CalendarEvent, EventTime } from "./model";
+
+/** The fields CalendarBridge writes to a destination copy. Everything else is never written. */
+export interface CopyEvent {
+  subject: string;
+  start: EventTime;
+  end: EventTime;
+  /** true = shows as free (Google "transparent"). */
+  free: boolean;
+  description?: string;
+  location?: string;
+}
+
+/** Field mapping, privacy and filter options for a one-way profile (ADR 0008). */
+export interface CopyOptions {
+  copyDescription: boolean;
+  copyLocation: boolean;
+  /** How private or confidential source events appear in the copy. */
+  privateEvents: "busy_placeholder" | "copy_subject" | "skip";
+  privatePlaceholder: string;
+  skipDeclined: boolean;
+  skipFree: boolean;
+  skipAllDay: boolean;
+  subjectPrefix: string;
+  subjectSuffix: string;
+  propagateDeletes: boolean;
+}
+
+/** Conservative defaults for corporate-to-personal sync (spec section 16). */
+export const DEFAULT_COPY_OPTIONS: CopyOptions = {
+  copyDescription: false,
+  copyLocation: false,
+  privateEvents: "busy_placeholder",
+  privatePlaceholder: "Busy",
+  skipDeclined: true,
+  skipFree: false,
+  skipAllDay: false,
+  subjectPrefix: "",
+  subjectSuffix: "",
+  propagateDeletes: true,
+};
+
+export type SkipReason =
+  "cancelled" | "declined" | "free" | "all_day" | "private" | "series_master";
+
+/** Applies filters and privacy rules. Returns the copy to write, or why the event is skipped. */
+export function toCopy(
+  event: CalendarEvent,
+  options: CopyOptions,
+): { copy: CopyEvent } | { skip: SkipReason } {
+  // Occurrences mode: the series master is represented by its occurrences.
+  if (event.kind === "series_master") return { skip: "series_master" };
+  if (event.cancelled) return { skip: "cancelled" };
+  if (options.skipDeclined && event.myResponse === "declined") return { skip: "declined" };
+  if (options.skipFree && event.availability === "free") return { skip: "free" };
+  if (options.skipAllDay && event.start.kind === "date") return { skip: "all_day" };
+
+  const isPrivate = event.visibility === "private" || event.visibility === "confidential";
+  if (isPrivate && options.privateEvents === "skip") return { skip: "private" };
+  const hide = isPrivate && options.privateEvents === "busy_placeholder";
+
+  const subject = hide ? options.privatePlaceholder : event.subject;
+  return {
+    copy: {
+      subject: `${options.subjectPrefix}${subject}${options.subjectSuffix}`,
+      start: event.start,
+      end: event.end,
+      free: event.availability === "free",
+      ...(!hide &&
+        options.copyDescription &&
+        event.description && { description: event.description }),
+      ...(!hide && options.copyLocation && event.location && { location: event.location }),
+    },
+  };
+}
+
+/** Stable SHA-256 over the copy: identical copies produce identical hashes. */
+export async function copyHash(copy: CopyEvent): Promise<string> {
+  const canonical = JSON.stringify([
+    copy.subject,
+    copy.start,
+    copy.end,
+    copy.free,
+    copy.description ?? null,
+    copy.location ?? null,
+  ]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}

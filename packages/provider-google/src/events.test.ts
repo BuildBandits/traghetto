@@ -1,0 +1,75 @@
+import { queuedFetch } from "@calendarbridge/core/test-utils";
+import { describe, expect, it } from "vitest";
+import { createGoogleCopy, deleteGoogleCopy, googleCopyId, patchGoogleCopy } from "./index";
+
+const copy = {
+  subject: "Weekly sync",
+  start: { kind: "dateTime" as const, dateTime: "2026-12-01T09:00:00Z", timeZone: "UTC" },
+  end: { kind: "dateTime" as const, dateTime: "2026-12-01T09:30:00Z", timeZone: "UTC" },
+  free: false,
+};
+
+describe("Google copy writes", () => {
+  it("derives a stable id in Google's base32hex alphabet", async () => {
+    const a = await googleCopyId("p1", "ev1");
+    expect(a).toBe(await googleCopyId("p1", "ev1"));
+    expect(a).not.toBe(await googleCopyId("p1", "ev2"));
+    expect(a).not.toBe(await googleCopyId("p2", "ev1"));
+    expect(a).toMatch(/^[a-v0-9]{5,1024}$/);
+  });
+
+  it("creates without attendees or notifications and with the copy marker", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "x" })]);
+    const r = await createGoogleCopy({ accessToken: "at", fetch: fetchFn }, "fam", "cbid", copy, {
+      profileId: "p1",
+      sourceEventId: "ev1",
+    });
+    expect(r).toEqual({ status: "written", id: "cbid" });
+    const req = fetchFn.calls[0]!;
+    expect(new URL(req.url).searchParams.get("sendUpdates")).toBe("none");
+    const body = (await req.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      id: "cbid",
+      summary: "Weekly sync",
+      start: { dateTime: "2026-12-01T09:00:00Z" },
+      transparency: "opaque",
+      reminders: { useDefault: false, overrides: [] },
+      extendedProperties: {
+        private: { calendarbridgeProfile: "p1", calendarbridgeSource: "ev1" },
+      },
+    });
+    expect(body).not.toHaveProperty("attendees");
+    expect(body).not.toHaveProperty("conferenceData");
+  });
+
+  it("reports an existing id on 409 and a user-deleted copy on patch", async () => {
+    const fetchFn = queuedFetch([
+      new Response("", { status: 409 }),
+      Response.json({ status: "cancelled" }),
+      new Response("", { status: 410 }),
+    ]);
+    const ctx = { accessToken: "at", fetch: fetchFn };
+    expect(
+      await createGoogleCopy(ctx, "fam", "cbid", copy, { profileId: "p", sourceEventId: "s" }),
+    ).toEqual({ status: "exists", id: "cbid" });
+    expect(await patchGoogleCopy(ctx, "fam", "cbid", copy)).toEqual({ status: "dest_deleted" });
+    expect(await patchGoogleCopy(ctx, "fam", "cbid", copy)).toEqual({ status: "dest_deleted" });
+  });
+
+  it("writes all-day copies as dates and treats already-deleted as deleted", async () => {
+    const fetchFn = queuedFetch([Response.json({}), new Response("", { status: 410 })]);
+    const ctx = { accessToken: "at", fetch: fetchFn };
+    await patchGoogleCopy(ctx, "fam", "cbid", {
+      ...copy,
+      start: { kind: "date", date: "2026-12-24" },
+      end: { kind: "date", date: "2026-12-25" },
+      free: true,
+    });
+    expect(await fetchFn.calls[0]!.json()).toMatchObject({
+      start: { date: "2026-12-24" },
+      end: { date: "2026-12-25" },
+      transparency: "transparent",
+    });
+    await expect(deleteGoogleCopy(ctx, "fam", "cbid")).resolves.toBeUndefined();
+  });
+});

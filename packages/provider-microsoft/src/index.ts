@@ -1,6 +1,8 @@
 import {
   type AccessLevel,
   type Calendar,
+  type CalendarEvent,
+  type EventTime,
   checkIdTokenClaims,
   type OAuthAdapter,
   type ProviderContext,
@@ -134,4 +136,144 @@ export async function listMicrosoftCalendars(ctx: ProviderContext): Promise<Cale
     url = body["@odata.nextLink"];
   }
   return calendars;
+}
+
+interface GraphDateTime {
+  dateTime: string;
+  timeZone: string;
+}
+
+interface GraphEvent {
+  id: string;
+  subject?: string | null;
+  start: GraphDateTime;
+  end: GraphDateTime;
+  isAllDay?: boolean;
+  isCancelled?: boolean;
+  showAs?: "free" | "tentative" | "busy" | "oof" | "workingElsewhere" | "unknown";
+  sensitivity?: "normal" | "personal" | "private" | "confidential";
+  type?: "singleInstance" | "occurrence" | "exception" | "seriesMaster";
+  seriesMasterId?: string | null;
+  location?: { displayName?: string };
+  iCalUId?: string;
+  lastModifiedDateTime?: string;
+  changeKey?: string;
+  responseStatus?: {
+    response?:
+      "none" | "organizer" | "tentativelyAccepted" | "accepted" | "declined" | "notResponded";
+  };
+}
+
+const EVENT_FIELDS =
+  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location";
+
+// Graph returns date-times without offset in the zone named by the Prefer header; we ask for UTC.
+const UTC_HEADERS = (token: string) => ({
+  Authorization: `Bearer ${token}`,
+  Prefer: 'outlook.timezone="UTC", odata.maxpagesize=100',
+});
+
+/** "2026-12-01T09:00:00.0000000" (UTC) -> "2026-12-01T09:00:00Z" */
+function utcInstant(dt: string): string {
+  return `${dt.replace(/\.\d+$/, "")}Z`;
+}
+
+/** Converts a Graph event to the canonical model. All-day events stay date-only. */
+export function fromGraphEvent(calendarId: string, e: GraphEvent): CalendarEvent {
+  const time = (t: GraphDateTime): EventTime =>
+    e.isAllDay
+      ? { kind: "date", date: t.dateTime.slice(0, 10) }
+      : { kind: "dateTime", dateTime: utcInstant(t.dateTime), timeZone: "UTC" };
+  const response = e.responseStatus?.response;
+  return {
+    provider: "microsoft",
+    calendarId,
+    id: e.id,
+    ...(e.iCalUId && { iCalUid: e.iCalUId }),
+    kind:
+      e.type === "occurrence"
+        ? "occurrence"
+        : e.type === "exception"
+          ? "exception"
+          : e.type === "seriesMaster"
+            ? "series_master"
+            : "single",
+    ...(e.seriesMasterId && { seriesId: e.seriesMasterId }),
+    subject: e.subject ?? "",
+    ...(e.location?.displayName && { location: e.location.displayName }),
+    start: time(e.start),
+    end: time(e.end),
+    availability:
+      e.showAs === "free"
+        ? "free"
+        : e.showAs === "tentative"
+          ? "tentative"
+          : e.showAs === "oof"
+            ? "out_of_office"
+            : e.showAs === "workingElsewhere"
+              ? "working_elsewhere"
+              : "busy",
+    visibility:
+      e.sensitivity === "private" || e.sensitivity === "personal"
+        ? "private"
+        : e.sensitivity === "confidential"
+          ? "confidential"
+          : "default",
+    cancelled: e.isCancelled === true,
+    ...(response && {
+      myResponse:
+        response === "declined"
+          ? "declined"
+          : response === "tentativelyAccepted"
+            ? "tentative"
+            : response === "accepted" || response === "organizer"
+              ? "accepted"
+              : "none",
+    }),
+    ...(e.lastModifiedDateTime && { modifiedAt: e.lastModifiedDateTime }),
+    ...(e.changeKey && { revision: e.changeKey }),
+  };
+}
+
+/**
+ * Lists expanded instances (single events, occurrences, exceptions) in a time window.
+ * Returns one page; pass `pageUrl` from the previous result to continue.
+ */
+export async function listMicrosoftEventsPage(
+  ctx: ProviderContext,
+  calendarId: string,
+  window: { timeMin: string; timeMax: string },
+  pageUrl?: string,
+): Promise<{ events: CalendarEvent[]; nextPageUrl?: string }> {
+  let url = pageUrl;
+  if (url === undefined) {
+    const u = new URL(`${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/calendarView`);
+    u.searchParams.set("startDateTime", window.timeMin);
+    u.searchParams.set("endDateTime", window.timeMax);
+    u.searchParams.set("$select", EVENT_FIELDS);
+    url = u.toString();
+  } else if (!url.startsWith(`${GRAPH}/`)) {
+    throw new ProviderError("unexpected_error", "Unexpected Graph continuation URL");
+  }
+  const res = await ctx.fetch(url, { headers: UTC_HEADERS(ctx.accessToken) });
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event list");
+  const body = (await res.json()) as { value: GraphEvent[]; "@odata.nextLink"?: string };
+  return {
+    events: body.value.map((e) => fromGraphEvent(calendarId, e)),
+    ...(body["@odata.nextLink"] && { nextPageUrl: body["@odata.nextLink"] }),
+  };
+}
+
+/** Fetches one event or occurrence by id. Returns null when it no longer exists. */
+export async function getMicrosoftEvent(
+  ctx: ProviderContext,
+  calendarId: string,
+  eventId: string,
+): Promise<CalendarEvent | null> {
+  const url = new URL(`${GRAPH}/me/events/${encodeURIComponent(eventId)}`);
+  url.searchParams.set("$select", EVENT_FIELDS);
+  const res = await ctx.fetch(url, { headers: UTC_HEADERS(ctx.accessToken) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event lookup");
+  return fromGraphEvent(calendarId, (await res.json()) as GraphEvent);
 }
