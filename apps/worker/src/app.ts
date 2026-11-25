@@ -7,6 +7,7 @@ import { authRoutes, currentSession, requireSameOrigin, requireUser, SESSION_COO
 import { type AppEnv, apiError, type Deps } from "./context";
 import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
+import { settingsRoutes } from "./settings";
 import { setupRoutes } from "./setup";
 import { activityRoutes, profileRoutes } from "./sync/routes";
 
@@ -46,6 +47,7 @@ export function createApp(deps: Deps) {
   app.route("/v1/oauth", oauthCallbackRoutes);
   app.route("/v1/sync-profiles", profileRoutes);
   app.route("/v1/activity", activityRoutes);
+  app.route("/v1/settings", settingsRoutes);
 
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));
 

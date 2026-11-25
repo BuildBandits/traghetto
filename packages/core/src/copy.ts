@@ -24,6 +24,8 @@ export interface CopyOptions {
   subjectPrefix: string;
   subjectSuffix: string;
   propagateDeletes: boolean;
+  /** IANA zone written on timed copies (instants are unchanged). Defaults to the source zone. */
+  timeZone?: string;
 }
 
 /** Conservative defaults for corporate-to-personal sync (spec section 16). */
@@ -63,8 +65,8 @@ export function toCopy(
   return {
     copy: {
       subject: `${options.subjectPrefix}${subject}${options.subjectSuffix}`,
-      start: event.start,
-      end: event.end,
+      start: inZone(event.start, options.timeZone),
+      end: inZone(event.end, options.timeZone),
       free: event.availability === "free",
       ...(!hide &&
         options.copyDescription &&
@@ -72,6 +74,11 @@ export function toCopy(
       ...(!hide && options.copyLocation && event.location && { location: event.location }),
     },
   };
+}
+
+/** Labels a timed boundary with the display zone; the instant itself does not change. */
+function inZone(t: EventTime, timeZone: string | undefined): EventTime {
+  return t.kind === "dateTime" && timeZone ? { ...t, timeZone } : t;
 }
 
 /** Stable SHA-256 over the copy: identical copies produce identical hashes. */

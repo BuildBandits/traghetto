@@ -447,3 +447,32 @@ describe("scheduler", () => {
     expect(await dispatchDueProfiles(fakeEnv, NOW + 5 * 60_000)).toBe(1);
   });
 });
+
+describe("time zone setting", () => {
+  it("validates the zone and writes copies with it", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    const { app, cookie } = await seedConnections();
+    expect(await (await app.request("/api/v1/settings", { cookie })).json()).toEqual({
+      timeZone: null,
+    });
+    const bad = await app.request("/api/v1/settings", {
+      method: "PATCH",
+      cookie,
+      json: { timeZone: "Mars/Olympus" },
+    });
+    expect(bad.status).toBe(400);
+    const ok = await app.request("/api/v1/settings", {
+      method: "PATCH",
+      cookie,
+      json: { timeZone: "Europe/Rome" },
+    });
+    expect(ok.status).toBe(200);
+
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    const [copy] = fake.activeCopies();
+    expect(copy!.start).toEqual({ dateTime: expect.stringMatching(/Z$/), timeZone: "Europe/Rome" });
+  });
+});

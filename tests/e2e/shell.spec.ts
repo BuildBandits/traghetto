@@ -86,3 +86,17 @@ test("privacy policy and terms are public", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terms of use");
   await expect(page.getByLabel("Password")).toHaveCount(0);
 });
+
+test("time zone can be chosen in Settings", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByText("Set your time zone before starting a sync")).toBeVisible();
+  await page.getByRole("button", { name: "Open Settings" }).click();
+  await page.getByLabel("Time zone").selectOption("Europe/Rome");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Overview" })
+    .click();
+  await expect(page.getByText("Set your time zone before starting a sync")).toHaveCount(0);
+});

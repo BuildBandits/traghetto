@@ -80,6 +80,29 @@ describe("toCopy privacy defaults", () => {
   });
 });
 
+describe("time zone", () => {
+  it("labels timed copies with the chosen zone and leaves all-day copies alone", () => {
+    const opts = { ...DEFAULT_COPY_OPTIONS, timeZone: "Europe/Rome" };
+    expect(toCopy(ev("a"), opts)).toMatchObject({
+      copy: { start: { dateTime: "2026-12-01T09:00:00Z", timeZone: "Europe/Rome" } },
+    });
+    const allDay = ev("b", {
+      start: { kind: "date", date: "2026-12-24" },
+      end: { kind: "date", date: "2026-12-25" },
+    });
+    expect(toCopy(allDay, opts)).toMatchObject({
+      copy: { start: { kind: "date", date: "2026-12-24" } },
+    });
+  });
+
+  it("changing the zone changes the hash, so copies are updated once", async () => {
+    const a = ev("a");
+    const m = await mappingFor(a);
+    const plan = await planOneWay([a], [m], { ...DEFAULT_COPY_OPTIONS, timeZone: "Europe/Rome" });
+    expect(plan.updates).toHaveLength(1);
+  });
+});
+
 describe("planOneWay", () => {
   it("creates unmapped events and leaves unchanged copies alone", async () => {
     const a = ev("a");

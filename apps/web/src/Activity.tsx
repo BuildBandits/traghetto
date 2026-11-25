@@ -1,12 +1,14 @@
 import type { SyncRunSummary } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { formatWhen, useSettings } from "./userSettings";
 import { strings } from "./strings";
 import { ErrorText } from "./ui";
 
 const t = strings.activity;
 
 export function Activity() {
+  const settings = useSettings();
   const [runs, setRuns] = useState<SyncRunSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -35,7 +37,7 @@ export function Activity() {
           {runs.map((r) => (
             <tr key={r.id} className="border-t border-slate-200 dark:border-slate-800">
               <td className="px-2 py-1 whitespace-nowrap">
-                {new Date(r.startedAt).toLocaleString()}
+                {formatWhen(r.startedAt, settings?.timeZone ?? null)}
               </td>
               <td className="px-2 py-1">{r.profileName}</td>
               <td className="px-2 py-1">{t.outcome[r.outcome ?? "running"]}</td>

@@ -5,6 +5,7 @@ import { Activity } from "./Activity";
 import { Gate } from "./Gate";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
 import { Profiles } from "./Profiles";
+import { Settings, TimeZoneNotice } from "./Settings";
 import { strings } from "./strings";
 import { Button } from "./ui";
 
@@ -130,6 +131,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
       </aside>
       <main className="flex-1 p-6">
         <h1 className="mb-4 text-2xl font-semibold">{strings.nav[page.key]}</h1>
+        {page.key !== "settings" && <TimeZoneNotice onOpenSettings={() => navigate("/settings")} />}
         {page.key === "overview" && (
           <>
             <ApiStatus />
@@ -139,7 +141,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
         {page.key === "accounts" && <Accounts />}
         {page.key === "profiles" && <Profiles />}
         {page.key === "activity" && <Activity />}
-        {(page.key === "conflicts" || page.key === "settings") && (
+        {page.key === "settings" && <Settings />}
+        {page.key === "conflicts" && (
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             {strings.notImplemented}
           </p>

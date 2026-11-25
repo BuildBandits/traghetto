@@ -149,6 +149,16 @@ export const strings = {
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
   },
+  settingsPage: {
+    timeZone: "Time zone",
+    timeZoneHelp:
+      "Used to show times in CalendarBridge and written on the copies in your destination calendar. Changing it updates existing copies once.",
+    suggested: (tz: string) => `Not saved yet. Suggested from this browser: ${tz}.`,
+    saved: "Saved.",
+    saveFailed: "Saving failed. Try again.",
+    notice: "Set your time zone before starting a sync so copies show the right zone.",
+    openSettings: "Open Settings",
+  },
   activity: {
     loadFailed: "Could not load activity.",
     none: "No synchronization runs yet.",

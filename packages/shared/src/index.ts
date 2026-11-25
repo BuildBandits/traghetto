@@ -142,3 +142,8 @@ export interface SyncJobMessage {
   profileId: string;
   trigger: "schedule" | "manual" | "continuation";
 }
+
+export interface UserSettings {
+  /** IANA time zone, e.g. Europe/Rome. Null until set. */
+  timeZone: string | null;
+}

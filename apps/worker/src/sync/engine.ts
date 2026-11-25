@@ -97,7 +97,10 @@ async function loadAndPlan(
   profile: ProfileRow,
   budget: Budget,
 ): Promise<Loaded> {
-  const options = parseOptions(profile.options);
+  const tz = await env.DB.prepare("SELECT time_zone FROM user_settings WHERE user_id = ?")
+    .bind(profile.user_id)
+    .first<string | null>("time_zone");
+  const options = { ...parseOptions(profile.options), ...(tz && { timeZone: tz }) };
   const window = syncWindow(deps.now(), profile.window_past_days, profile.window_future_days);
   const fetchFn = countingFetch(deps, budget);
   const counted = { ...deps, fetch: fetchFn };

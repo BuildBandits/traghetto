@@ -7,6 +7,7 @@ import type {
 } from "@calendarbridge/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
+import { formatWhen, useSettings } from "./userSettings";
 import { strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
@@ -299,7 +300,8 @@ function ProfileCard({
     }
   };
 
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
+  const settings = useSettings();
+  const when = (iso: string | null) => (iso ? formatWhen(iso, settings?.timeZone ?? null) : "—");
 
   return (
     <Card>
@@ -375,6 +377,7 @@ function ProfileCard({
 }
 
 function PreviewView({ preview }: { preview: SyncPreview }) {
+  const settings = useSettings();
   const skipped = Object.entries(preview.skipped);
   return (
     <section
@@ -398,7 +401,7 @@ function PreviewView({ preview }: { preview: SyncPreview }) {
         <ul className="mt-2 max-h-64 list-disc overflow-y-auto pl-5 text-xs">
           {preview.sample.map((s, i) => (
             <li key={i}>
-              {s.allDay ? s.start : new Date(s.start).toLocaleString()} — {s.subject}
+              {formatWhen(s.start, settings?.timeZone ?? null)} — {s.subject}
             </li>
           ))}
         </ul>
