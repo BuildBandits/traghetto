@@ -9,7 +9,7 @@ import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
 import { settingsRoutes } from "./settings";
 import { setupRoutes } from "./setup";
-import { activityRoutes, profileRoutes } from "./sync/routes";
+import { profileRoutes, syncRunRoutes } from "./sync/routes";
 
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>().basePath("/api");
@@ -46,7 +46,8 @@ export function createApp(deps: Deps) {
   app.route("/v1/connections", connectionRoutes);
   app.route("/v1/oauth", oauthCallbackRoutes);
   app.route("/v1/sync-profiles", profileRoutes);
-  app.route("/v1/activity", activityRoutes);
+  // Not "/activity": tracker-blocking extensions block URLs ending in /v1/activity.
+  app.route("/v1/sync-runs", syncRunRoutes);
   app.route("/v1/settings", settingsRoutes);
 
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));

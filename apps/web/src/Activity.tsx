@@ -12,7 +12,7 @@ export function Activity() {
   const [runs, setRuns] = useState<SyncRunSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api<SyncRunSummary[]>("/activity")
+    api<SyncRunSummary[]>("/sync-runs")
       .then(setRuns)
       .catch((err: unknown) =>
         setError(

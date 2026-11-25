@@ -646,7 +646,7 @@ describe("run health", () => {
     await run(profile.id);
     currentFake = { ...fake, fetch: realFetch };
 
-    const failed = (await (await app.request("/api/v1/activity", { cookie })).json()) as {
+    const failed = (await (await app.request("/api/v1/sync-runs", { cookie })).json()) as {
       outcome: string;
       errorCategory: string;
       errorMessage: string;

@@ -314,7 +314,7 @@ export const profileRoutes = new Hono<AppEnv>()
     return c.json(summary((await ownedProfile(c))!));
   });
 
-export const activityRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
+export const syncRunRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT r.*, p.name AS profile_name FROM sync_runs r JOIN sync_profiles p ON p.id = r.profile_id
       WHERE r.user_id = ? ORDER BY r.started_at DESC LIMIT 100`,
