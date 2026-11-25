@@ -149,6 +149,10 @@ export const strings = {
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",
+    edit: "Edit",
+    interval: "Check for changes",
+    editNote:
+      "Changing what is copied or the days in the past pauses the profile: show the preview again, then start it. Existing copies are updated to the new settings.",
     duplicatesIntro: (pairs: number, unmatched: number) =>
       `${pairs} copies have an identical event that already existed in the destination (same subject and times). ${unmatched} copies have no match.`,
     adoptExplain:

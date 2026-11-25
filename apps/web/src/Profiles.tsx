@@ -273,6 +273,7 @@ function ProfileCard({
 }) {
   const [preview, setPreview] = useState<SyncPreview | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -386,12 +387,26 @@ function ProfileCard({
         >
           {t.findDuplicates}
         </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
+          {t.edit}
+        </Button>
         <Button variant="danger" disabled={busy} onClick={() => act("", "DELETE")}>
           {t.delete}
         </Button>
       </div>
       {!p.enabled && !p.previewedAt && <p className="mt-2 text-xs">{t.previewFirst}</p>}
       {error && <ErrorText>{error}</ErrorText>}
+      {editing && (
+        <EditProfile
+          profile={p}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            setPreview(null);
+            onChange();
+          }}
+        />
+      )}
       {preview && <PreviewView preview={preview} />}
       {duplicates && (
         <DuplicatesView
@@ -525,5 +540,141 @@ function DuplicatesView({
         </p>
       )}
     </section>
+  );
+}
+
+function EditProfile({
+  profile: p,
+  onSaved,
+  onCancel,
+}: {
+  profile: SyncProfileSummary;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(p.name);
+  const [past, setPast] = useState(p.windowPastDays);
+  const [future, setFuture] = useState(p.windowFutureDays);
+  const [interval, setIntervalMinutes] = useState(p.intervalMinutes);
+  const [privateEvents, setPrivateEvents] = useState(p.options.privateEvents);
+  const [prefix, setPrefix] = useState(p.options.subjectPrefix);
+  const [skipDeclined, setSkipDeclined] = useState(p.options.skipDeclined);
+  const [copyLocation, setCopyLocation] = useState(p.options.copyLocation);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const optionsChanged =
+      privateEvents !== p.options.privateEvents ||
+      prefix !== p.options.subjectPrefix ||
+      skipDeclined !== p.options.skipDeclined ||
+      copyLocation !== p.options.copyLocation;
+    try {
+      await api(`/sync-profiles/${p.id}`, {
+        method: "PATCH",
+        json: {
+          name,
+          windowFutureDays: future,
+          intervalMinutes: interval,
+          ...(past !== p.windowPastDays && { windowPastDays: past }),
+          ...(optionsChanged && {
+            options: { privateEvents, subjectPrefix: prefix, skipDeclined, copyLocation },
+          }),
+        },
+      });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label={t.edit}
+      className="mt-4 grid gap-3 rounded bg-slate-50 p-3 md:grid-cols-2 dark:bg-slate-900"
+    >
+      <label className="block text-sm md:col-span-2">
+        {t.name}
+        <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+      </label>
+      <label className="block text-sm">
+        {t.pastDays}
+        <input
+          type="number"
+          min={0}
+          max={365}
+          value={past}
+          onChange={(e) => setPast(Number(e.target.value))}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm">
+        {t.futureDays}
+        <input
+          type="number"
+          min={1}
+          max={365}
+          value={future}
+          onChange={(e) => setFuture(Number(e.target.value))}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm">
+        {t.interval}
+        <select
+          value={interval}
+          onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+          className={inputClass}
+        >
+          {[5, 10, 15, 30, 60].map((m) => (
+            <option key={m} value={m}>
+              {t.every(m)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm">
+        {t.privateEvents}
+        <select
+          value={privateEvents}
+          onChange={(e) => setPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
+          className={inputClass}
+        >
+          <option value="busy_placeholder">{t.privateBusy}</option>
+          <option value="skip">{t.privateSkip}</option>
+          <option value="copy_subject">{t.privateCopy}</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        {t.prefix}
+        <input value={prefix} onChange={(e) => setPrefix(e.target.value)} className={inputClass} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={skipDeclined}
+          onChange={(e) => setSkipDeclined(e.target.checked)}
+        />
+        {t.skipDeclined}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={copyLocation}
+          onChange={(e) => setCopyLocation(e.target.checked)}
+        />
+        {t.copyLocation}
+      </label>
+      <p className="text-xs md:col-span-2">{t.editNote}</p>
+      {error && <ErrorText>{error}</ErrorText>}
+      <div className="flex gap-2 md:col-span-2">
+        <Button type="submit">{strings.setup.save}</Button>
+        <Button variant="secondary" onClick={onCancel}>
+          {strings.setup.cancel}
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -559,3 +559,48 @@ describe("adopting pre-existing copies (gSyncit migration)", () => {
     expect(fake.mutations.filter((m) => m.method === "POST")).toEqual([]);
   });
 });
+
+describe("editing a profile", () => {
+  it("switching private events to real subjects pauses, previews and then updates copies", async () => {
+    const fake = currentFake!;
+    fake.source.set("p", ev("p", 1, { sensitivity: "private", subject: "Dentist" }));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    await run(profile.id);
+    expect(fake.activeCopies().map((c) => c.summary)).toEqual(["Busy"]);
+
+    const patched = (await (
+      await app.request(`/api/v1/sync-profiles/${profile.id}`, {
+        method: "PATCH",
+        cookie,
+        json: { options: { privateEvents: "copy_subject" } },
+      })
+    ).json()) as SyncProfileSummary;
+    expect(patched).toMatchObject({ enabled: false, previewedAt: null });
+    expect(patched.options.privateEvents).toBe("copy_subject");
+    expect(patched.options.skipDeclined).toBe(true);
+
+    const preview = (await (
+      await app.request(`/api/v1/sync-profiles/${profile.id}/preview`, { method: "POST", cookie })
+    ).json()) as SyncPreview;
+    expect(preview.updates).toBe(1);
+    await app.request(`/api/v1/sync-profiles/${profile.id}/enable`, { method: "POST", cookie });
+    await run(profile.id);
+    expect(fake.activeCopies().map((c) => c.summary)).toEqual(["Dentist"]);
+  });
+
+  it("changing only the name or interval keeps the profile running", async () => {
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    const patched = (await (
+      await app.request(`/api/v1/sync-profiles/${profile.id}`, {
+        method: "PATCH",
+        cookie,
+        json: { name: "Renamed", intervalMinutes: 15, windowFutureDays: 120 },
+      })
+    ).json()) as SyncProfileSummary;
+    expect(patched).toMatchObject({ name: "Renamed", intervalMinutes: 15, enabled: true });
+  });
+});
