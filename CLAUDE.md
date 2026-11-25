@@ -26,19 +26,19 @@ A hosted multi-user instance must stay possible from the same codebase, but is n
 ```text
 apps/worker      Hono API + scheduled + queue handlers; also serves apps/web build as static assets
 apps/web         React + Vite + Tailwind dashboard (SPA)
-packages/core    Provider-independent sync domain (no I/O)
 packages/shared  Types and small utilities shared by worker and web
-packages/database  D1 access helpers
-packages/security  Web Crypto helpers (encryption, random tokens)
+packages/database  D1 access helpers (job leases)
 migrations/      D1 SQL migrations (wrangler d1 migrations)
 docs/            Public architecture docs and ADRs
 ```
+
+Planned: `packages/security` and provider packages (0.2.0), `packages/core` sync domain (0.3.0).
 
 ## Commands
 
 ```sh
 pnpm install
-pnpm dev            # worker + web via Vite and the Cloudflare plugin
+pnpm dev            # wrangler dev (API, port 8787) + Vite dev server (UI, proxies /api)
 pnpm db:migrate:local
 pnpm lint
 pnpm typecheck

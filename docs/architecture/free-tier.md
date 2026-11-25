@@ -13,28 +13,28 @@ Figures checked on 2026-11-25. Always confirm against the official pages:
 
 ## Relevant limits (Workers Free)
 
-| Resource | Limit | Consequence for CalendarBridge |
-|---|---|---|
-| Requests | 100,000 / day | Dashboard + API traffic only; static assets do not count |
-| CPU time | 10 ms per request, per cron run, per queue invocation | JSON parsing of large provider pages must be sliced |
-| External subrequests | 50 per invocation | Hard cap on provider API calls per slice (incl. token refresh) |
-| Cloudflare-service subrequests | 1,000 per invocation | D1 calls per slice |
-| Cron Triggers | 5 per account | One scheduler cron for all profiles |
-| Cron wall-clock | 15 min | Not the bottleneck; CPU is |
-| D1 rows read | 5,000,000 / day | Enforced since 2026-09-01: queries fail when exceeded |
-| D1 rows written | 100,000 / day | Do not write per unchanged event; batch writes |
-| Queues | 10,000 operations / day | Write + read + delete ≈ 3 ops per message |
-| Queue retention | 24 h, fixed on Free | Queue is not a source of truth |
+| Resource                       | Limit                                                 | Consequence for CalendarBridge                                 |
+| ------------------------------ | ----------------------------------------------------- | -------------------------------------------------------------- |
+| Requests                       | 100,000 / day                                         | Dashboard + API traffic only; static assets do not count       |
+| CPU time                       | 10 ms per request, per cron run, per queue invocation | JSON parsing of large provider pages must be sliced            |
+| External subrequests           | 50 per invocation                                     | Hard cap on provider API calls per slice (incl. token refresh) |
+| Cloudflare-service subrequests | 1,000 per invocation                                  | D1 calls per slice                                             |
+| Cron Triggers                  | 5 per account                                         | One scheduler cron for all profiles                            |
+| Cron wall-clock                | 15 min                                                | Not the bottleneck; CPU is                                     |
+| D1 rows read                   | 5,000,000 / day                                       | Enforced since 2026-09-01: queries fail when exceeded          |
+| D1 rows written                | 100,000 / day                                         | Do not write per unchanged event; batch writes                 |
+| Queues                         | 10,000 operations / day                               | Write + read + delete ≈ 3 ops per message                      |
+| Queue retention                | 24 h, fixed on Free                                   | Queue is not a source of truth                                 |
 
 ## Estimated baseline (1 user, 1 profile, 5-minute interval)
 
-| Item | Per day | Share of limit |
-|---|---|---|
-| Cron runs | 288 | — |
-| Queue operations | ~864 (288 × 3) | ~9 % |
-| D1 writes (job row + cursor checkpoint, no changes) | ~600–900 | <1 % |
-| D1 reads (due-profile scan + job state) | low thousands | <0.1 % |
-| Provider calls with no changes | 288 × (1 delta call per side + occasional token refresh) | well under 50 per slice |
+| Item                                                | Per day                                                  | Share of limit          |
+| --------------------------------------------------- | -------------------------------------------------------- | ----------------------- |
+| Cron runs                                           | 288                                                      | —                       |
+| Queue operations                                    | ~864 (288 × 3)                                           | ~9 %                    |
+| D1 writes (job row + cursor checkpoint, no changes) | ~600–900                                                 | <1 %                    |
+| D1 reads (due-profile scan + job state)             | low thousands                                            | <0.1 %                  |
+| Provider calls with no changes                      | 288 × (1 delta call per side + occasional token refresh) | well under 50 per slice |
 
 These are estimates. Milestone 0.9.0 replaces them with measured numbers.
 

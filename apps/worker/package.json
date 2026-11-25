@@ -1,0 +1,20 @@
+{
+  "name": "@calendarbridge/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config ../../wrangler.jsonc --test-scheduled",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@calendarbridge/database": "workspace:*",
+    "@calendarbridge/shared": "workspace:*",
+    "hono": "4.13.22"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.9.2",
+    "vitest": "5.1.1"
+  }
+}

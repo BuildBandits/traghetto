@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/dist
+**/worker-configuration.d.ts
+.wrangler
+docs/private
+playwright-report
+test-results

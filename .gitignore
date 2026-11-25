@@ -158,3 +158,12 @@ vite.config.ts.timestamp-*
 
 # Private local docs (kept out of GitHub)
 docs/private/
+
+# Cloudflare / Wrangler local state and secrets
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+
+# Playwright
+playwright-report/
+test-results/

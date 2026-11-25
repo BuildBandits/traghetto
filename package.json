@@ -1,0 +1,44 @@
+{
+  "name": "calendarbridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source calendar synchronization for Microsoft 365 and Google Calendar on Cloudflare Workers.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @calendarbridge/web build && pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r build",
+    "deploy": "pnpm build && pnpm db:migrate:remote && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "cf-typegen": "wrangler types apps/worker/worker-configuration.d.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.0.0",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "wrangler": "4.168.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "APP_ENV": {
+        "description": "Deployment environment name, e.g. `production`."
+      }
+    }
+  }
+}
