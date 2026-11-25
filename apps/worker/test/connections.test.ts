@@ -76,12 +76,14 @@ describe("setup wizard", () => {
         configured: false,
         source: null,
         clientId: null,
+        tenantId: null,
         redirectUri: `${ORIGIN}/api/v1/oauth/microsoft/callback`,
       },
       google: {
         configured: true,
         source: "wizard",
         clientId: GOOGLE_CLIENT.clientId,
+        tenantId: null,
         redirectUri: `${ORIGIN}/api/v1/oauth/google/callback`,
       },
     });
@@ -365,5 +367,99 @@ describe("token refresh and disconnection", () => {
       (await other.request(`/api/v1/connections/${id}`, { method: "DELETE", cookie })).status,
     ).toBe(404);
     expect(await (await other.request("/api/v1/connections", { cookie })).json()).toEqual([]);
+  });
+});
+
+describe("provider errors on the callback", () => {
+  it("passes only the OAuth and AADSTS codes, never free text", async () => {
+    const app = testApp();
+    const cookie = await login(app);
+    const res = await app.request(
+      "/api/v1/oauth/microsoft/callback?error=invalid_request&error_description=" +
+        encodeURIComponent("AADSTS50194: Application <script>x</script> is not multi-tenant"),
+      { cookie },
+    );
+    const location = new URL(res.headers.get("Location")!);
+    expect(location.searchParams.get("oauth_error")).toBe("provider_error");
+    expect(location.searchParams.get("detail")).toBe("invalid_request AADSTS50194");
+  });
+});
+
+describe("Microsoft single-tenant setup", () => {
+  it("stores a tenant ID, keeps the saved secret when left empty, and uses the tenant endpoint", async () => {
+    const tokenCalls: string[] = [];
+    let nonce = "";
+    const fetchFn = stubFetch({
+      [`https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/token`]: async (req) => {
+        tokenCalls.push(new URLSearchParams(await req.text()).get("client_secret")!);
+        return Response.json({
+          access_token: "ms-at",
+          refresh_token: "ms-rt",
+          expires_in: 3600,
+          scope: "https://graph.microsoft.com/Calendars.Read openid profile",
+          id_token: fakeJwt({
+            iss: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+            aud: MS_CLIENT.clientId,
+            exp: Math.floor(Date.now() / 1000) + 3600,
+            nonce,
+            sub: "s",
+            tid: TENANT,
+            oid: "00000000-0000-0000-0000-0000000000a1",
+          }),
+        });
+      },
+    });
+    const app = testApp(fetchFn);
+    const cookie = await login(app);
+    await app.request("/api/v1/setup/oauth-clients/microsoft", {
+      method: "PUT",
+      cookie,
+      json: MS_CLIENT,
+    });
+    // Second save: add the tenant, leave the secret empty.
+    const update = await app.request("/api/v1/setup/oauth-clients/microsoft", {
+      method: "PUT",
+      cookie,
+      json: { clientId: MS_CLIENT.clientId, clientSecret: "", tenantId: TENANT },
+    });
+    expect(update.status).toBe(204);
+    const status = (await (
+      await app.request("/api/v1/setup/oauth-clients", { cookie })
+    ).json()) as {
+      microsoft: { tenantId: string };
+    };
+    expect(status.microsoft.tenantId).toBe(TENANT);
+
+    const res = await app.request("/api/v1/connections/microsoft/authorize", {
+      method: "POST",
+      cookie,
+      json: { access: "read" },
+    });
+    const authUrl = new URL(((await res.json()) as { authorizationUrl: string }).authorizationUrl);
+    expect(authUrl.pathname).toBe(`/${TENANT}/oauth2/v2.0/authorize`);
+    nonce = authUrl.searchParams.get("nonce")!;
+    const cb = await app.request(
+      `/api/v1/oauth/microsoft/callback?state=${authUrl.searchParams.get("state")}&code=c`,
+      { cookie },
+    );
+    expect(cb.headers.get("Location")).toContain("connected=microsoft");
+    expect(tokenCalls).toEqual([MS_CLIENT.clientSecret]);
+  });
+
+  it("rejects a malformed tenant ID and an empty secret on first setup", async () => {
+    const app = testApp();
+    const cookie = await login(app);
+    const bad = await app.request("/api/v1/setup/oauth-clients/microsoft", {
+      method: "PUT",
+      cookie,
+      json: { ...MS_CLIENT, tenantId: "contoso" },
+    });
+    expect(bad.status).toBe(400);
+    const empty = await app.request("/api/v1/setup/oauth-clients/microsoft", {
+      method: "PUT",
+      cookie,
+      json: { clientId: MS_CLIENT.clientId, clientSecret: "" },
+    });
+    expect(empty.status).toBe(400);
   });
 });

@@ -129,3 +129,46 @@ describe("Microsoft calendar discovery", () => {
     ).rejects.toMatchObject({ category: "rate_limited", retryAfterSeconds: 30 });
   });
 });
+
+describe("single-tenant registrations", () => {
+  const tenantClient = { ...CLIENT, tenantId: TENANT };
+
+  it("uses the tenant endpoint for authorize, code exchange and refresh", async () => {
+    const url = new URL(
+      microsoftOAuth.authorizationUrl({
+        client: tenantClient,
+        redirectUri: "https://r",
+        state: "s",
+        nonce: "n",
+        codeChallenge: "c",
+        access: "read",
+      }),
+    );
+    expect(url.pathname).toBe(`/${TENANT}/oauth2/v2.0/authorize`);
+
+    const fetchFn = queuedFetch([
+      Response.json({ access_token: "a", expires_in: 60, refresh_token: "r" }),
+      Response.json({ access_token: "b", expires_in: 60 }),
+    ]);
+    await microsoftOAuth.exchangeCode(fetchFn, tenantClient, "code", "v", "https://r");
+    await microsoftOAuth.refresh(fetchFn, tenantClient, "r");
+    expect(fetchFn.calls.map((r) => new URL(r.url).pathname)).toEqual([
+      `/${TENANT}/oauth2/v2.0/token`,
+      `/${TENANT}/oauth2/v2.0/token`,
+    ]);
+  });
+
+  it("keeps the multi-tenant endpoint without a tenant", () => {
+    const url = new URL(
+      microsoftOAuth.authorizationUrl({
+        client: CLIENT,
+        redirectUri: "https://r",
+        state: "s",
+        nonce: "n",
+        codeChallenge: "c",
+        access: "read",
+      }),
+    );
+    expect(url.pathname).toBe("/common/oauth2/v2.0/authorize");
+  });
+});

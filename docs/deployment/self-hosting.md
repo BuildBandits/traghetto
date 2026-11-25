@@ -43,8 +43,10 @@ domain, set `PUBLIC_URL` (see below) and update the redirect URIs in both provid
 
 ### Microsoft 365
 
-- Supported account types: "Accounts in any organizational directory and personal Microsoft
-  accounts".
+- Supported account types: "Accounts in this organizational directory only" when you connect
+  accounts from that directory only (enter its Directory (tenant) ID in the wizard), otherwise
+  "Accounts in any organizational directory and personal Microsoft accounts".
+- A single-tenant registration used without a tenant ID fails with `AADSTS50194`.
 - Platform "Web", redirect URI as shown in the wizard.
 - Copy the Application (client) ID and a client secret **value**. Client secrets expire (at most
   24 months); create a new one before expiry and enter it in the wizard.

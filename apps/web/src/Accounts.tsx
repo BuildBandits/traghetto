@@ -49,6 +49,9 @@ export function Accounts() {
         <ErrorText>
           {strings.accounts.oauthErrors[oauthError as keyof typeof strings.accounts.oauthErrors] ??
             strings.accounts.oauthErrors.default}
+          {params.get("detail") && (
+            <span className="ml-1 font-mono text-xs">({params.get("detail")})</span>
+          )}
         </ErrorText>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -112,7 +115,7 @@ function ProviderCard({
           </div>
           {error && <ErrorText>{error}</ErrorText>}
           <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
-            {strings.setup.configuredWith(status.clientId ?? "", status.source)}
+            {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
           </p>
         </>
       ) : (
@@ -144,6 +147,7 @@ function SetupWizard({
   const guide = guides[provider];
   const [clientId, setClientId] = useState(status.clientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
+  const [tenantId, setTenantId] = useState(status.tenantId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -153,7 +157,11 @@ function SetupWizard({
     try {
       await api(`/setup/oauth-clients/${provider}`, {
         method: "PUT",
-        json: { clientId: clientId.trim(), clientSecret: clientSecret.trim() },
+        json: {
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          ...(guide.tenantLabel && { tenantId: tenantId.trim() }),
+        },
       });
       onSaved();
     } catch (err) {
@@ -217,14 +225,26 @@ function SetupWizard({
         <label className="block text-sm">
           {guide.clientSecretLabel}
           <input
-            required
+            required={!status.configured}
             type="password"
             autoComplete="off"
+            placeholder={status.configured ? strings.setup.keepSecret : ""}
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
             className={inputClass}
           />
         </label>
+        {guide.tenantLabel && (
+          <label className="block text-sm">
+            {guide.tenantLabel}
+            <input
+              value={tenantId}
+              placeholder="00000000-0000-0000-0000-000000000000"
+              onChange={(e) => setTenantId(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+        )}
         {error && <ErrorText>{error}</ErrorText>}
         <div className="flex gap-2">
           <Button type="submit">{strings.setup.save}</Button>

@@ -7,16 +7,20 @@ import { type AppEnv, apiError, parseBody } from "./context";
 import { redirectUri } from "./connections";
 import { deleteOAuthClient, getOAuthClient, saveOAuthClient } from "./instance";
 
-const secret = z.string().trim().min(8).max(512).regex(/^\S+$/, "no whitespace");
+const guid = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+// Empty secret on update = keep the stored one (lets users change only the tenant or client ID).
+const secret = z.string().trim().min(8).max(512).regex(/^\S+$/, "no whitespace").or(z.literal(""));
 
 // Format checks catch copy-paste mistakes (e.g. pasting the secret ID instead of the value).
 const ClientBody = {
   microsoft: z.object({
-    clientId: z
-      .string()
-      .trim()
-      .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+    clientId: guid,
     clientSecret: secret,
+    // Directory (tenant) ID for single-tenant registrations; empty means multi-tenant.
+    tenantId: z.union([guid, z.literal("").transform(() => undefined)]).optional(),
   }),
   google: z.object({
     clientId: z
@@ -40,6 +44,7 @@ export const setupRoutes = new Hono<AppEnv>()
         configured: resolved !== null,
         source: resolved?.source ?? null,
         clientId: resolved?.client.clientId ?? null,
+        tenantId: resolved?.client.tenantId ?? null,
         redirectUri: redirectUri(c, provider),
       };
     }
@@ -56,7 +61,15 @@ export const setupRoutes = new Hono<AppEnv>()
     if (!body) {
       return apiError(c, 400, "invalid_request", "Client ID or client secret has the wrong format");
     }
-    await saveOAuthClient(c.env, provider.data, body, c.var.deps.now());
+    const { tenantId, clientId, clientSecret } = body as typeof body & { tenantId?: string };
+    const secretToStore = clientSecret || existing?.client.clientSecret;
+    if (!secretToStore) return apiError(c, 400, "invalid_request", "Client secret required");
+    await saveOAuthClient(
+      c.env,
+      provider.data,
+      { clientId, clientSecret: secretToStore, ...(tenantId && { tenantId }) },
+      c.var.deps.now(),
+    );
     return c.body(null, 204);
   })
   .delete("/oauth-clients/:provider", async (c) => {

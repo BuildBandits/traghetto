@@ -42,6 +42,8 @@ export interface OAuthClientStatus {
   /** "environment" values come from Cloudflare secrets and cannot be edited in the wizard. */
   source: "environment" | "wizard" | null;
   clientId: string | null;
+  /** Microsoft only: tenant GUID when the app registration is single-tenant. */
+  tenantId: string | null;
   redirectUri: string;
 }
 

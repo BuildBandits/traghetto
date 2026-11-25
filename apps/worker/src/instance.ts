@@ -23,10 +23,13 @@ export function secretBox(env: Env): Promise<SecretBox> {
 const clientKey = (provider: ProviderId) => `oauth_client:${provider}`;
 
 function envClient(env: Env, provider: ProviderId): OAuthClientCredentials | null {
-  const [id, secret] =
-    provider === "microsoft"
-      ? [env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET]
-      : [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET];
+  if (provider === "microsoft") {
+    const { MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret } = env;
+    if (!id || !secret) return null;
+    const tenantId = env.MICROSOFT_TENANT_ID;
+    return { clientId: id, clientSecret: secret, ...(tenantId && { tenantId }) };
+  }
+  const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret } = env;
   return id && secret ? { clientId: id, clientSecret: secret } : null;
 }
 

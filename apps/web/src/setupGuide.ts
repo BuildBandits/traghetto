@@ -17,6 +17,8 @@ export interface ProviderGuide {
   clientIdLabel: string;
   clientIdPlaceholder: string;
   clientSecretLabel: string;
+  /** Microsoft only: optional tenant field. */
+  tenantLabel?: string;
   notes: string[];
 }
 
@@ -34,14 +36,14 @@ export const guides: Record<ProviderId, ProviderGuide> = {
         },
       },
       {
-        text: 'Name it "CalendarBridge". Under Supported account types choose "Accounts in any organizational directory and personal Microsoft accounts".',
+        text: 'Name it "CalendarBridge". Under Supported account types, choose "Accounts in this organizational directory only" if you will only connect accounts from that directory (recommended for a work account), or "Accounts in any organizational directory and personal Microsoft accounts" otherwise.',
       },
       {
         text: 'Under Redirect URI select the platform "Web" and paste this address exactly:',
         showRedirectUri: true,
       },
       {
-        text: 'Select Register. On the Overview page copy "Application (client) ID" into the first field below.',
+        text: 'Select Register. On the Overview page copy "Application (client) ID" into the first field below. If you chose "this organizational directory only", also copy "Directory (tenant) ID" into the tenant field.',
       },
       {
         text: 'Open Certificates & secrets, choose New client secret, then copy the secret "Value" (not the "Secret ID") into the second field below. Note the expiry date: you will need a new secret before it expires.',
@@ -50,6 +52,7 @@ export const guides: Record<ProviderId, ProviderGuide> = {
     clientIdLabel: "Application (client) ID",
     clientIdPlaceholder: "00000000-0000-0000-0000-000000000000",
     clientSecretLabel: "Client secret value",
+    tenantLabel: "Directory (tenant) ID — only for single-tenant registrations",
     notes: [
       "Your organization may require an administrator to approve CalendarBridge before you can connect a work account. If sign-in reports that admin approval is required, ask your IT department; CalendarBridge cannot bypass this.",
     ],

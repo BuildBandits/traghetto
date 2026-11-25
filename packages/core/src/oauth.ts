@@ -6,6 +6,8 @@ export type AccessLevel = "read" | "readwrite";
 export interface OAuthClientCredentials {
   clientId: string;
   clientSecret: string;
+  /** Microsoft only: restrict sign-in to one directory (tenant GUID). Default: multi-tenant. */
+  tenantId?: string;
 }
 
 export interface AuthorizationRequest {

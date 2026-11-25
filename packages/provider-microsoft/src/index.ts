@@ -10,8 +10,10 @@ import {
 } from "@calendarbridge/core";
 import { decodeJwtPayload } from "@calendarbridge/security";
 
-// Multi-tenant endpoints: work and school accounts plus personal Microsoft accounts.
-const AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0";
+// Default: multi-tenant endpoint (work and school accounts plus personal Microsoft accounts).
+// With a tenant ID, the single-tenant endpoint is used and only that directory can sign in.
+const authority = (tenantId?: string) =>
+  `https://login.microsoftonline.com/${tenantId ?? "common"}/oauth2/v2.0`;
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const ISSUER = /^https:\/\/login\.microsoftonline\.com\/([0-9a-f-]{36})\/v2\.0$/;
 
@@ -29,7 +31,7 @@ export const microsoftOAuth: OAuthAdapter = {
   },
 
   authorizationUrl(req) {
-    const url = new URL(`${AUTHORITY}/authorize`);
+    const url = new URL(`${authority(req.client.tenantId)}/authorize`);
     url.search = new URLSearchParams({
       client_id: req.client.clientId,
       response_type: "code",
@@ -48,7 +50,7 @@ export const microsoftOAuth: OAuthAdapter = {
   exchangeCode(fetchFn, client, code, codeVerifier, redirectUri) {
     return requestToken(
       fetchFn,
-      `${AUTHORITY}/token`,
+      `${authority(client.tenantId)}/token`,
       {
         grant_type: "authorization_code",
         client_id: client.clientId,
@@ -65,7 +67,7 @@ export const microsoftOAuth: OAuthAdapter = {
   refresh(fetchFn, client, refreshToken) {
     return requestToken(
       fetchFn,
-      `${AUTHORITY}/token`,
+      `${authority(client.tenantId)}/token`,
       {
         grant_type: "refresh_token",
         client_id: client.clientId,

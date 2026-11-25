@@ -22,6 +22,8 @@ declare global {
     /** Optional overrides for the setup wizard values (ADR 0005). */
     MICROSOFT_CLIENT_ID?: string;
     MICROSOFT_CLIENT_SECRET?: string;
+    /** Optional: tenant GUID for a single-tenant Entra app registration. */
+    MICROSOFT_TENANT_ID?: string;
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
   }

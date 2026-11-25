@@ -186,15 +186,21 @@ export const connectionRoutes = new Hono<AppEnv>()
 export const oauthCallbackRoutes = new Hono<AppEnv>().get("/:provider/callback", async (c) => {
   const provider = ProviderParam.safeParse(c.req.param("provider"));
   if (!provider.success) return apiError(c, 404, "not_found", "Unknown provider");
-  const fail = (category: string) => {
+  const fail = (category: string, detail?: string) => {
     console.warn(
-      JSON.stringify({ event: "oauth_callback_failed", provider: provider.data, category }),
+      JSON.stringify({ event: "oauth_callback_failed", provider: provider.data, category, detail }),
     );
-    return accountsRedirect(c, { oauth_error: category });
+    return accountsRedirect(c, { oauth_error: category, ...(detail && { detail }) });
   };
 
-  const { state, code, error } = c.req.query();
-  if (error) return fail(error === "access_denied" ? "authorization_denied" : "provider_error");
+  const { state, code, error, error_description: description } = c.req.query();
+  if (error) {
+    // Keep only well-formed codes (OAuth error + Microsoft AADSTS code); never echo free text.
+    const oauthCode = /^[a-z_]{1,64}$/.test(error) ? error : "unknown";
+    const aadsts = /\b(AADSTS\d{4,8})\b/.exec(description ?? "")?.[1];
+    const detail = aadsts ? `${oauthCode} ${aadsts}` : oauthCode;
+    return fail(error === "access_denied" ? "authorization_denied" : "provider_error", detail);
+  }
   if (!state || !code) return fail("invalid_request");
 
   const now = c.var.deps.now();

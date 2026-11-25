@@ -37,13 +37,14 @@ export const strings = {
     copy: "Copy",
     copied: "Copied",
     save: "Save",
+    keepSecret: "Leave empty to keep the saved secret",
     cancel: "Cancel",
     change: "Change app registration",
     invalidFormat:
       "The client ID or secret does not have the expected format. Check that you copied the right values.",
     saveFailed: "Saving failed. Try again.",
-    configuredWith: (clientId: string, source: string | null) =>
-      `App registration: ${clientId}${source === "environment" ? " (from environment secrets)" : ""}`,
+    configuredWith: (clientId: string, source: string | null, tenantId: string | null) =>
+      `App registration: ${clientId}${tenantId ? ` (tenant ${tenantId})` : ""}${source === "environment" ? " (from environment secrets)" : ""}`,
   },
   accounts: {
     loadFailed: "Could not load accounts.",
