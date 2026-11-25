@@ -49,13 +49,15 @@ export async function login(app: ReturnType<typeof testApp>): Promise<string> {
 export async function resetDb() {
   await env.DB.batch(
     [
+      "sync_runs",
+      "event_mappings",
+      "sync_jobs",
+      "sync_profiles",
       "sessions",
       "oauth_transactions",
       "connections",
       "login_attempts",
       "instance_settings",
-      "sync_jobs",
-      "sync_profiles",
       "users",
     ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );

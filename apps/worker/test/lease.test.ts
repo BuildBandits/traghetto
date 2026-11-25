@@ -9,11 +9,18 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sync_jobs"),
     env.DB.prepare("DELETE FROM sync_profiles"),
+    env.DB.prepare("DELETE FROM connections"),
     env.DB.prepare("DELETE FROM users"),
     env.DB.prepare("INSERT INTO users (id, created_at, updated_at) VALUES ('u1', 0, 0)"),
     env.DB.prepare(
-      `INSERT INTO sync_profiles (id, user_id, name, direction, created_at, updated_at)
-       VALUES ('p1', 'u1', 'Work to family', 'a_to_b', 0, 0)`,
+      `INSERT INTO connections (id, user_id, provider, provider_subject, access, granted_scopes, created_at, updated_at)
+       VALUES ('ca', 'u1', 'microsoft', 'sa', 'read', '', 0, 0),
+              ('cb', 'u1', 'google', 'sb', 'readwrite', '', 0, 0)`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO sync_profiles (id, user_id, name, a_connection_id, a_calendar_id, a_calendar_name,
+         b_connection_id, b_calendar_id, b_calendar_name, options, created_at, updated_at)
+       VALUES ('p1', 'u1', 'Work to family', 'ca', 'cal-a', 'Work', 'cb', 'cal-b', 'Family', '{}', 0, 0)`,
     ),
     env.DB.prepare(
       `INSERT INTO sync_jobs (id, profile_id, user_id, status, created_at, updated_at)
