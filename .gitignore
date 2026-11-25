@@ -167,3 +167,6 @@ docs/private/
 # Playwright
 playwright-report/
 test-results/
+
+# Wrangler dry-run output
+dist-worker/

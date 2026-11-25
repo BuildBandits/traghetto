@@ -5,6 +5,7 @@ export default tseslint.config(
   {
     ignores: [
       "**/dist/**",
+      "dist-worker/**",
       "**/.wrangler/**",
       "**/worker-configuration.d.ts",
       "docs/private/**",
