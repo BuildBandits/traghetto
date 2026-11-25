@@ -1,6 +1,6 @@
 import type { SyncRunSummary } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, ApiRequestError } from "./api";
 import { formatWhen, useSettings } from "./userSettings";
 import { strings } from "./strings";
 import { ErrorText } from "./ui";
@@ -14,7 +14,13 @@ export function Activity() {
   useEffect(() => {
     api<SyncRunSummary[]>("/activity")
       .then(setRuns)
-      .catch(() => setError(t.loadFailed));
+      .catch((err: unknown) =>
+        setError(
+          err instanceof ApiRequestError
+            ? `${t.loadFailed} (${err.status} ${err.category})`
+            : t.loadFailed,
+        ),
+      );
   }, []);
 
   if (error) return <ErrorText>{error}</ErrorText>;
