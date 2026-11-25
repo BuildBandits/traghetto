@@ -456,7 +456,8 @@ describe("scheduler", () => {
     expect(await dispatchDueProfiles(fakeEnv, NOW)).toBe(1);
     expect(sent).toEqual([{ profileId: profile.id, trigger: "schedule" }]);
     expect(await dispatchDueProfiles(fakeEnv, NOW + 60_000)).toBe(0);
-    expect(await dispatchDueProfiles(fakeEnv, NOW + 5 * 60_000)).toBe(1);
+    expect(await dispatchDueProfiles(fakeEnv, NOW + 5 * 60_000)).toBe(0); // default interval is 30
+    expect(await dispatchDueProfiles(fakeEnv, NOW + 30 * 60_000)).toBe(1);
   });
 });
 
@@ -666,5 +667,22 @@ describe("run health", () => {
       await app.request("/api/v1/sync-profiles", { cookie })
     ).json()) as SyncProfileSummary[];
     expect(p).toMatchObject({ health: "healthy", healthReason: null });
+  });
+});
+
+describe("sync interval", () => {
+  it("defaults to 30 minutes and accepts 5 minutes to 1 day", async () => {
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    expect(profile.intervalMinutes).toBe(30);
+    const patch = (minutes: number) =>
+      app.request(`/api/v1/sync-profiles/${profile.id}`, {
+        method: "PATCH",
+        cookie,
+        json: { intervalMinutes: minutes },
+      });
+    expect((await patch(1440)).status).toBe(200);
+    expect((await patch(4)).status).toBe(400);
+    expect((await patch(1441)).status).toBe(400);
   });
 });

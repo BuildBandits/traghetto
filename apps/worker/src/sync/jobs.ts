@@ -12,13 +12,13 @@ const BACKOFF_MINUTES = 30;
 /** Central scheduler (ADR 0003): one queue message per due profile. */
 export async function dispatchDueProfiles(env: Env, now: number): Promise<number> {
   const { results } = await env.DB.prepare(
-    `SELECT id, interval_minutes FROM sync_profiles
+    `SELECT id, sync_interval_minutes FROM sync_profiles
       WHERE enabled = 1 AND health_status NOT IN ('paused', 'reauth_required')
         AND (next_run_at IS NULL OR next_run_at <= ?)
       ORDER BY next_run_at LIMIT ?`,
   )
     .bind(now, MAX_DISPATCH_PER_TICK)
-    .all<{ id: string; interval_minutes: number }>();
+    .all<{ id: string; sync_interval_minutes: number }>();
 
   if (results.length > 0) {
     await env.SYNC_QUEUE.sendBatch(
@@ -30,7 +30,7 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
     await env.DB.batch(
       results.map((p) =>
         env.DB.prepare("UPDATE sync_profiles SET next_run_at = ? WHERE id = ?").bind(
-          now + p.interval_minutes * 60_000,
+          now + p.sync_interval_minutes * 60_000,
           p.id,
         ),
       ),

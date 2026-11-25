@@ -31,7 +31,7 @@ export interface ProfileRow {
   b_calendar_id: string;
   window_past_days: number;
   window_future_days: number;
-  interval_minutes: number;
+  sync_interval_minutes: number;
   options: string;
   enabled: number;
   previewed_at: number | null;

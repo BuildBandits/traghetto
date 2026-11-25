@@ -1,10 +1,12 @@
-import type {
-  CalendarSummary,
-  DuplicateScan,
-  ConnectionSummary,
-  ProfileOptions,
-  SyncPreview,
-  SyncProfileSummary,
+import {
+  type CalendarSummary,
+  type DuplicateScan,
+  type ConnectionSummary,
+  type ProfileOptions,
+  type SyncPreview,
+  type SyncProfileSummary,
+  DEFAULT_SYNC_INTERVAL,
+  SYNC_INTERVAL_PRESETS,
 } from "@calendarbridge/shared";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
@@ -71,6 +73,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
   const [name, setName] = useState<string>(t.defaultName);
   const [past, setPast] = useState(15);
   const [future, setFuture] = useState(90);
+  const [intervalMinutes, setIntervalMinutes] = useState<number>(DEFAULT_SYNC_INTERVAL);
   const [privateEvents, setPrivateEvents] =
     useState<ProfileOptions["privateEvents"]>("busy_placeholder");
   const [copyLocation, setCopyLocation] = useState(false);
@@ -122,6 +125,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
           destination: { connectionId: destConn, calendarId: dst.id, calendarName: dst.name },
           windowPastDays: past,
           windowFutureDays: future,
+          intervalMinutes,
           options: { privateEvents, copyLocation, skipDeclined, subjectPrefix: prefix },
         },
       });
@@ -229,6 +233,20 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
             onChange={(e) => setFuture(Number(e.target.value))}
             className={inputClass}
           />
+        </label>
+        <label className="block text-sm">
+          {t.interval}
+          <select
+            value={intervalMinutes}
+            onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+            className={inputClass}
+          >
+            {SYNC_INTERVAL_PRESETS.map((m) => (
+              <option key={m} value={m}>
+                {t.every(m)}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="block text-sm">
           {t.privateEvents}
@@ -662,7 +680,7 @@ function EditProfile({
           onChange={(e) => setIntervalMinutes(Number(e.target.value))}
           className={inputClass}
         >
-          {[5, 10, 15, 30, 60].map((m) => (
+          {SYNC_INTERVAL_PRESETS.map((m) => (
             <option key={m} value={m}>
               {t.every(m)}
             </option>

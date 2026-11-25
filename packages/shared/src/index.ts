@@ -69,6 +69,10 @@ export interface CalendarSummary {
 }
 
 /** Copy options as stored per profile (mirrors CopyOptions in core). */
+/** Sync interval choices in minutes: 5 minutes to 1 day. Default 30. */
+export const SYNC_INTERVAL_PRESETS = [5, 10, 15, 30, 60, 120, 240, 480, 720, 1440] as const;
+export const DEFAULT_SYNC_INTERVAL = 30;
+
 export interface ProfileOptions {
   copyDescription: boolean;
   copyLocation: boolean;

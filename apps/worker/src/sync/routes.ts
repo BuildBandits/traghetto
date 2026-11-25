@@ -1,9 +1,10 @@
 import { DEFAULT_COPY_OPTIONS, ProviderError } from "@calendarbridge/core";
-import type {
-  ProfileSide,
-  SyncJobMessage,
-  SyncProfileSummary,
-  SyncRunSummary,
+import {
+  DEFAULT_SYNC_INTERVAL,
+  type ProfileSide,
+  type SyncJobMessage,
+  type SyncProfileSummary,
+  type SyncRunSummary,
 } from "@calendarbridge/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
@@ -16,7 +17,7 @@ import { withProfileLease } from "./jobs";
 const str = (min: number, max: number) =>
   z.string().check(z.trim(), z.minLength(min), z.maxLength(max));
 const int = (min: number, max: number) => z.number().check(z.int(), z.minimum(min), z.maximum(max));
-const interval = z.union([5, 10, 15, 30, 60].map((n) => z.literal(n)));
+const interval = int(5, 1440);
 
 const OptionsBody = z.partial(
   z.object({
@@ -94,7 +95,7 @@ function summary(r: Row): SyncProfileSummary {
     destination: side("b"),
     windowPastDays: r.window_past_days,
     windowFutureDays: r.window_future_days,
-    intervalMinutes: r.interval_minutes,
+    intervalMinutes: r.sync_interval_minutes,
     options: parseOptions(r.options),
     enabled: r.enabled === 1,
     previewedAt: iso(r.previewed_at),
@@ -156,7 +157,7 @@ export const profileRoutes = new Hono<AppEnv>()
       await c.env.DB.prepare(
         `INSERT INTO sync_profiles (id, user_id, name, direction, a_connection_id, a_calendar_id,
            a_calendar_name, b_connection_id, b_calendar_id, b_calendar_name, window_past_days,
-           window_future_days, interval_minutes, options, created_at, updated_at)
+           window_future_days, sync_interval_minutes, options, created_at, updated_at)
          VALUES (?1, ?2, ?3, 'a_to_b', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)`,
       )
         .bind(
@@ -171,7 +172,7 @@ export const profileRoutes = new Hono<AppEnv>()
           body.destination.calendarName,
           body.windowPastDays ?? 15,
           body.windowFutureDays ?? 90,
-          body.intervalMinutes ?? 5,
+          body.intervalMinutes ?? DEFAULT_SYNC_INTERVAL,
           JSON.stringify({ ...DEFAULT_COPY_OPTIONS, ...body.options }),
           now,
         )
@@ -197,7 +198,7 @@ export const profileRoutes = new Hono<AppEnv>()
     const resetPreview = body.options !== undefined || body.windowPastDays !== undefined;
     await c.env.DB.prepare(
       `UPDATE sync_profiles SET name = ?1, window_past_days = ?2, window_future_days = ?3,
-         interval_minutes = ?4, options = ?5, updated_at = ?6,
+         sync_interval_minutes = ?4, options = ?5, updated_at = ?6,
          previewed_at = CASE WHEN ?7 THEN NULL ELSE previewed_at END,
          enabled = CASE WHEN ?7 THEN 0 ELSE enabled END
        WHERE id = ?8`,
@@ -206,7 +207,7 @@ export const profileRoutes = new Hono<AppEnv>()
         body.name ?? row.name,
         body.windowPastDays ?? row.window_past_days,
         body.windowFutureDays ?? row.window_future_days,
-        body.intervalMinutes ?? row.interval_minutes,
+        body.intervalMinutes ?? row.sync_interval_minutes,
         options,
         c.var.deps.now(),
         resetPreview ? 1 : 0,

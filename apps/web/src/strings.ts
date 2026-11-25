@@ -112,7 +112,14 @@ export const strings = {
     actionFailed: "The action failed. Try again.",
     windowLabel: (past: number, future: number) =>
       `Window: ${past} days back, ${future} days ahead`,
-    every: (minutes: number) => `every ${minutes} minutes`,
+    every: (minutes: number) =>
+      minutes < 60
+        ? `every ${minutes} minutes`
+        : minutes === 60
+          ? "every hour"
+          : minutes === 1440
+            ? "once a day"
+            : `every ${minutes / 60} hours`,
     disabled: "Not active",
     health: {
       unknown: "Active",
