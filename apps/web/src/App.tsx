@@ -93,7 +93,10 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="min-h-screen bg-white text-slate-900 md:flex dark:bg-slate-950 dark:text-slate-100">
       <aside className="border-b border-slate-200 p-4 md:w-56 md:border-r md:border-b-0 dark:border-slate-800">
-        <p className="mb-4 font-semibold">{strings.appName}</p>
+        <p className="mb-4 flex items-center gap-2 font-semibold">
+          <img src="/logo.svg" alt="" width={24} height={24} />
+          {strings.appName}
+        </p>
         <nav aria-label="Main">
           <ul className="flex flex-wrap gap-1 md:flex-col">
             {PAGES.map((p) => (

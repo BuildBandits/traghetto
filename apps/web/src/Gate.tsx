@@ -94,7 +94,10 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <Centered>
       <Card>
-        <h1 className="mb-4 text-xl font-semibold">{strings.appName}</h1>
+        <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold">
+          <img src="/logo.svg" alt="" width={32} height={32} />
+          {strings.appName}
+        </h1>
         <form onSubmit={submit}>
           <label className="block text-sm">
             {strings.signIn.password}
