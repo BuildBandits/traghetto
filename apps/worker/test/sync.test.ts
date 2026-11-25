@@ -629,3 +629,42 @@ describe("destination check", () => {
     expect(fake.mutations).toEqual([]);
   });
 });
+
+describe("run health", () => {
+  it("records the error message of a failed run and clears it after a success", async () => {
+    const fake = currentFake!;
+    fake.source.set("a", ev("a", 1));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+
+    const realFetch = fake.fetch;
+    currentFake = {
+      ...fake,
+      fetch: (() => Promise.reject(new TypeError("network down"))) as typeof fetch,
+    };
+    await run(profile.id);
+    currentFake = { ...fake, fetch: realFetch };
+
+    const failed = (await (await app.request("/api/v1/activity", { cookie })).json()) as {
+      outcome: string;
+      errorCategory: string;
+      errorMessage: string;
+    }[];
+    expect(failed[0]).toMatchObject({
+      outcome: "failed",
+      errorCategory: "unexpected_error",
+      errorMessage: "network down",
+    });
+    let [p] = (await (
+      await app.request("/api/v1/sync-profiles", { cookie })
+    ).json()) as SyncProfileSummary[];
+    expect(p!.healthReason).toBe("unexpected_error");
+
+    await run(profile.id);
+    [p] = (await (
+      await app.request("/api/v1/sync-profiles", { cookie })
+    ).json()) as SyncProfileSummary[];
+    expect(p).toMatchObject({ health: "healthy", healthReason: null });
+  });
+});

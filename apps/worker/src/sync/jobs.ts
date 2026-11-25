@@ -101,6 +101,7 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
       skipped: 0,
       calls: 0,
       errorCategory: category,
+      errorMessage: err instanceof Error ? err.message : "unknown",
     });
     await releaseJobLease(env.DB, job.id, owner, deps.now(), "failed");
     // Message only: provider errors never contain tokens (see requestToken).

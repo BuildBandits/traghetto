@@ -334,6 +334,7 @@ export const activityRoutes = new Hono<AppEnv>().use(requireUser).get("/", async
       skipped: number;
       provider_calls: number;
       error_category: string | null;
+      error_message: string | null;
     }>();
   return c.json<SyncRunSummary[]>(
     results.map((r) => ({
@@ -350,6 +351,7 @@ export const activityRoutes = new Hono<AppEnv>().use(requireUser).get("/", async
       skipped: r.skipped,
       providerCalls: r.provider_calls,
       errorCategory: r.error_category,
+      errorMessage: r.error_message,
     })),
   );
 });

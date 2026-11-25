@@ -136,6 +136,7 @@ export interface SyncRunSummary {
   skipped: number;
   providerCalls: number;
   errorCategory: string | null;
+  errorMessage: string | null;
 }
 
 export interface SyncJobMessage {

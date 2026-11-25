@@ -50,7 +50,10 @@ export function Activity() {
                   ? `${((Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000).toFixed(1)} s`
                   : "—"}
               </td>
-              <td className="px-2 py-1 text-xs">{r.errorCategory ?? ""}</td>
+              <td className="px-2 py-1 text-xs" title={r.errorMessage ?? undefined}>
+                {r.errorCategory ?? ""}
+                {r.errorMessage && <span className="block">{r.errorMessage}</span>}
+              </td>
             </tr>
           ))}
         </tbody>

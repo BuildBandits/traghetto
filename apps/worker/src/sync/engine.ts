@@ -224,6 +224,8 @@ export interface RunResult {
   skipped: number;
   calls: number;
   errorCategory?: string;
+  /** Sanitized: provider errors never carry tokens or response bodies. */
+  errorMessage?: string;
 }
 
 /** One bounded slice of a one-way run (ADR 0008). Idempotent: a rerun continues the work. */
@@ -382,7 +384,7 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     `UPDATE sync_profiles SET last_run_at = ?1,
        last_success_at = CASE WHEN ?2 THEN ?1 ELSE last_success_at END,
        health_status = 'healthy',
-       health_reason = CASE WHEN health_reason = 'bulk_delete_confirmed' THEN NULL ELSE health_reason END,
+       health_reason = NULL,
        updated_at = ?1
      WHERE id = ?3`,
   )
@@ -408,8 +410,8 @@ export async function recordRun(
 ): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO sync_runs (id, profile_id, user_id, trigger, started_at, finished_at, outcome,
-       created, updated, deleted, skipped, provider_calls, error_category)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       created, updated, deleted, skipped, provider_calls, error_category, error_message)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       randomId(),
@@ -425,6 +427,7 @@ export async function recordRun(
       r.skipped,
       r.calls,
       r.errorCategory ?? null,
+      r.errorMessage?.slice(0, 300) ?? null,
     )
     .run();
 }
