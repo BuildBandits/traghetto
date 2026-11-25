@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "pnpm --filter @calendarbridge/web build && pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm -r build",
-    "deploy": "pnpm build && pnpm db:migrate:remote && wrangler deploy",
+    "deploy": "node scripts/deploy.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "cf-typegen": "wrangler types apps/worker/worker-configuration.d.ts",

@@ -16,7 +16,9 @@ Workers Free request quota.
 - One Worker, configured by `wrangler.jsonc` at the repository root.
 - The Worker exposes `fetch` (API + static assets), `scheduled` and `queue` handlers.
 - `apps/web` is built to static assets bound as `ASSETS`, with SPA fallback.
-- Root `package.json` `deploy` script applies D1 migrations, then runs `wrangler deploy`.
+- Root `package.json` `deploy` script (`scripts/deploy.mjs`) applies D1 migrations, then runs
+  `wrangler deploy`. On the first deploy the database does not exist yet, so it deploys first
+  (which provisions D1 and the queue) and migrates afterwards.
 - Required secrets are listed in `.dev.vars.example` so the deploy flow prompts for them.
 
 ## Consequences
