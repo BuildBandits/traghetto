@@ -1,0 +1,335 @@
+import type {
+  CalendarSummary,
+  ConnectionSummary,
+  OAuthClientStatus,
+  OAuthSetupStatus,
+  ProviderId,
+} from "@calendarbridge/shared";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { api, ApiRequestError } from "./api";
+import { guides } from "./setupGuide";
+import { strings } from "./strings";
+import { Button, Card, ErrorText, inputClass } from "./ui";
+
+const PROVIDERS: ProviderId[] = ["microsoft", "google"];
+
+export function Accounts() {
+  const [setup, setSetup] = useState<OAuthSetupStatus | null>(null);
+  const [connections, setConnections] = useState<ConnectionSummary[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    Promise.all([
+      api<OAuthSetupStatus>("/setup/oauth-clients"),
+      api<ConnectionSummary[]>("/connections"),
+    ])
+      .then(([s, c]) => {
+        setSetup(s);
+        setConnections(c);
+      })
+      .catch(() => setError(strings.accounts.loadFailed));
+  }, []);
+  useEffect(load, [load]);
+
+  const params = new URLSearchParams(location.search);
+  const oauthError = params.get("oauth_error");
+  const connected = params.get("connected");
+
+  if (error) return <ErrorText>{error}</ErrorText>;
+  if (!setup) return <p>{strings.loading}</p>;
+
+  return (
+    <div className="space-y-6">
+      {connected && (
+        <p role="status" className="text-sm text-green-700 dark:text-green-400">
+          {strings.accounts.connected(guides[connected as ProviderId]?.title ?? connected)}
+        </p>
+      )}
+      {oauthError && (
+        <ErrorText>
+          {strings.accounts.oauthErrors[oauthError as keyof typeof strings.accounts.oauthErrors] ??
+            strings.accounts.oauthErrors.default}
+        </ErrorText>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {PROVIDERS.map((p) => (
+          <ProviderCard key={p} provider={p} status={setup[p]} onChange={load} />
+        ))}
+      </div>
+      <ConnectionList connections={connections} onChange={load} />
+    </div>
+  );
+}
+
+function ProviderCard({
+  provider,
+  status,
+  onChange,
+}: {
+  provider: ProviderId;
+  status: OAuthClientStatus;
+  onChange: () => void;
+}) {
+  const guide = guides[provider];
+  const [editing, setEditing] = useState(!status.configured);
+  const [write, setWrite] = useState(provider === "google");
+  const [error, setError] = useState<string | null>(null);
+
+  const connect = async () => {
+    setError(null);
+    try {
+      const { authorizationUrl } = await api<{ authorizationUrl: string }>(
+        `/connections/${provider}/authorize`,
+        { method: "POST", json: { access: write ? "readwrite" : "read" } },
+      );
+      location.assign(authorizationUrl);
+    } catch {
+      setError(strings.accounts.connectFailed);
+    }
+  };
+
+  return (
+    <Card>
+      <h2 className="mb-2 text-lg font-semibold">{guide.title}</h2>
+      {status.configured && !editing ? (
+        <>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={write}
+              onChange={(e) => setWrite(e.target.checked)}
+              className="mt-1"
+            />
+            <span>{strings.accounts.allowWrite}</span>
+          </label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={connect}>{strings.accounts.connect(guide.title)}</Button>
+            {status.source === "wizard" && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                {strings.setup.change}
+              </Button>
+            )}
+          </div>
+          {error && <ErrorText>{error}</ErrorText>}
+          <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+            {strings.setup.configuredWith(status.clientId ?? "", status.source)}
+          </p>
+        </>
+      ) : (
+        <SetupWizard
+          provider={provider}
+          status={status}
+          onCancel={status.configured ? () => setEditing(false) : undefined}
+          onSaved={() => {
+            setEditing(false);
+            onChange();
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
+function SetupWizard({
+  provider,
+  status,
+  onSaved,
+  onCancel,
+}: {
+  provider: ProviderId;
+  status: OAuthClientStatus;
+  onSaved: () => void;
+  onCancel: (() => void) | undefined;
+}) {
+  const guide = guides[provider];
+  const [clientId, setClientId] = useState(status.clientId ?? "");
+  const [clientSecret, setClientSecret] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api(`/setup/oauth-clients/${provider}`, {
+        method: "PUT",
+        json: { clientId: clientId.trim(), clientSecret: clientSecret.trim() },
+      });
+      onSaved();
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError && err.status === 400
+          ? strings.setup.invalidFormat
+          : strings.setup.saveFailed,
+      );
+    }
+  };
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(status.redirectUri);
+    setCopied(true);
+  };
+
+  return (
+    <div>
+      <p className="mb-3 text-sm">{guide.intro}</p>
+      <ol className="mb-4 list-decimal space-y-2 pl-5 text-sm">
+        {guide.steps.map((step) => (
+          <li key={step.text}>
+            {step.text}{" "}
+            {step.link && (
+              <a
+                href={step.link.href}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-blue-700 underline dark:text-blue-400"
+              >
+                {step.link.label}
+              </a>
+            )}
+            {step.showRedirectUri && (
+              <span className="mt-1 flex flex-wrap items-center gap-2">
+                <code
+                  data-testid={`redirect-uri-${provider}`}
+                  className="rounded bg-slate-100 px-2 py-1 text-xs break-all dark:bg-slate-800"
+                >
+                  {status.redirectUri}
+                </code>
+                <Button variant="secondary" onClick={copy}>
+                  {copied ? strings.setup.copied : strings.setup.copy}
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <form onSubmit={save} className="space-y-3">
+        <label className="block text-sm">
+          {guide.clientIdLabel}
+          <input
+            required
+            value={clientId}
+            placeholder={guide.clientIdPlaceholder}
+            onChange={(e) => setClientId(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          {guide.clientSecretLabel}
+          <input
+            required
+            type="password"
+            autoComplete="off"
+            value={clientSecret}
+            onChange={(e) => setClientSecret(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        {error && <ErrorText>{error}</ErrorText>}
+        <div className="flex gap-2">
+          <Button type="submit">{strings.setup.save}</Button>
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel}>
+              {strings.setup.cancel}
+            </Button>
+          )}
+        </div>
+      </form>
+      <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400">
+        {guide.notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ConnectionList({
+  connections,
+  onChange,
+}: {
+  connections: ConnectionSummary[];
+  onChange: () => void;
+}) {
+  if (connections.length === 0) {
+    return <p className="text-sm text-slate-600 dark:text-slate-400">{strings.accounts.none}</p>;
+  }
+  return (
+    <section>
+      <h2 className="mb-2 text-lg font-semibold">{strings.accounts.connectedTitle}</h2>
+      <ul className="space-y-3">
+        {connections.map((c) => (
+          <ConnectionItem key={c.id} connection={c} onChange={onChange} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ConnectionItem({
+  connection: c,
+  onChange,
+}: {
+  connection: ConnectionSummary;
+  onChange: () => void;
+}) {
+  const [calendars, setCalendars] = useState<CalendarSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const showCalendars = async () => {
+    setError(null);
+    try {
+      setCalendars(await api<CalendarSummary[]>(`/connections/${c.id}/calendars`));
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError && err.category === "authentication_required"
+          ? strings.accounts.reauth
+          : strings.accounts.calendarsFailed,
+      );
+      if (err instanceof ApiRequestError && err.status === 409) onChange();
+    }
+  };
+
+  const disconnect = async () => {
+    await api(`/connections/${c.id}`, { method: "DELETE" });
+    onChange();
+  };
+
+  return (
+    <li className="rounded border border-slate-200 p-3 text-sm dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span className="font-medium">{guides[c.provider].title}</span> {c.email ?? c.displayName}
+          <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">
+            {c.access === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
+          </span>
+          {c.status === "reauth_required" && (
+            <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
+              {strings.accounts.reauthBadge}
+            </span>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={showCalendars} disabled={c.status !== "active"}>
+            {strings.accounts.showCalendars}
+          </Button>
+          <Button variant="danger" onClick={disconnect}>
+            {strings.accounts.disconnect}
+          </Button>
+        </div>
+      </div>
+      {error && <ErrorText>{error}</ErrorText>}
+      {calendars && (
+        <ul className="mt-2 list-disc pl-5">
+          {calendars.map((cal) => (
+            <li key={cal.id}>
+              {cal.name}
+              {cal.isPrimary && ` (${strings.accounts.primary})`}
+              {!cal.canWrite && ` · ${strings.accounts.readOnly}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}

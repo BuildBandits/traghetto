@@ -1,0 +1,94 @@
+# Self-hosting CalendarBridge
+
+Status: covers milestone 0.2.0 (sign-in, account connection, calendar discovery).
+Synchronization is not implemented yet.
+
+You need a Cloudflare account (the free plan is enough), and accounts you can use to register an
+app with Microsoft and Google. Plan for about 10 minutes per provider, once.
+
+## 1. Deploy the Worker
+
+**Option A: Deploy to Cloudflare button** (available once the repository is public).
+The flow creates the Worker, the D1 database and the queue in your account and asks for two
+secrets:
+
+| Secret           | What to enter                                                               |
+| ---------------- | --------------------------------------------------------------------------- |
+| `ENCRYPTION_KEY` | At least 32 random characters, e.g. the output of `openssl rand -base64 32` |
+| `ADMIN_PASSWORD` | The password you will use to sign in, at least 12 characters                |
+
+Keep a copy of `ENCRYPTION_KEY` in your password manager. If it is lost, every account must be
+connected again and the OAuth app registrations entered again. No calendar data is lost.
+
+**Option B: from a clone**
+
+```sh
+pnpm install
+npx wrangler login
+npx wrangler secret put ENCRYPTION_KEY
+npx wrangler secret put ADMIN_PASSWORD
+pnpm run deploy          # builds, applies D1 migrations, deploys
+```
+
+`pnpm run deploy` (not `pnpm deploy`, which is a different pnpm command).
+
+## 2. Sign in and run the setup wizard
+
+Open the Worker URL (for example `https://calendarbridge.<your-subdomain>.workers.dev`), sign in
+with `ADMIN_PASSWORD`, and go to **Accounts**. Each provider card walks you through registering
+your own OAuth app and shows the exact redirect URI for your installation.
+
+The redirect URI depends on the URL you open the dashboard with. If you later add a custom
+domain, set `PUBLIC_URL` (see below) and update the redirect URIs in both provider consoles.
+
+### Microsoft 365
+
+- Supported account types: "Accounts in any organizational directory and personal Microsoft
+  accounts".
+- Platform "Web", redirect URI as shown in the wizard.
+- Copy the Application (client) ID and a client secret **value**. Client secrets expire (at most
+  24 months); create a new one before expiry and enter it in the wizard.
+- Many organizations require an administrator to approve third-party apps. If sign-in says
+  admin approval is required, an administrator must grant consent. CalendarBridge does not
+  bypass tenant policy.
+
+### Google
+
+- Enable the Google Calendar API in your project.
+- Google Auth Platform: audience **External**.
+- Client type **Web application**, redirect URI as shown in the wizard.
+- **Publish the app** (Audience → Publish app). In Testing mode Google expires refresh tokens
+  after 7 days and unattended sync stops.
+- Your app is unverified, so Google shows "Google hasn't verified this app" at sign-in. Choose
+  Advanced and continue. Unverified apps are limited to 100 users, which is plenty for personal
+  use.
+
+## 3. Connect accounts
+
+Back in **Accounts**, use **Connect Microsoft 365** and **Connect Google Calendar**.
+Tick "Allow CalendarBridge to create and change events" only for accounts that will receive
+events. For the common case (work calendar copied to a family Google calendar): Microsoft
+read-only, Google with write access.
+
+Permissions requested:
+
+| Provider  | Read-only                                                                                  | With write access                                             |
+| --------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Microsoft | `Calendars.Read`, `openid`, `profile`, `offline_access`                                    | `Calendars.ReadWrite` instead of `Calendars.Read`             |
+| Google    | `calendar.calendarlist.readonly`, `calendar.events.readonly`, `openid`, `email`, `profile` | `calendar.events.owned` instead of `calendar.events.readonly` |
+
+`calendar.events.owned` only allows changes in calendars you own.
+
+## Optional settings
+
+| Name                                             | Type     | Purpose                                                                      |
+| ------------------------------------------------ | -------- | ---------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                     | variable | Canonical URL (e.g. a custom domain); used for redirect URIs and CSRF checks |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | secrets  | Provide the Microsoft app registration instead of using the wizard           |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | secrets  | Provide the Google OAuth client instead of using the wizard                  |
+
+## Not yet verified
+
+These steps have only been exercised against mocked providers and local `wrangler dev`.
+Real-provider validation is planned before 1.0, including whether Google accepts
+`*.workers.dev` redirect URIs for an app in production without domain verification.

@@ -1,23 +1,6 @@
-import { Hono } from "hono";
-import type { ApiError, HealthResponse } from "@calendarbridge/shared";
-import pkg from "../package.json";
+import { createApp } from "./app";
 
-const app = new Hono<{ Bindings: Env }>().basePath("/api");
-
-// Public health check: no secrets, bindings or infrastructure details.
-app.get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: pkg.version }));
-
-app.notFound((c) =>
-  c.json<ApiError>({ error: { category: "not_found", message: "Not found" } }, 404),
-);
-
-app.onError((err, c) => {
-  console.error(JSON.stringify({ event: "unhandled_error", message: err.message }));
-  return c.json<ApiError>(
-    { error: { category: "unexpected_error", message: "Unexpected error" } },
-    500,
-  );
-});
+const app = createApp({ fetch: (input, init) => fetch(input, init), now: () => Date.now() });
 
 const handler: ExportedHandler<Env> = {
   fetch: app.fetch,

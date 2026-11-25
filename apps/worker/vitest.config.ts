@@ -6,7 +6,12 @@ export default defineConfig({
     cloudflareTest(async () => ({
       wrangler: { configPath: "../../wrangler.jsonc" },
       miniflare: {
-        bindings: { TEST_MIGRATIONS: await readD1Migrations("../../migrations") },
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations("../../migrations"),
+          // Test-only values; real installations set these as Cloudflare secrets.
+          ENCRYPTION_KEY: "test-encryption-key-0123456789abcdefghij",
+          ADMIN_PASSWORD: "test-admin-password",
+        },
       },
     })),
   ],

@@ -1,6 +1,7 @@
 # Architecture overview
 
-Status: **Milestone 0.1.0 (foundation)**. No provider integration and no synchronization exist yet.
+Status: **Milestone 0.2.0**. Sign-in, OAuth account connection and calendar discovery exist.
+No synchronization yet.
 
 ## Deployment shape
 
@@ -8,7 +9,7 @@ One Cloudflare Worker per installation. It has three entry points:
 
 | Entry point | Purpose                                                                               | Status                                  |
 | ----------- | ------------------------------------------------------------------------------------- | --------------------------------------- |
-| `fetch`     | REST API under `/api/*`; everything else is served from the built SPA (static assets) | `/api/health` only                      |
+| `fetch`     | REST API under `/api/*`; everything else is served from the built SPA (static assets) | Auth, setup, connections, calendars     |
 | `scheduled` | Central scheduler, runs every 5 minutes, finds due sync profiles                      | Stub: logs that sync is not implemented |
 | `queue`     | Runs one sync job per message, bounded by Free plan budgets                           | Stub: acknowledges and logs             |
 
@@ -42,16 +43,19 @@ queue(): acquire D1 lease on profile ──> run bounded slice ──> checkpoin
 
 ## Packages
 
-| Package                    | Depends on   | Notes                                                          |
-| -------------------------- | ------------ | -------------------------------------------------------------- |
-| `@calendarbridge/shared`   | —            | Types, error categories                                        |
-| `@calendarbridge/database` | —            | D1 helpers (job leases today; ownership-checked queries later) |
-| `apps/worker`              | all packages | Hono app and handlers                                          |
-| `apps/web`                 | shared       | React SPA                                                      |
+| Package                    | Depends on     | Notes                                                          |
+| -------------------------- | -------------- | -------------------------------------------------------------- |
+| `@calendarbridge/shared`   | —              | Types, error categories                                        |
+| `@calendarbridge/database` | —              | D1 helpers (job leases today; ownership-checked queries later) |
+| `@calendarbridge/security` | —              | Web Crypto: AES-GCM secret box, HKDF, PKCE, tokens             |
+| `@calendarbridge/core`     | —              | Canonical model, provider and OAuth contracts, mock provider   |
+| `provider-microsoft`       | core, security | Entra ID OAuth, Microsoft Graph calendars                      |
+| `provider-google`          | core, security | Google OAuth, Calendar API v3                                  |
+| `apps/worker`              | all packages   | Hono app and handlers                                          |
+| `apps/web`                 | shared         | React SPA                                                      |
 
-Present in 0.1.0: `shared`, `database`, `apps/worker`, `apps/web`. `security` and the provider
-packages (`provider-microsoft`, `provider-google`) arrive in 0.2.0, `core` in 0.3.0. They are not
-created as empty placeholders.
+Present: `shared`, `database`, `security`, `core` (model and contracts), `provider-microsoft`,
+`provider-google`, `apps/worker`, `apps/web`. The sync engine joins `core` in 0.3.0.
 
 ## Related
 

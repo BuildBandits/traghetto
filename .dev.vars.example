@@ -1,3 +1,7 @@
-# Local development variables. Copy to .dev.vars (gitignored) and adjust.
-# Milestone 0.1.0 needs no secrets. OAuth client secrets and the token encryption key
-# arrive in 0.2.0 and will be listed here so the Deploy to Cloudflare flow prompts for them.
+# Required secrets. For local development copy this file to .dev.vars (gitignored).
+# The Deploy to Cloudflare flow prompts for each entry below.
+
+# At least 32 random characters. Encrypts stored OAuth credentials. Example: openssl rand -base64 32
+ENCRYPTION_KEY=
+# Password for signing in to your CalendarBridge dashboard. At least 12 characters.
+ADMIN_PASSWORD=

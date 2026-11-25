@@ -1,6 +1,9 @@
 import type { HealthResponse } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
+import { Accounts } from "./Accounts";
+import { Gate } from "./Gate";
 import { strings } from "./strings";
+import { Button } from "./ui";
 
 const PAGES = [
   { path: "/", key: "overview" },
@@ -72,6 +75,10 @@ function ApiStatus() {
 }
 
 export function App() {
+  return <Gate>{(logout) => <Shell onLogout={logout} />}</Gate>;
+}
+
+function Shell({ onLogout }: { onLogout: () => void }) {
   const [path, navigate] = usePath();
   const [theme, setTheme] = useTheme();
   const page = PAGES.find((p) => p.path === path) ?? PAGES[0];
@@ -111,11 +118,24 @@ export function App() {
             <option value="dark">{strings.theme.dark}</option>
           </select>
         </label>
+        <Button variant="secondary" className="mt-4 w-full" onClick={onLogout}>
+          {strings.signOut}
+        </Button>
       </aside>
       <main className="flex-1 p-6">
         <h1 className="mb-4 text-2xl font-semibold">{strings.nav[page.key]}</h1>
-        {page.key === "overview" && <ApiStatus />}
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{strings.notImplemented}</p>
+        {page.key === "overview" && (
+          <>
+            <ApiStatus />
+            <p className="mt-2 text-sm">{strings.overviewIntro}</p>
+          </>
+        )}
+        {page.key === "accounts" && <Accounts />}
+        {page.key !== "overview" && page.key !== "accounts" && (
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            {strings.notImplemented}
+          </p>
+        )}
       </main>
     </div>
   );

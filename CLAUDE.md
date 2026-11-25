@@ -26,13 +26,16 @@ A hosted multi-user instance must stay possible from the same codebase, but is n
 ```text
 apps/worker      Hono API + scheduled + queue handlers; also serves apps/web build as static assets
 apps/web         React + Vite + Tailwind dashboard (SPA)
-packages/shared  Types and small utilities shared by worker and web
+packages/core      Canonical model, provider/OAuth contracts, mock provider (no I/O)
+packages/provider-microsoft, packages/provider-google  OAuth + Calendar API adapters
+packages/security  Web Crypto: encryption at rest, PKCE, tokens
+packages/shared  Types shared by worker and web
 packages/database  D1 access helpers (job leases)
 migrations/      D1 SQL migrations (wrangler d1 migrations)
 docs/            Public architecture docs and ADRs
 ```
 
-Planned: `packages/security` and provider packages (0.2.0), `packages/core` sync domain (0.3.0).
+Sync engine (in `packages/core`) arrives in 0.3.0.
 
 ## Commands
 

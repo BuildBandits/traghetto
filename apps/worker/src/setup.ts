@@ -1,0 +1,67 @@
+import type { ProviderId } from "@calendarbridge/core";
+import type { OAuthSetupStatus } from "@calendarbridge/shared";
+import { Hono } from "hono";
+import { z } from "zod";
+import { requireUser } from "./auth";
+import { type AppEnv, apiError, parseBody } from "./context";
+import { redirectUri } from "./connections";
+import { deleteOAuthClient, getOAuthClient, saveOAuthClient } from "./instance";
+
+const secret = z.string().trim().min(8).max(512).regex(/^\S+$/, "no whitespace");
+
+// Format checks catch copy-paste mistakes (e.g. pasting the secret ID instead of the value).
+const ClientBody = {
+  microsoft: z.object({
+    clientId: z
+      .string()
+      .trim()
+      .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+    clientSecret: secret,
+  }),
+  google: z.object({
+    clientId: z
+      .string()
+      .trim()
+      .regex(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/),
+    clientSecret: secret,
+  }),
+} satisfies Record<ProviderId, z.ZodType>;
+
+const ProviderParam = z.enum(["microsoft", "google"]);
+
+/** Setup wizard API (ADR 0005). Client secrets are write-only. */
+export const setupRoutes = new Hono<AppEnv>()
+  .use(requireUser)
+  .get("/oauth-clients", async (c) => {
+    const status = {} as OAuthSetupStatus;
+    for (const provider of ["microsoft", "google"] as const) {
+      const resolved = await getOAuthClient(c.env, provider);
+      status[provider] = {
+        configured: resolved !== null,
+        source: resolved?.source ?? null,
+        clientId: resolved?.client.clientId ?? null,
+        redirectUri: redirectUri(c, provider),
+      };
+    }
+    return c.json(status);
+  })
+  .put("/oauth-clients/:provider", async (c) => {
+    const provider = ProviderParam.safeParse(c.req.param("provider"));
+    if (!provider.success) return apiError(c, 404, "not_found", "Unknown provider");
+    const existing = await getOAuthClient(c.env, provider.data);
+    if (existing?.source === "environment") {
+      return apiError(c, 409, "invalid_request", "Configured through environment secrets");
+    }
+    const body = await parseBody(c, ClientBody[provider.data]);
+    if (!body) {
+      return apiError(c, 400, "invalid_request", "Client ID or client secret has the wrong format");
+    }
+    await saveOAuthClient(c.env, provider.data, body, c.var.deps.now());
+    return c.body(null, 204);
+  })
+  .delete("/oauth-clients/:provider", async (c) => {
+    const provider = ProviderParam.safeParse(c.req.param("provider"));
+    if (!provider.success) return apiError(c, 404, "not_found", "Unknown provider");
+    await deleteOAuthClient(c.env, provider.data);
+    return c.body(null, 204);
+  });

@@ -3,10 +3,10 @@
 Open-source, cloud-native calendar synchronization between Microsoft 365 and Google Calendar,
 running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on PC.
 
-> **Status: early development (milestone 0.1.0, foundation).**
-> CalendarBridge does **not** synchronize calendars yet. There is no Microsoft or Google sign-in,
-> and no events are read or written. What exists today is the project skeleton: a Worker with a
-> health endpoint, a dashboard shell, the initial database schema, tests and CI.
+> **Status: early development (milestone 0.2.0).**
+> You can deploy CalendarBridge, sign in, register your own Microsoft and Google OAuth apps through
+> a setup wizard, connect accounts and list their calendars. It does **not** synchronize events
+> yet.
 
 ## Goals
 
@@ -18,22 +18,25 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 
 ## Deployment models
 
-| Model                          | Who configures OAuth apps                     | Status                              |
-| ------------------------------ | --------------------------------------------- | ----------------------------------- |
-| **Self-hosted** (primary)      | You, in your own Microsoft and Google tenants | Foundation only; no sync yet        |
-| **Hosted** (multi-user, later) | The operator, once for all users              | Not available; same codebase, later |
+| Model                          | Who configures OAuth apps              | Status                              |
+| ------------------------------ | -------------------------------------- | ----------------------------------- |
+| **Self-hosted** (primary)      | You, guided by the in-app setup wizard | Accounts connect; no sync yet       |
+| **Hosted** (multi-user, later) | The operator, once for all users       | Not available; same codebase, later |
 
 ### Self-hosting
 
-Planned flow, once sync exists:
+<!-- Enable when the repository is public:
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/gioxx/calendarbridge)
+-->
 
-1. Fork this repository, or use the Deploy to Cloudflare button (added when the repository is
-   public and the first usable release ships).
-2. Register your own Microsoft Entra app and Google OAuth client (guides arrive with 0.2.0).
-3. Deploy. The D1 database and the queue are created in your Cloudflare account on first deploy;
-   `pnpm run deploy` applies D1 migrations before deploying the Worker.
+1. Deploy to your Cloudflare account (Deploy to Cloudflare button once the repository is public,
+   or `pnpm run deploy` from a clone). You provide two secrets: `ENCRYPTION_KEY` and
+   `ADMIN_PASSWORD`.
+2. Sign in and open **Accounts**. The setup wizard guides you through registering your own
+   Microsoft and Google OAuth apps, about 10 minutes each, once.
+3. Connect your accounts with one button per provider.
 
-Nothing in 0.1.0 needs secrets.
+Full guide: [docs/deployment/self-hosting.md](docs/deployment/self-hosting.md).
 
 ## Local development
 
@@ -41,9 +44,13 @@ Requirements: Node.js 22+ (CI uses 24) and pnpm (version pinned in `package.json
 
 ```sh
 pnpm install
-pnpm db:migrate:local   # create the local D1 database
-pnpm dev                # API on http://localhost:8787, UI on http://localhost:5173
+cp .dev.vars.example .dev.vars   # then fill in ENCRYPTION_KEY and ADMIN_PASSWORD
+pnpm db:migrate:local            # create the local D1 database
+pnpm dev                         # open http://localhost:5173 (API on 8787, proxied)
 ```
+
+In development the redirect URIs shown by the wizard use `http://localhost:5173`. Register those
+in a separate development OAuth app, not in your production one.
 
 Trigger the scheduler locally while `pnpm dev` runs:
 
@@ -55,7 +62,7 @@ Validation:
 
 ```sh
 pnpm check       # format, lint, typecheck, unit + Worker tests, build
-pnpm test:e2e    # Playwright smoke tests (needs `pnpm build` and `pnpm db:migrate:local`)
+pnpm test:e2e    # Playwright tests against wrangler dev (needs `pnpm build`)
 ```
 
 ## Repository layout
@@ -63,7 +70,11 @@ pnpm test:e2e    # Playwright smoke tests (needs `pnpm build` and `pnpm db:migra
 ```text
 apps/worker        Hono API, scheduler and queue handlers (Cloudflare Worker)
 apps/web           React + Vite + Tailwind dashboard, served by the Worker as static assets
-packages/shared    Shared types
+packages/core      Canonical event model, provider and OAuth contracts, mock provider
+packages/provider-microsoft, packages/provider-google
+                   OAuth and Calendar API adapters
+packages/security  Encryption at rest, PKCE, tokens
+packages/shared    Types shared by API and UI
 packages/database  D1 helpers
 migrations/        D1 SQL migrations
 docs/              Architecture notes and ADRs
@@ -73,9 +84,10 @@ docs/              Architecture notes and ADRs
 
 - [Architecture overview](docs/architecture/overview.md)
 - [Free plan analysis](docs/architecture/free-tier.md)
+- [Self-hosting guide](docs/deployment/self-hosting.md)
 - [Architecture decision records](docs/adr/)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
-See [LICENSE](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE).
