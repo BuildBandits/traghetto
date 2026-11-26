@@ -1,0 +1,53 @@
+# ADR 0011: Multi-factor and passwordless sign-in
+
+- Status: Accepted
+- Date: 2026-11-26
+
+## Context
+
+Sign-in is a single `ADMIN_PASSWORD` (ADR 0006). The dashboard holds the keys to the owner's
+calendars (encrypted OAuth tokens), so one leaked or guessed password is too little protection.
+The owner asked for MFA and passwordless sign-in.
+
+## Decision
+
+**Factors**
+
+- **Passkeys (WebAuthn)**: the recommended method, passwordless and phishing-resistant. Relying
+  party id = host of `PUBLIC_URL` (or the request host). `userVerification: "required"`, so a
+  passkey sign-in counts as two factors. Attestation `none`. Verified with `@simplewebauthn/server`,
+  loaded through a dynamic import only on passkey routes, so sync runs never pay for it.
+- **Authenticator app (TOTP)**: RFC 6238, SHA-1, 6 digits, 30-second step, one step of drift either
+  way. The secret is stored sealed (ADR 0007, purpose `mfa`). The last accepted step is stored so a
+  code cannot be reused.
+- **Recovery codes**: ten one-time codes, shown once, stored as SHA-256 hashes.
+
+**Sign-in flows**
+
+1. Passkey → session.
+2. Password → if any second factor is enrolled, a TOTP code, a passkey or a recovery code is
+   required before the session is created.
+3. Once at least one passkey exists, the owner may turn password sign-in off. Passkeys and recovery
+   codes then remain.
+
+**Hardening**
+
+- Challenges and half-finished password logins are single-use, expire after 5 minutes and are
+  bound to the client that started them (a pending-login cookie holding only a random id).
+- Wrong codes count against the same per-client lockout as wrong passwords.
+- Enrolling or removing a factor requires a session younger than 15 minutes; otherwise the owner
+  signs in again.
+- "Sign out everywhere" revokes every other session.
+
+**Recovery**
+
+Whoever controls the Cloudflare account can always reset sign-in, which is the natural trust root
+of a self-hosted installation. `docs/deployment/self-hosting.md` documents the D1 commands that
+remove enrolled factors and re-enable password sign-in.
+
+## Consequences
+
+- New tables: passkeys, TOTP secret, recovery codes, auth challenges.
+- The password stays the bootstrap credential for the first sign-in and for installations that
+  never enroll a second factor.
+- Hosted multi-user sign-in can reuse the passkey and TOTP building blocks later.
