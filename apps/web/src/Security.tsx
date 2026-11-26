@@ -435,48 +435,57 @@ function ConfirmIdentity({
   const canPasskey = methods.passkeys.length > 0 && passkeysSupported();
   const [withCode, setWithCode] = useState(!canPasskey);
   const [code, setCode] = useState("");
+  // Discreet: neutral box, text on the left, actions on the right (stacked on phones).
   return (
     <div
       role="status"
-      className="mt-3 flex items-start gap-2.5 rounded-xl border border-warn bg-warn-soft p-3 text-sm"
+      className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-page px-3.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
     >
-      <span className="text-warn">{icons.alert}</span>
-      <div className="min-w-0 flex-1">
-        <p>{t.confirmFirst}</p>
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          {canPasskey && (
-            <Button disabled={busy} onClick={onPasskey}>
-              {t.confirmPasskey}
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className="text-warn">{icons.alert}</span>
+        <p className="min-w-0">
+          {t.confirmFirst}
+          <span className="block text-xs text-muted">{t.confirmWindow}</span>
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+        {withCode ? (
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onCode(code);
+            }}
+          >
+            <input
+              aria-label={t.confirmCodeLabel}
+              placeholder={t.confirmCodePlaceholder}
+              autoComplete="one-time-code"
+              autoFocus={canPasskey}
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="w-36 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm tabular-nums"
+            />
+            <Button type="submit" variant="secondary" disabled={busy}>
+              {t.confirm}
             </Button>
-          )}
-          {withCode ? (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                onCode(code);
-              }}
-            >
-              <label className="block text-sm">
-                {t.confirmCodeLabel}
-                <input
-                  autoComplete="one-time-code"
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className={`${inputClass} max-w-48 tabular-nums`}
-                />
-              </label>
-              <Button type="submit" variant={canPasskey ? "secondary" : "primary"} disabled={busy}>
-                {t.confirm}
-              </Button>
-            </form>
-          ) : (
-            <Button variant="secondary" disabled={busy} onClick={() => setWithCode(true)}>
-              {t.confirmCode}
-            </Button>
-          )}
-        </div>
+          </form>
+        ) : (
+          <button
+            type="button"
+            className="text-sm text-muted underline hover:text-ink"
+            disabled={busy}
+            onClick={() => setWithCode(true)}
+          >
+            {t.confirmCode}
+          </button>
+        )}
+        {canPasskey && (
+          <Button variant="secondary" disabled={busy} onClick={onPasskey}>
+            {t.confirmPasskey}
+          </Button>
+        )}
       </div>
     </div>
   );
