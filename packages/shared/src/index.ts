@@ -84,6 +84,7 @@ export interface ProfileOptions {
   subjectPrefix: string;
   subjectSuffix: string;
   propagateDeletes: boolean;
+  recurrence: "series" | "occurrences";
 }
 
 export interface ProfileSide {
@@ -125,6 +126,8 @@ export interface SyncPreview {
   sample: { subject: string; start: string; allDay: boolean }[];
   /** True if applying now would trip the bulk-delete guard. */
   bulkDeleteGuard: boolean;
+  /** Series mode (ADR 0010): series copies to create or update. */
+  series?: { create: number; update: number };
 }
 
 export interface SyncRunSummary {

@@ -15,6 +15,7 @@ import type { SyncJobMessage, SyncPreview } from "@calendarbridge/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
 import { type DestAdapter, destAdapter, type SourceAdapter, sourceAdapter } from "./adapters";
+import { groupSeries, type SeriesGroup, type SeriesMapping, syncSeries } from "./series";
 
 /** External calls allowed per run; the Free plan allows 50 per invocation (ADR 0003). */
 export const CALL_BUDGET = 40;
@@ -84,6 +85,14 @@ interface Loaded {
   events: CalendarEvent[];
   mappings: MappingState[];
   plan: SyncPlan;
+  series: {
+    /** Groups whose instances changed since the last run (or new): reconcile them. */
+    changed: { group: SeriesGroup; existing: SeriesMapping | undefined }[];
+    /** Series copies whose source series is not in the window: check before deleting. */
+    missing: SeriesMapping[];
+    /** Series copies left over after switching to occurrences mode: remove. */
+    obsolete: SeriesMapping[];
+  };
 }
 
 async function loadAndPlan(
@@ -138,7 +147,7 @@ async function loadAndPlan(
   } while (pageUrl);
 
   const { results } = await env.DB.prepare(
-    `SELECT source_event_id, dest_event_id, content_hash, source_start, status
+    `SELECT source_event_id, dest_event_id, content_hash, source_start, status, kind
        FROM event_mappings WHERE profile_id = ?`,
   )
     .bind(profile.id)
@@ -148,14 +157,26 @@ async function loadAndPlan(
       content_hash: string;
       source_start: string;
       status: MappingState["status"];
+      kind: "event" | "series" | "series_unsupported";
     }>();
-  const mappings = results.map((r) => ({
-    sourceEventId: r.source_event_id,
-    destEventId: r.dest_event_id,
-    contentHash: r.content_hash,
-    sourceStart: r.source_start,
-    status: r.status,
-  }));
+  const seriesRows: SeriesMapping[] = results
+    .filter((r) => r.kind !== "event")
+    .map((r) => ({
+      sourceId: r.source_event_id,
+      destId: r.dest_event_id,
+      hash: r.content_hash,
+      kind: r.kind as SeriesMapping["kind"],
+    }));
+  const allEventMappings = results
+    .filter((r) => r.kind === "event")
+    .map((r) => ({
+      sourceEventId: r.source_event_id,
+      destEventId: r.dest_event_id,
+      contentHash: r.content_hash,
+      sourceStart: r.source_start,
+      status: r.status,
+    }));
+  const mappings: MappingState[] = allEventMappings;
   // Destination check (ADR 0008 amendment): copies the user deleted are missing from the
   // destination window; mark them so the planner recreates them. Only on a complete listing.
   const present = new Set<string>();
@@ -178,8 +199,44 @@ async function loadAndPlan(
       }
     }
   }
-  const plan = await planOneWay(events, mappings, options);
-  return { profile, options, window, source, dest, events, mappings, plan };
+  // Series mode (ADR 0010): instances of convertible series are handled as series; instances of
+  // series known to be unsupported stay single occurrences.
+  const seriesMode = options.recurrence === "series";
+  const bySource = new Map(seriesRows.map((m) => [m.sourceId, m]));
+  const series: Loaded["series"] = { changed: [], missing: [], obsolete: [] };
+  let singles = events;
+  let mappingsForPlan = mappings;
+  const occurrenceCopiesToRemove: MappingState[] = [];
+  if (seriesMode) {
+    const grouped = await groupSeries(events, options);
+    const handled = grouped.groups.filter(
+      (g) => bySource.get(g.masterId)?.kind !== "series_unsupported",
+    );
+    singles = [
+      ...grouped.singles,
+      ...grouped.groups.filter((g) => !handled.includes(g)).flatMap((g) => g.instances),
+    ];
+    for (const g of grouped.groups) {
+      const existing = bySource.get(g.masterId);
+      if (!existing || existing.hash !== g.hash) series.changed.push({ group: g, existing });
+    }
+    const inGroups = new Set(grouped.groups.map((g) => g.masterId));
+    series.missing = seriesRows.filter((m) => !inGroups.has(m.sourceId));
+    // Copies made per occurrence before switching to series mode are replaced by the series.
+    const handledInstances = new Set(handled.flatMap((g) => g.instances.map((e) => e.id)));
+    mappingsForPlan = mappings.filter((m) => {
+      if (!handledInstances.has(m.sourceEventId)) return true;
+      // Remove every occurrence copy row; deleting a copy that is already gone is harmless.
+      occurrenceCopiesToRemove.push(m);
+      return false;
+    });
+  } else {
+    series.obsolete = seriesRows.filter((m) => m.kind === "series");
+  }
+  const plan = await planOneWay(singles, mappingsForPlan, options);
+  for (const m of occurrenceCopiesToRemove)
+    plan.removals.push({ mapping: m, reason: "series_master" });
+  return { profile, options, window, source, dest, events, mappings, plan, series };
 }
 
 /** Same plan as a run, without writing anything. Marks the profile as previewed. */
@@ -189,7 +246,7 @@ export async function previewProfile(
   profile: ProfileRow,
 ): Promise<SyncPreview> {
   const budget = new Budget(Number.MAX_SAFE_INTEGER);
-  const { plan, window, mappings, options } = await loadAndPlan(env, deps, profile, budget);
+  const { plan, window, mappings, options, series } = await loadAndPlan(env, deps, profile, budget);
   await env.DB.prepare("UPDATE sync_profiles SET previewed_at = ?, updated_at = ? WHERE id = ?")
     .bind(deps.now(), deps.now(), profile.id)
     .run();
@@ -214,6 +271,10 @@ export async function previewProfile(
         allDay: c.copy.start.kind === "date",
       })),
     bulkDeleteGuard: exceedsDeleteThreshold(possibleDeletes, active),
+    series: {
+      create: series.changed.filter((c) => !c.existing).length,
+      update: series.changed.filter((c) => c.existing).length,
+    },
   };
 }
 
@@ -375,6 +436,54 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     }
     await mappingSql.upsert(c.sourceEventId, r.id, c.hash, c.sourceStart, "active");
     result.created++;
+  }
+
+  // Series (ADR 0010).
+  const saveSeries = (
+    sourceId: string,
+    destId: string,
+    hash: string,
+    kind: SeriesMapping["kind"],
+  ) =>
+    env.DB.prepare(
+      `INSERT INTO event_mappings
+         (profile_id, source_event_id, dest_event_id, content_hash, source_start, status, kind,
+          created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, '', 'active', ?5, ?6, ?6)
+       ON CONFLICT (profile_id, source_event_id) DO UPDATE SET dest_event_id = excluded.dest_event_id,
+         content_hash = excluded.content_hash, kind = excluded.kind, status = 'active',
+         updated_at = excluded.updated_at`,
+    )
+      .bind(profile.id, sourceId, destId, hash, kind, now())
+      .run();
+  for (const { group, existing } of loaded.series.changed) {
+    if (budget.left < 8) {
+      pending++;
+      continue;
+    }
+    const out = await syncSeries(group, existing, source, dest, window, options);
+    if (out.kind === "series") {
+      await saveSeries(group.masterId, out.destId, group.hash, "series");
+      if (existing?.kind === "series") result.updated++;
+      else result.created++;
+    } else if (out.kind === "series_unsupported") {
+      // Copied as occurrences from the next run on; the reason goes to the logs.
+      await saveSeries(group.masterId, "", group.hash, "series_unsupported");
+      console.log(JSON.stringify({ event: "series_unsupported", reason: out.reason }));
+      pending++;
+    }
+  }
+  for (const m of [...loaded.series.missing, ...loaded.series.obsolete]) {
+    if (budget.left < 3) {
+      pending++;
+      continue;
+    }
+    // Missing from the window: delete the copy only if the source series is really gone.
+    const obsolete = loaded.series.obsolete.includes(m);
+    if (!obsolete && (await source.getSeries(m.sourceId))) continue;
+    if (m.kind === "series") await dest.delete(m.destId);
+    await mappingSql.remove(m.sourceId);
+    if (m.kind === "series") result.deleted++;
   }
 
   result.calls = budget.used;

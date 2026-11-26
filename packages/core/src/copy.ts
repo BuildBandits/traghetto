@@ -27,6 +27,8 @@ export interface CopyOptions {
   subjectPrefix: string;
   subjectSuffix: string;
   propagateDeletes: boolean;
+  /** One-way profiles: copy recurring events as real series or as single occurrences (ADR 0010). */
+  recurrence: "series" | "occurrences";
   /** IANA zone written on timed copies (instants are unchanged). Defaults to the source zone. */
   timeZone?: string;
 }
@@ -43,6 +45,8 @@ export const DEFAULT_COPY_OPTIONS: CopyOptions = {
   subjectPrefix: "",
   subjectSuffix: "",
   propagateDeletes: true,
+  // Existing profiles keep occurrences; new profiles are created with "series" (ADR 0010).
+  recurrence: "occurrences",
 };
 
 export type SkipReason =

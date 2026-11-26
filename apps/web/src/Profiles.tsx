@@ -79,6 +79,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
     useState<ProfileOptions["privateEvents"]>("busy_placeholder");
   const [copyLocation, setCopyLocation] = useState(false);
   const [skipDeclined, setSkipDeclined] = useState(true);
+  const [recurrence, setRecurrence] = useState<ProfileOptions["recurrence"]>("series");
   const [prefix, setPrefix] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -127,7 +128,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
           windowPastDays: past,
           windowFutureDays: future,
           intervalMinutes,
-          options: { privateEvents, copyLocation, skipDeclined, subjectPrefix: prefix },
+          options: { privateEvents, copyLocation, skipDeclined, subjectPrefix: prefix, recurrence },
         },
       });
       onCreated();
@@ -247,6 +248,17 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
                 {t.every(m)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          {t.recurrence}
+          <select
+            value={recurrence}
+            onChange={(e) => setRecurrence(e.target.value as ProfileOptions["recurrence"])}
+            className={inputClass}
+          >
+            <option value="series">{t.recurrenceSeries}</option>
+            <option value="occurrences">{t.recurrenceOccurrences}</option>
           </select>
         </label>
         <label className="block text-sm">
@@ -485,6 +497,9 @@ function PreviewView({ preview }: { preview: SyncPreview }) {
         {t.previewSummary(preview.creates, preview.updates, preview.removals, preview.unchanged)}
       </p>
       {preview.toVerify > 0 && <p className="mt-1">{t.toVerify(preview.toVerify)}</p>}
+      {preview.series && preview.series.create + preview.series.update > 0 && (
+        <p className="mt-1">{t.seriesSummary(preview.series.create, preview.series.update)}</p>
+      )}
       {skipped.length > 0 && (
         <p className="mt-1 text-xs">
           {t.skipped}:{" "}
@@ -624,6 +639,7 @@ function EditProfile({
   const [skipDeclined, setSkipDeclined] = useState(p.options.skipDeclined);
   const [copyLocation, setCopyLocation] = useState(p.options.copyLocation);
   const [twoWay, setTwoWay] = useState(p.direction === "bidirectional");
+  const [recurrenceMode, setRecurrenceMode] = useState(p.options.recurrence);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
@@ -633,7 +649,8 @@ function EditProfile({
       privateEvents !== p.options.privateEvents ||
       prefix !== p.options.subjectPrefix ||
       skipDeclined !== p.options.skipDeclined ||
-      copyLocation !== p.options.copyLocation;
+      copyLocation !== p.options.copyLocation ||
+      recurrenceMode !== p.options.recurrence;
     try {
       await api(`/sync-profiles/${p.id}`, {
         method: "PATCH",
@@ -644,7 +661,13 @@ function EditProfile({
           intervalMinutes: interval,
           ...(past !== p.windowPastDays && { windowPastDays: past }),
           ...(optionsChanged && {
-            options: { privateEvents, subjectPrefix: prefix, skipDeclined, copyLocation },
+            options: {
+              privateEvents,
+              subjectPrefix: prefix,
+              skipDeclined,
+              copyLocation,
+              recurrence: recurrenceMode,
+            },
           }),
         },
       });
@@ -698,6 +721,17 @@ function EditProfile({
               {t.every(m)}
             </option>
           ))}
+        </select>
+      </label>
+      <label className="block text-sm">
+        {t.recurrence}
+        <select
+          value={recurrenceMode}
+          onChange={(e) => setRecurrenceMode(e.target.value as ProfileOptions["recurrence"])}
+          className={inputClass}
+        >
+          <option value="series">{t.recurrenceSeries}</option>
+          <option value="occurrences">{t.recurrenceOccurrences}</option>
         </select>
       </label>
       <label className="block text-sm">

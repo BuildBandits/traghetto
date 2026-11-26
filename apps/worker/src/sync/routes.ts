@@ -33,6 +33,7 @@ const OptionsBody = z.partial(
     subjectPrefix: z.string().check(z.maxLength(50)),
     subjectSuffix: z.string().check(z.maxLength(50)),
     propagateDeletes: z.boolean(),
+    recurrence: z.enum(["series", "occurrences"]),
   }),
 );
 
@@ -177,7 +178,8 @@ export const profileRoutes = new Hono<AppEnv>()
           body.windowPastDays ?? 15,
           body.windowFutureDays ?? 90,
           body.intervalMinutes ?? DEFAULT_SYNC_INTERVAL,
-          JSON.stringify({ ...DEFAULT_COPY_OPTIONS, ...body.options }),
+          // New profiles copy recurring events as series (ADR 0010).
+          JSON.stringify({ ...DEFAULT_COPY_OPTIONS, recurrence: "series", ...body.options }),
           now,
         )
         .run();

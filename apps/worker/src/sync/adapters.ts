@@ -1,5 +1,7 @@
 import type {
   CalendarEvent,
+  Converted,
+  RuleWithWeekStart,
   CopyEvent,
   CopyWriteResult,
   ProviderContext,
@@ -8,7 +10,9 @@ import type {
 import {
   createGoogleCopy,
   deleteGoogleCopy,
+  getGoogleSeries,
   getGoogleSourceEvent,
+  listGoogleInstances,
   googleCopyId,
   googleCopyStatus,
   listGoogleEventIdsPage,
@@ -20,6 +24,8 @@ import {
   createMicrosoftCopy,
   deleteMicrosoftCopy,
   getMicrosoftEvent,
+  getMicrosoftSeries,
+  listMicrosoftInstances,
   listMicrosoftEventIdsPage,
   listMicrosoftEventsPage,
   microsoftCopyStatus,
@@ -29,11 +35,19 @@ import {
 
 type Window = { timeMin: string; timeMax: string };
 
+export interface SeriesMaster {
+  master: CalendarEvent;
+  rule: Converted<RuleWithWeekStart>;
+  timeZone?: string;
+}
+
 /** Reads the source side of a profile. */
 export interface SourceAdapter {
   list(window: Window, page?: string): Promise<{ events: CalendarEvent[]; next?: string }>;
   /** Null when the event no longer exists. */
   get(id: string): Promise<CalendarEvent | null>;
+  /** A series master with its converted rule; null when the series no longer exists. */
+  getSeries(masterId: string): Promise<SeriesMaster | null>;
 }
 
 /** Writes copies on the destination side. Never touches events it is not given ids for. */
@@ -42,6 +56,8 @@ export interface DestAdapter {
   patch(id: string, copy: CopyEvent): Promise<CopyWriteResult>;
   delete(id: string): Promise<void>;
   status(id: string): Promise<"active" | "cancelled" | "missing">;
+  /** Occurrences of a copied series in a window. */
+  listInstances(masterId: string, window: Window): Promise<CalendarEvent[]>;
   /** Updates only the given synchronized fields (two-way writes, also to originals). */
   patchFields(id: string, fields: Partial<CopyEvent>): Promise<CopyWriteResult>;
   /** Ids of the events currently present in the destination window (one page). */
@@ -62,6 +78,7 @@ export function sourceAdapter(
         return { events: r.events, ...(r.nextPageUrl && { next: r.nextPageUrl }) };
       },
       get: (id) => getMicrosoftEvent(ctx, calendarId, id),
+      getSeries: (id) => getMicrosoftSeries(ctx, calendarId, id),
     };
   }
   return {
@@ -70,6 +87,7 @@ export function sourceAdapter(
       return { events: r.events, ...(r.nextPageToken && { next: r.nextPageToken }) };
     },
     get: (id) => getGoogleSourceEvent(ctx, calendarId, id),
+    getSeries: (id) => getGoogleSeries(ctx, calendarId, id),
   };
 }
 
@@ -90,6 +108,7 @@ export function destAdapter(
       patchFields: (id, fields) => patchGoogleFields(ctx, calendarId, id, fields),
       delete: (id) => deleteGoogleCopy(ctx, calendarId, id),
       status: (id) => googleCopyStatus(ctx, calendarId, id),
+      listInstances: (id, window) => listGoogleInstances(ctx, calendarId, id, window),
       async listIds(window, page) {
         const r = await listGoogleEventIdsPage(ctx, calendarId, window, page);
         return { ids: r.ids, ...(r.nextPageToken && { next: r.nextPageToken }) };
@@ -111,6 +130,7 @@ export function destAdapter(
     patchFields: (id, fields) => patchMicrosoftFields(ctx, calendarId, id, fields, timeZone),
     delete: (id) => deleteMicrosoftCopy(ctx, calendarId, id),
     status: (id) => microsoftCopyStatus(ctx, calendarId, id),
+    listInstances: (id, window) => listMicrosoftInstances(ctx, calendarId, id, window),
     async listIds(window, page) {
       const r = await listMicrosoftEventIdsPage(ctx, calendarId, window, page);
       return { ids: r.ids, ...(r.nextPageUrl && { next: r.nextPageUrl }) };

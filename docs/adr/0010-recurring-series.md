@@ -35,6 +35,19 @@ recurrence differently:
   Existing profiles keep `occurrences` until the user switches. Switching rebuilds copies after a
   preview (old occurrence copies deleted, series created).
 
+## Implementation notes (0.4.0)
+
+- Series mode applies to one-way profiles. Two-way profiles keep copying occurrences for now.
+- A fingerprint of each series' instances in the window decides whether the master is read;
+  unchanged series cost no calls. A rule change that alters no instance inside the window is
+  picked up only when an instance in the window changes.
+- Occurrences are reconciled by original start: differing ones are patched, ones missing at the
+  source are cancelled in the copy.
+- A series whose rule cannot be converted is stored as `series_unsupported` and copied as
+  occurrences; the reason is logged.
+- Switching a profile to series mode removes its occurrence copies of convertible series, which
+  can trip the bulk-delete guard and ask for confirmation.
+
 ## Consequences
 
 - Fewer destination events and correct "series" editing in the destination.

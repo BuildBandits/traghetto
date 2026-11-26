@@ -106,7 +106,7 @@ export const strings = {
     skipDeclined: "Skip meetings I declined",
     copyLocation: "Copy the location",
     occurrencesNote:
-      "Copies contain the subject and times only, without attendees, descriptions or meeting links. Recurring events are copied as individual occurrences. CalendarBridge only changes or deletes copies it created.",
+      "Copies contain the subject and times only, without attendees, descriptions or meeting links. CalendarBridge only changes or deletes copies it created.",
     save: "Create profile",
     createFailed: "Could not create the profile.",
     actionFailed: "The action failed. Try again.",
@@ -158,6 +158,11 @@ export const strings = {
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",
+    recurrence: "Recurring events",
+    recurrenceSeries: "Copy as series",
+    recurrenceOccurrences: "Copy each occurrence",
+    seriesSummary: (create: number, update: number) =>
+      `Recurring series: ${create} to create, ${update} to update (patterns that cannot be converted are copied as occurrences).`,
     edit: "Edit",
     twoWay: "Two-way: changes and deletions on either calendar are applied to the other",
     twoWayNote:

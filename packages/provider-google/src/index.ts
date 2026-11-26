@@ -209,6 +209,7 @@ function copyBody(copy: CopyEvent) {
     location: copy.location ?? "",
     // No reminders on copies: the source calendar already notifies its owner.
     reminders: { useDefault: false, overrides: [] },
+    ...(copy.recurrence && { recurrence: toRRule(copy.recurrence, copy.start.kind === "date") }),
   };
 }
 
@@ -234,7 +235,6 @@ export async function createGoogleCopy(
     body: JSON.stringify({
       id,
       ...copyBody(copy),
-      ...(copy.recurrence && { recurrence: toRRule(copy.recurrence, copy.start.kind === "date") }),
       extendedProperties: {
         private: {
           [COPY_MARKER.profile]: marker.profileId,

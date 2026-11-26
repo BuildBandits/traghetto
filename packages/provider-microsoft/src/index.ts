@@ -359,6 +359,7 @@ function graphCopyBody(copy: CopyEvent, ianaZone: string | undefined) {
     body: { contentType: "text", content: copy.description ?? "" },
     // No reminders on copies: the source calendar already notifies its owner.
     isReminderOn: false,
+    ...(copy.recurrence && { recurrence: graphSeriesRecurrence(copy, ianaZone) }),
   };
 }
 
@@ -403,7 +404,6 @@ export async function createMicrosoftCopy(
     headers: jsonHeaders(ctx.accessToken),
     body: JSON.stringify({
       ...graphCopyBody(copy, ianaZone),
-      ...(copy.recurrence && { recurrence: graphSeriesRecurrence(copy, ianaZone) }),
       // Lets Graph discard a duplicate POST when a retry follows a lost response.
       transactionId: (await sha256Hex(transactionKey)).slice(0, 32),
       singleValueExtendedProperties: [{ id: MARKER_PROPERTY, value: marker }],
