@@ -113,5 +113,9 @@ describe("your data", () => {
     await dispatchDueProfiles(env, NOW);
     const { results } = await env.DB.prepare("SELECT id FROM sync_runs").all<{ id: string }>();
     expect(results.map((r) => r.id)).toEqual(["r-new"]);
+    // The same cleanup removes ended sessions; the active one stays.
+    await env.DB.prepare("UPDATE sessions SET revoked_at = 1 WHERE token_hash = 'x'").run();
+    const ended = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions").first<{ n: number }>();
+    expect(ended!.n).toBe(1);
   });
 });

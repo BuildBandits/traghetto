@@ -48,6 +48,8 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
       `DELETE FROM sync_conflicts WHERE created_at < ?1 - ${keepMs("sync_conflicts")}`,
     ).bind(now),
     env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at < ?").bind(now),
+    // Ended sessions go with their device details (privacy policy).
+    env.DB.prepare("DELETE FROM sessions WHERE revoked_at IS NOT NULL OR expires_at < ?").bind(now),
   ]);
   return results.length;
 }
