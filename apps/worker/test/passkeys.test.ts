@@ -156,6 +156,30 @@ async function passkeyLogin(
 }
 
 describe("passkeys", () => {
+  it("a passkey completes the first-sign-in setup", async () => {
+    const app = testApp();
+    const res = await app.request("/api/v1/auth/login", {
+      method: "POST",
+      json: { password: PASSWORD },
+    });
+    const session = cookieOf(res, "__Host-cb_session");
+    expect((await app.request("/api/v1/me", { cookie: session })).status).toBe(401);
+    const { res: added } = await register(app, session);
+    expect(added.status).toBe(200);
+    expect((await app.request("/api/v1/me", { cookie: session })).status).toBe(200);
+  });
+
+  it("the last passkey stays unless the authenticator app is set up", async () => {
+    const app = testApp();
+    const session = await login(app);
+    const { key } = await register(app, session);
+    const del = await app.request(`/api/v1/auth/passkeys/${key.id}`, {
+      method: "DELETE",
+      cookie: session,
+    });
+    expect(del.status).toBe(400);
+  });
+
   it("registers a passkey, issues recovery codes once, and signs in without a password", async () => {
     const app = testApp();
     const session = await login(app);

@@ -293,6 +293,10 @@ export const en = {
     passkeyNamePlaceholder: "Work laptop",
     passkeyDefault: "Passkey",
     addPasskey: "Add passkey",
+    createPasskey: "Create passkey",
+    enrollTitle: "Set up a second step",
+    enrollIntro:
+      "Signing in with the password always needs a second step. Add a passkey (recommended) or an authenticator app to continue.",
     noPasskeySupport: "This browser does not support passkeys.",
     password: "Password sign-in",
     passwordOnHelp:

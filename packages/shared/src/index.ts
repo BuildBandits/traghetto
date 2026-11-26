@@ -40,6 +40,8 @@ export interface InstanceStatus {
   /** Whether the required deploy-time secrets are present and long enough. */
   secrets: { encryptionKey: boolean; adminPassword: boolean };
   signedIn: boolean;
+  /** Signed in with the password but no second factor exists yet: set one up first. */
+  enrollmentRequired: boolean;
   /** False when the owner turned ADMIN_PASSWORD sign-in off (passkeys only). */
   passwordSignIn: boolean;
 }

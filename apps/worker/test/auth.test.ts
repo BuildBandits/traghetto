@@ -43,11 +43,14 @@ describe("owner authentication", () => {
     expect(stored.results).toHaveLength(1);
     expect(stored.results[0]!.token_hash).not.toBe(token);
 
+    // No second factor yet: the session can only set one up (ADR 0011).
     const cookie = setCookie.split(";")[0]!;
-    expect((await app.request("/api/v1/me", { cookie })).status).toBe(200);
+    expect((await app.request("/api/v1/me", { cookie })).status).toBe(401);
     expect(await (await app.request("/api/v1/status", { cookie })).json()).toMatchObject({
-      signedIn: true,
+      signedIn: false,
+      enrollmentRequired: true,
     });
+    expect((await app.request("/api/v1/auth/methods", { cookie })).status).toBe(200);
   });
 
   it("reuses the same owner across logins", async () => {

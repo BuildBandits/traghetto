@@ -23,6 +23,8 @@ import {
   recordFailure,
   requireRecentSignIn,
   requireUser,
+  requireUserOrEnrolling,
+  completeEnrollment,
   startSession,
 } from "./auth";
 import { type AppEnv, apiError, appOrigin, parseBody } from "./context";
@@ -120,7 +122,7 @@ export const mfaRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
 
-  .get("/methods", requireUser, async (c) => {
+  .get("/methods", requireUserOrEnrolling, async (c) => {
     const userId = c.var.userId;
     const [totp, codes, passkeys, owner, password] = await Promise.all([
       c.env.DB.prepare("SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL")
@@ -157,7 +159,7 @@ export const mfaRoutes = new Hono<AppEnv>()
   })
 
   /** Starts authenticator-app setup: a new unconfirmed secret replaces any unconfirmed one. */
-  .post("/totp", requireUser, requireRecentSignIn, async (c) => {
+  .post("/totp", requireUserOrEnrolling, requireRecentSignIn, async (c) => {
     const userId = c.var.userId;
     const now = c.var.deps.now();
     const existing = await c.env.DB.prepare("SELECT confirmed_at FROM auth_totp WHERE user_id = ?")
@@ -179,7 +181,7 @@ export const mfaRoutes = new Hono<AppEnv>()
   })
 
   /** Confirms setup with a first code; issues recovery codes. */
-  .post("/totp/confirm", requireUser, requireRecentSignIn, async (c) => {
+  .post("/totp/confirm", requireUserOrEnrolling, requireRecentSignIn, async (c) => {
     const userId = c.var.userId;
     const now = c.var.deps.now();
     const body = await parseBody(c, CodeBody);
@@ -195,11 +197,18 @@ export const mfaRoutes = new Hono<AppEnv>()
     await c.env.DB.prepare("UPDATE auth_totp SET confirmed_at = ?, last_step = ? WHERE user_id = ?")
       .bind(now, step, userId)
       .run();
+    await completeEnrollment(c);
     return c.json<RecoveryCodes>({ recoveryCodes: await issueRecoveryCodes(c.env, userId, now) });
   })
 
   .delete("/totp", requireUser, requireRecentSignIn, async (c) => {
-    // Recovery codes stay while a passkey still counts as a second factor.
+    // Password sign-in always needs a second factor: keep at least one.
+    const passkey = await c.env.DB.prepare("SELECT 1 FROM auth_passkeys WHERE user_id = ?")
+      .bind(c.var.userId)
+      .first();
+    if (!passkey) {
+      return apiError(c, 400, "invalid_request", "Add a passkey before removing the app");
+    }
     await c.env.DB.batch([
       c.env.DB.prepare("DELETE FROM auth_totp WHERE user_id = ?").bind(c.var.userId),
       c.env.DB.prepare(

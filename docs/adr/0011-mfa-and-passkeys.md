@@ -25,8 +25,11 @@ The owner asked for MFA and passwordless sign-in.
 **Sign-in flows**
 
 1. Passkey → session.
-2. Password → if any second factor is enrolled, a TOTP code, a passkey or a recovery code is
-   required before the session is created.
+2. Password → a TOTP code, a passkey or a recovery code is required before the session is created.
+   The password is never enough on its own: when no second factor exists yet (a fresh
+   installation, or after a recovery reset), the password sign-in yields an enroll-only session
+   that expires after 15 minutes and can only set up a passkey or the authenticator app. The last
+   second factor cannot be removed.
 3. Once at least one passkey exists, the owner may turn password sign-in off. Passkeys then remain;
    the last passkey cannot be removed while password sign-in is off. Recovery codes only replace
    the second step after the password, never the password itself.

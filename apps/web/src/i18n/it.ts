@@ -298,6 +298,10 @@ export const it: Strings = {
     passkeyNamePlaceholder: "Portatile di lavoro",
     passkeyDefault: "Passkey",
     addPasskey: "Aggiungi passkey",
+    createPasskey: "Crea passkey",
+    enrollTitle: "Configura un secondo passo",
+    enrollIntro:
+      "L'accesso con password richiede sempre un secondo passo. Aggiungi una passkey (consigliata) o un'app di autenticazione per continuare.",
     noPasskeySupport: "Questo browser non supporta le passkey.",
     password: "Accesso con password",
     passwordOnHelp:

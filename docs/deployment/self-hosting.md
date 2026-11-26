@@ -111,6 +111,8 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
 
 In **Settings → Sign-in security** you can add passkeys and an authenticator app (TOTP).
 
+- The first sign-in with `ADMIN_PASSWORD` only lets you set up a second step: a passkey or an
+  authenticator app. Nothing else is reachable until one exists, and the last one cannot be removed.
 - A passkey signs in on its own, without the password.
 - Once any of them is set up, the password must be followed by a second step: a passkey, a
   6-digit code, or one of the ten recovery codes shown at setup.

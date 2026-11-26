@@ -42,6 +42,9 @@ export async function login(app: ReturnType<typeof testApp>): Promise<string> {
     json: { password: PASSWORD },
   });
   if (res.status !== 204) throw new Error(`login failed: ${res.status}`);
+  await env.DB.prepare(
+    "UPDATE sessions SET scope = 'full', expires_at = created_at + 2592000000 WHERE scope = 'enroll'",
+  ).run();
   const cookie = res.headers.get("Set-Cookie")!;
   return cookie.split(";")[0]!;
 }

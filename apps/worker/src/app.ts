@@ -45,7 +45,8 @@ export function createApp(deps: Deps) {
     return c.json<InstanceStatus>({
       version: pkg.version,
       secrets: secretsStatus(c.env),
-      signedIn: session !== null,
+      signedIn: session?.scope === "full",
+      enrollmentRequired: session?.scope === "enroll",
       passwordSignIn: await passwordSignInEnabled(c.env).catch(() => true),
     });
   });

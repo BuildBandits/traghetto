@@ -12,6 +12,8 @@ import {
   recordFailure,
   requireRecentSignIn,
   requireUser,
+  requireUserOrEnrolling,
+  completeEnrollment,
   startSession,
 } from "./auth";
 import { type AppContext, type AppEnv, apiError, appOrigin, parseBody } from "./context";
@@ -75,7 +77,7 @@ const CredentialBody = z.object({
 });
 
 export const passkeyRoutes = new Hono<AppEnv>()
-  .post("/passkeys/register/options", requireUser, requireRecentSignIn, async (c) => {
+  .post("/passkeys/register/options", requireUserOrEnrolling, requireRecentSignIn, async (c) => {
     const { generateRegistrationOptions } = await webauthn();
     const existing = await c.env.DB.prepare(
       "SELECT id, transports FROM auth_passkeys WHERE user_id = ?",
@@ -101,7 +103,7 @@ export const passkeyRoutes = new Hono<AppEnv>()
     return c.json(options);
   })
 
-  .post("/passkeys/register/verify", requireUser, requireRecentSignIn, async (c) => {
+  .post("/passkeys/register/verify", requireUserOrEnrolling, requireRecentSignIn, async (c) => {
     const body = await parseBody(c, CredentialBody);
     const ceremony = await takeCeremony(c, "passkey_register");
     if (!body || !ceremony || ceremony.userId !== c.var.userId) {
@@ -134,6 +136,7 @@ export const passkeyRoutes = new Hono<AppEnv>()
         now,
       )
       .run();
+    await completeEnrollment(c);
     // First second factor without recovery codes yet: issue them now (shown once).
     const left = await c.env.DB.prepare(
       "SELECT COUNT(*) AS n FROM auth_recovery_codes WHERE user_id = ? AND used_at IS NULL",
@@ -151,8 +154,19 @@ export const passkeyRoutes = new Hono<AppEnv>()
       .all<{ id: string }>();
     const id = c.req.param("id");
     if (!results.some((p) => p.id === id)) return apiError(c, 404, "not_found", "Not found");
-    if (results.length === 1 && !(await passwordSignInEnabled(c.env))) {
-      return apiError(c, 400, "invalid_request", "Turn password sign-in back on first");
+    if (results.length === 1) {
+      // The last passkey goes only if password sign-in is on and still has a second factor.
+      const totp = await c.env.DB.prepare(
+        "SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
+      )
+        .bind(c.var.userId)
+        .first();
+      if (!(await passwordSignInEnabled(c.env))) {
+        return apiError(c, 400, "invalid_request", "Turn password sign-in back on first");
+      }
+      if (!totp) {
+        return apiError(c, 400, "invalid_request", "Set up the authenticator app first");
+      }
     }
     await c.env.DB.prepare("DELETE FROM auth_passkeys WHERE id = ? AND user_id = ?")
       .bind(id, c.var.userId)

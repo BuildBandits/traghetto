@@ -9,8 +9,8 @@ const codeAt = (secret: string, ms: number) =>
   totpCode(base32Decode(secret), Math.floor(ms / 1000 / TOTP_STEP_SECONDS));
 
 /** Signs in, enrolls the authenticator app, returns its secret and the recovery codes. */
-async function enroll(app: ReturnType<typeof testApp>, now: () => number) {
-  const cookie = await login(app);
+async function enroll(app: ReturnType<typeof testApp>, now: () => number, cookie?: string) {
+  cookie ??= await login(app);
   const setup = await app.request("/api/v1/auth/totp", { method: "POST", cookie });
   expect(setup.status).toBe(200);
   const { secret, uri } = (await setup.json()) as { secret: string; uri: string };
@@ -153,16 +153,43 @@ describe("second factor", () => {
     expect(methods).toMatchObject({ totp: false, recoveryCodesLeft: 0, recentSignIn: false });
   });
 
-  it("removing the authenticator app restores password-only sign-in", async () => {
+  it("first password sign-in must set up the app before anything else", async () => {
     const now = 1_800_000_000_000;
     const app = testApp(undefined, () => now);
-    const { cookie } = await enroll(app, () => now);
-    expect((await app.request("/api/v1/auth/totp", { method: "DELETE", cookie })).status).toBe(204);
     const res = await app.request("/api/v1/auth/login", {
       method: "POST",
       json: { password: PASSWORD },
     });
-    expect(res.status).toBe(204);
+    const cookie = sessionCookie(res);
+    expect((await app.request("/api/v1/sync-profiles", { cookie })).status).toBe(401);
+    expect(
+      (await app.request("/api/v1/auth/sign-out-others", { method: "POST", cookie })).status,
+    ).toBe(401);
+    await enroll(app, () => now, cookie);
+    expect((await app.request("/api/v1/sync-profiles", { cookie })).status).toBe(200);
+    expect(await (await app.request("/api/v1/status", { cookie })).json()).toMatchObject({
+      signedIn: true,
+      enrollmentRequired: false,
+    });
+  });
+
+  it("the enroll-only session expires after 15 minutes", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const res = await app.request("/api/v1/auth/login", {
+      method: "POST",
+      json: { password: PASSWORD },
+    });
+    now += 15 * 60_000 + 1;
+    const methods = await app.request("/api/v1/auth/methods", { cookie: sessionCookie(res) });
+    expect(methods.status).toBe(401);
+  });
+
+  it("keeps at least one second factor", async () => {
+    const now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { cookie } = await enroll(app, () => now);
+    expect((await app.request("/api/v1/auth/totp", { method: "DELETE", cookie })).status).toBe(400);
   });
 
   it("signs out every other session", async () => {

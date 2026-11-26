@@ -3,6 +3,7 @@ import type { InstanceStatus } from "@calendarbridge/shared";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { passkeysSupported, signInWithPasskey } from "./passkey";
+import { Security } from "./Security";
 import { strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
@@ -36,6 +37,20 @@ export function Gate({
     );
   if (!status.secrets.encryptionKey || !status.secrets.adminPassword) {
     return <MissingSecrets status={status} />;
+  }
+  if (status.enrollmentRequired) {
+    return (
+      <div className="mx-auto mt-16 max-w-2xl px-4">
+        <Security enrolling onEnrolled={refresh} />
+        <button
+          type="button"
+          className="mt-4 text-sm text-muted underline"
+          onClick={() => void api("/auth/logout", { method: "POST" }).finally(refresh)}
+        >
+          {strings.signOut}
+        </button>
+      </div>
+    );
   }
   if (!status.signedIn) return <SignIn onSignedIn={refresh} password={status.passwordSignIn} />;
   return children(() => {

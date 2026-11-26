@@ -1,29 +1,40 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_PASSWORD } from "../../playwright.config";
 
+/** Opens the dashboard with the session saved by auth.setup.ts. */
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Password").fill(E2E_PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
 }
 
-test("sign-in protects the dashboard", async ({ page }) => {
-  await page.goto("/");
-  await page.getByLabel("Password").fill("wrong-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Sign-in failed");
-  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
-});
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
 
-test("pages are served with a CSP and render without violations", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  const res = await page.goto("/accounts");
-  expect(res?.headers()["content-security-policy"]).toContain("script-src 'self'");
-  expect(res?.headers()["x-frame-options"]).toBe("DENY");
-  await expect(page.getByLabel("Password")).toBeVisible();
-  expect(errors).toEqual([]);
+  test("sign-in protects the dashboard", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Password").fill("wrong-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Sign-in failed");
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  });
+
+  test("pages are served with a CSP and render without violations", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    const res = await page.goto("/accounts");
+    expect(res?.headers()["content-security-policy"]).toContain("script-src 'self'");
+    expect(res?.headers()["x-frame-options"]).toBe("DENY");
+    await expect(page.getByLabel("Password")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("the password alone is followed by a second step", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Password").fill(E2E_PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: /^Code/ })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  });
 });
 
 test("dashboard shell shows navigation and API status", async ({ page }) => {

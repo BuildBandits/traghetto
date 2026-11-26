@@ -8,8 +8,17 @@ import { Button, Card, ErrorText, inputClass, Pill } from "./ui";
 
 const t = section("security");
 
-/** Sign-in methods of the current user (ADR 0011). */
-export function Security() {
+/**
+ * Sign-in methods of the current user (ADR 0011). With `enrolling`, the first-sign-in setup:
+ * only the two second factors, and `onEnrolled` once one is set up and its codes are saved.
+ */
+export function Security({
+  enrolling = false,
+  onEnrolled,
+}: {
+  enrolling?: boolean;
+  onEnrolled?: () => void;
+}) {
   const [methods, setMethods] = useState<SignInMethods | null>(null);
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -17,6 +26,7 @@ export function Security() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [passkeyName, setPasskeyName] = useState("");
+  const [addingPasskey, setAddingPasskey] = useState(false);
 
   const load = useCallback(() => {
     api<SignInMethods>("/auth/methods")
@@ -49,8 +59,8 @@ export function Security() {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold">{t.title}</h2>
-      <p className="mt-1 text-sm text-muted">{t.intro}</p>
+      <h2 className="text-lg font-semibold">{enrolling ? t.enrollTitle : t.title}</h2>
+      <p className="mt-1 text-sm text-muted">{enrolling ? t.enrollIntro : t.intro}</p>
       {locked && (
         <p role="status" className="mt-3 rounded-xl border border-line bg-page p-3 text-sm">
           {t.signInAgain}
@@ -63,6 +73,15 @@ export function Security() {
             <p className="font-medium">{t.passkeys}</p>
             <p className="text-sm text-muted">{t.passkeysHelp}</p>
           </div>
+          {passkeysSupported() && !addingPasskey && (
+            <Button
+              variant={methods.passkeys.length ? "secondary" : "primary"}
+              disabled={busy || locked}
+              onClick={() => setAddingPasskey(true)}
+            >
+              {t.addPasskey}
+            </Button>
+          )}
         </div>
         {methods.passkeys.length > 0 && (
           <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
@@ -79,7 +98,12 @@ export function Security() {
                 </span>
                 <Button
                   variant="secondary"
-                  disabled={busy || locked}
+                  // The last passkey stays unless password sign-in is on with the app as second step.
+                  disabled={
+                    busy ||
+                    locked ||
+                    (methods.passkeys.length === 1 && (!methods.totp || methods.password === false))
+                  }
                   onClick={() =>
                     run(async () => {
                       await api(`/auth/passkeys/${encodeURIComponent(p.id)}`, { method: "DELETE" });
@@ -93,39 +117,47 @@ export function Security() {
             ))}
           </ul>
         )}
-        {passkeysSupported() ? (
-          <form
-            className="mt-3 flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () => {
-                const res = await addPasskey(passkeyName.trim() || t.passkeyDefault);
-                setPasskeyName("");
-                if (res.recoveryCodes) setCodes(res.recoveryCodes);
-                load();
-              });
-            }}
-          >
-            <label className="block min-w-48 flex-1 text-sm">
-              {t.passkeyName}
-              <input
-                value={passkeyName}
-                maxLength={64}
-                placeholder={t.passkeyNamePlaceholder}
-                onChange={(e) => setPasskeyName(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <Button type="submit" disabled={busy || locked}>
-              {t.addPasskey}
-            </Button>
-          </form>
-        ) : (
+        {!passkeysSupported() ? (
           <p className="mt-3 text-sm text-muted">{t.noPasskeySupport}</p>
+        ) : (
+          addingPasskey && (
+            <form
+              className="mt-3 flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(async () => {
+                  const res = await addPasskey(passkeyName.trim() || t.passkeyDefault);
+                  setPasskeyName("");
+                  setAddingPasskey(false);
+                  if (res.recoveryCodes) setCodes(res.recoveryCodes);
+                  else if (enrolling) onEnrolled?.();
+                  load();
+                });
+              }}
+            >
+              <label className="block min-w-48 flex-1 text-sm">
+                {t.passkeyName}
+                <input
+                  value={passkeyName}
+                  maxLength={64}
+                  autoFocus
+                  placeholder={t.passkeyNamePlaceholder}
+                  onChange={(e) => setPasskeyName(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <Button type="submit" disabled={busy || locked}>
+                {t.createPasskey}
+              </Button>
+              <Button variant="secondary" onClick={() => setAddingPasskey(false)}>
+                {strings.setup.cancel}
+              </Button>
+            </form>
+          )
         )}
       </section>
 
-      {methods.password !== null && (
+      {!enrolling && methods.password !== null && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div className="min-w-0">
             <p className="font-medium">{t.password}</p>
@@ -164,7 +196,8 @@ export function Security() {
             <Pill tone="ok">{t.on}</Pill>
             <Button
               variant="danger"
-              disabled={busy || locked}
+              // Password sign-in always needs a second step: keep the app until a passkey exists.
+              disabled={busy || locked || methods.passkeys.length === 0}
               onClick={() =>
                 run(async () => {
                   await api("/auth/totp", { method: "DELETE" });
@@ -211,7 +244,7 @@ export function Security() {
         />
       )}
 
-      {(methods.totp || methods.passkeys.length > 0) && (
+      {!enrolling && (methods.totp || methods.passkeys.length > 0) && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div className="min-w-0">
             <p className="font-medium">{t.recoveryCodes}</p>
@@ -232,26 +265,36 @@ export function Security() {
           </Button>
         </div>
       )}
-      {codes && <ShowCodes codes={codes} onDone={() => setCodes(null)} />}
+      {codes && (
+        <ShowCodes
+          codes={codes}
+          onDone={() => {
+            setCodes(null);
+            if (enrolling) onEnrolled?.();
+          }}
+        />
+      )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <div className="min-w-0">
-          <p className="font-medium">{t.otherSessions}</p>
-          <p className="text-sm text-muted">{t.otherSessionsHelp}</p>
+      {!enrolling && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <div className="min-w-0">
+            <p className="font-medium">{t.otherSessions}</p>
+            <p className="text-sm text-muted">{t.otherSessionsHelp}</p>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api("/auth/sign-out-others", { method: "POST" });
+                setNotice(t.signedOutOthers);
+              })
+            }
+          >
+            {t.signOutOthers}
+          </Button>
         </div>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              await api("/auth/sign-out-others", { method: "POST" });
-              setNotice(t.signedOutOthers);
-            })
-          }
-        >
-          {t.signOutOthers}
-        </Button>
-      </div>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       {notice && (
         <p role="status" className="mt-2 text-sm text-ok">

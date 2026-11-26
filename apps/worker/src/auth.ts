@@ -29,15 +29,36 @@ export const requireSameOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
-/** Loads the session from the cookie; responds 401 when absent, expired or revoked. */
-export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const session = await currentSession(c.env, getCookie(c, SESSION_COOKIE), c.var.deps.now());
-  if (!session) return apiError(c, 401, "authentication_required", "Sign in required");
-  c.set("userId", session.userId);
-  c.set("sessionHash", session.hash);
-  c.set("sessionCreatedAt", session.createdAt);
-  await next();
-};
+function sessionMiddleware(allowEnroll: boolean): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const session = await currentSession(c.env, getCookie(c, SESSION_COOKIE), c.var.deps.now());
+    if (!session || (session.scope === "enroll" && !allowEnroll)) {
+      return apiError(c, 401, "authentication_required", "Sign in required");
+    }
+    c.set("userId", session.userId);
+    c.set("sessionHash", session.hash);
+    c.set("sessionCreatedAt", session.createdAt);
+    await next();
+  };
+}
+
+/** Loads a full session from the cookie; responds 401 when absent, expired, revoked or enroll-only. */
+export const requireUser = sessionMiddleware(false);
+
+/**
+ * Also accepts the enroll-only session of a password sign-in that has no second factor yet.
+ * Only for the routes that set up the first factor (ADR 0011).
+ */
+export const requireUserOrEnrolling = sessionMiddleware(true);
+
+/** After enrolling the first factor, the enroll-only session becomes a full one. */
+export async function completeEnrollment(c: AppContext): Promise<void> {
+  await c.env.DB.prepare(
+    "UPDATE sessions SET scope = 'full', expires_at = ? WHERE token_hash = ? AND scope = 'enroll'",
+  )
+    .bind(c.var.deps.now() + SESSION_TTL_MS, c.var.sessionHash)
+    .run();
+}
 
 /** After requireUser: refuses sessions older than RECENT_SIGN_IN_MS. */
 export const requireRecentSignIn: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -51,16 +72,16 @@ export async function currentSession(
   env: Env,
   token: string | undefined,
   now: number,
-): Promise<{ userId: string; hash: string; createdAt: number } | null> {
+): Promise<{ userId: string; hash: string; createdAt: number; scope: "full" | "enroll" } | null> {
   if (!token) return null;
   const hash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT s.user_id, s.created_at FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT s.user_id, s.created_at, s.scope FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND u.deleted_at IS NULL`,
   )
     .bind(hash, now)
-    .first<{ user_id: string; created_at: number }>();
-  return row ? { userId: row.user_id, hash, createdAt: row.created_at } : null;
+    .first<{ user_id: string; created_at: number; scope: "full" | "enroll" }>();
+  return row ? { userId: row.user_id, hash, createdAt: row.created_at, scope: row.scope } : null;
 }
 
 async function ownerUserId(env: Env, now: number): Promise<string> {
@@ -110,14 +131,19 @@ export function clientHash(c: AppContext): Promise<string> {
   return sha256Hex(c.req.header("CF-Connecting-IP") ?? "unknown");
 }
 
-/** Creates a session and sets its cookie. */
-export async function startSession(c: AppContext, userId: string): Promise<void> {
+/** Creates a session and sets its cookie. An enroll-only session lasts RECENT_SIGN_IN_MS. */
+export async function startSession(
+  c: AppContext,
+  userId: string,
+  scope: "full" | "enroll" = "full",
+): Promise<void> {
   const now = c.var.deps.now();
   const token = randomToken(32);
+  const ttl = scope === "full" ? SESSION_TTL_MS : RECENT_SIGN_IN_MS;
   await c.env.DB.prepare(
-    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, scope) VALUES (?, ?, ?, ?, ?)",
   )
-    .bind(await sha256Hex(token), userId, now, now + SESSION_TTL_MS)
+    .bind(await sha256Hex(token), userId, now, now + ttl, scope)
     .run();
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
@@ -209,10 +235,11 @@ export const authRoutes = new Hono<AppEnv>()
       });
       return c.json<LoginResponse>({ secondFactor: factors });
     }
-    await startSession(c, userId);
+    // No second factor yet: the session can only set one up (ADR 0011).
+    await startSession(c, userId, "enroll");
     return c.body(null, 204);
   })
-  .post("/logout", requireUser, async (c) => {
+  .post("/logout", requireUserOrEnrolling, async (c) => {
     await c.env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE token_hash = ?")
       .bind(c.var.deps.now(), c.var.sessionHash)
       .run();
