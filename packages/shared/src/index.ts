@@ -15,7 +15,12 @@ export type ErrorCategory = (typeof ERROR_CATEGORIES)[number];
 
 export interface ApiError {
   error: {
-    category: ErrorCategory | "not_found" | "invalid_request" | "instance_not_configured";
+    category:
+      | ErrorCategory
+      | "not_found"
+      | "invalid_request"
+      | "instance_not_configured"
+      | "reauthentication_required";
     message: string;
   };
 }
@@ -35,6 +40,29 @@ export interface InstanceStatus {
   /** Whether the required deploy-time secrets are present and long enough. */
   secrets: { encryptionKey: boolean; adminPassword: boolean };
   signedIn: boolean;
+}
+
+/** 200 body of a password sign-in that still needs a second factor; 204 means signed in. */
+export interface LoginResponse {
+  secondFactor: ("totp" | "recovery_code")[];
+}
+
+/** The signed-in user's sign-in methods (ADR 0011). */
+export interface SignInMethods {
+  totp: boolean;
+  recoveryCodesLeft: number;
+  /** Whether the session is young enough to change sign-in methods. */
+  recentSignIn: boolean;
+}
+
+/** Shown once, right after enabling the authenticator app or regenerating codes. */
+export interface RecoveryCodes {
+  recoveryCodes: string[];
+}
+
+export interface TotpEnrollment {
+  secret: string;
+  uri: string;
 }
 
 export interface OAuthClientStatus {

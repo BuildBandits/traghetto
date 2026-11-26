@@ -7,6 +7,7 @@ import { authRoutes, currentSession, requireSameOrigin, requireUser, SESSION_COO
 import { type AppEnv, apiError, type Deps } from "./context";
 import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
+import { mfaRoutes } from "./mfa";
 import { settingsRoutes } from "./settings";
 import { setupRoutes } from "./setup";
 import { conflictRoutes, profileRoutes, syncRunRoutes } from "./sync/routes";
@@ -41,6 +42,7 @@ export function createApp(deps: Deps) {
   });
 
   app.route("/v1/auth", authRoutes);
+  app.route("/v1/auth", mfaRoutes);
   app.get("/v1/me", requireUser, (c) => c.json({ userId: c.var.userId }));
   app.route("/v1/setup", setupRoutes);
   app.route("/v1/connections", connectionRoutes);

@@ -1,0 +1,207 @@
+import {
+  newRecoveryCodes,
+  newTotpSecret,
+  normalizeRecoveryCode,
+  sha256Hex,
+  totpUri,
+  verifyTotp,
+} from "@calendarbridge/security";
+import type { RecoveryCodes, SignInMethods, TotpEnrollment } from "@calendarbridge/shared";
+import { Hono } from "hono";
+import { deleteCookie, getCookie } from "hono/cookie";
+import * as z from "zod/mini";
+import {
+  clearFailures,
+  clientHash,
+  isLockedOut,
+  PENDING_COOKIE,
+  RECENT_SIGN_IN_MS,
+  recordFailure,
+  requireRecentSignIn,
+  requireUser,
+  startSession,
+} from "./auth";
+import { type AppEnv, apiError, appOrigin, parseBody } from "./context";
+import { secretBox } from "./instance";
+
+// Second factors (ADR 0011): authenticator app (TOTP) and one-time recovery codes.
+
+const aad = (userId: string) => `totp:${userId}`;
+
+const CodeBody = z.object({ code: z.string().check(z.minLength(6), z.maxLength(32)) });
+
+/** Checks a TOTP or recovery code and consumes it. False for a wrong or already used code. */
+async function useSecondFactor(env: Env, userId: string, code: string, now: number) {
+  const trimmed = code.replace(/\s/g, "");
+  if (/^\d{6}$/.test(trimmed)) {
+    const row = await env.DB.prepare(
+      "SELECT secret, last_step FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
+    )
+      .bind(userId)
+      .first<{ secret: string; last_step: number }>();
+    if (!row) return false;
+    const secret = await (await secretBox(env)).decrypt(row.secret, "mfa", aad(userId));
+    const step = await verifyTotp(secret, trimmed, now, row.last_step);
+    if (step === null) return false;
+    // Conditional update: two requests racing with the same code cannot both win.
+    const res = await env.DB.prepare(
+      "UPDATE auth_totp SET last_step = ? WHERE user_id = ? AND last_step < ?",
+    )
+      .bind(step, userId, step)
+      .run();
+    return res.meta.changes === 1;
+  }
+  const hash = await sha256Hex(normalizeRecoveryCode(trimmed));
+  const res = await env.DB.prepare(
+    `UPDATE auth_recovery_codes SET used_at = ?
+      WHERE code_hash = ? AND user_id = ? AND used_at IS NULL`,
+  )
+    .bind(now, hash, userId)
+    .run();
+  return res.meta.changes === 1;
+}
+
+/** Replaces the user's recovery codes and returns the new ones (shown once). */
+async function issueRecoveryCodes(env: Env, userId: string, now: number): Promise<string[]> {
+  const codes = newRecoveryCodes();
+  const hashes = await Promise.all(codes.map((c) => sha256Hex(normalizeRecoveryCode(c))));
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM auth_recovery_codes WHERE user_id = ?").bind(userId),
+    ...hashes.map((h) =>
+      env.DB.prepare(
+        "INSERT INTO auth_recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)",
+      ).bind(h, userId, now),
+    ),
+  ]);
+  return codes;
+}
+
+export const mfaRoutes = new Hono<AppEnv>()
+  /** Second step of a password sign-in: a TOTP code or a recovery code. */
+  .post("/login/verify", async (c) => {
+    const now = c.var.deps.now();
+    const client = await clientHash(c);
+    if (await isLockedOut(c.env, client, now)) {
+      return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
+    }
+    const pending = getCookie(c, PENDING_COOKIE);
+    const idHash = pending ? await sha256Hex(pending) : "";
+    const challenge = await c.env.DB.prepare(
+      `SELECT user_id FROM auth_challenges
+        WHERE id_hash = ? AND purpose = 'mfa_login' AND consumed_at IS NULL AND expires_at > ?`,
+    )
+      .bind(idHash, now)
+      .first<{ user_id: string }>();
+    if (!challenge) {
+      return apiError(c, 401, "authentication_required", "Sign-in expired. Start again.");
+    }
+    const body = await parseBody(c, CodeBody);
+    if (!body || !(await useSecondFactor(c.env, challenge.user_id, body.code, now))) {
+      await recordFailure(c.env, client, now);
+      return apiError(c, 401, "authentication_required", "Wrong code");
+    }
+    const consumed = await c.env.DB.prepare(
+      "UPDATE auth_challenges SET consumed_at = ? WHERE id_hash = ? AND consumed_at IS NULL",
+    )
+      .bind(now, idHash)
+      .run();
+    if (consumed.meta.changes !== 1) {
+      return apiError(c, 401, "authentication_required", "Sign-in expired. Start again.");
+    }
+    await clearFailures(c.env, client);
+    deleteCookie(c, PENDING_COOKIE, { path: "/", secure: true });
+    await startSession(c, challenge.user_id);
+    return c.body(null, 204);
+  })
+
+  .get("/methods", requireUser, async (c) => {
+    const userId = c.var.userId;
+    const [totp, codes] = await Promise.all([
+      c.env.DB.prepare("SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL")
+        .bind(userId)
+        .first(),
+      c.env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM auth_recovery_codes WHERE user_id = ? AND used_at IS NULL",
+      )
+        .bind(userId)
+        .first<{ n: number }>(),
+    ]);
+    return c.json<SignInMethods>({
+      totp: totp !== null,
+      recoveryCodesLeft: codes?.n ?? 0,
+      recentSignIn: c.var.sessionCreatedAt >= c.var.deps.now() - RECENT_SIGN_IN_MS,
+    });
+  })
+
+  /** Starts authenticator-app setup: a new unconfirmed secret replaces any unconfirmed one. */
+  .post("/totp", requireUser, requireRecentSignIn, async (c) => {
+    const userId = c.var.userId;
+    const now = c.var.deps.now();
+    const existing = await c.env.DB.prepare("SELECT confirmed_at FROM auth_totp WHERE user_id = ?")
+      .bind(userId)
+      .first<{ confirmed_at: number | null }>();
+    if (existing?.confirmed_at) {
+      return apiError(c, 400, "invalid_request", "The authenticator app is already set up");
+    }
+    const secret = newTotpSecret();
+    const sealed = await (await secretBox(c.env)).encrypt(secret, "mfa", aad(userId));
+    await c.env.DB.prepare(
+      `INSERT INTO auth_totp (user_id, secret, created_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (user_id) DO UPDATE SET secret = ?2, created_at = ?3, last_step = 0`,
+    )
+      .bind(userId, sealed, now)
+      .run();
+    const account = new URL(appOrigin(c)).host;
+    return c.json<TotpEnrollment>({ secret, uri: totpUri(secret, "CalendarBridge", account) });
+  })
+
+  /** Confirms setup with a first code; issues recovery codes. */
+  .post("/totp/confirm", requireUser, requireRecentSignIn, async (c) => {
+    const userId = c.var.userId;
+    const now = c.var.deps.now();
+    const body = await parseBody(c, CodeBody);
+    const row = await c.env.DB.prepare(
+      "SELECT secret FROM auth_totp WHERE user_id = ? AND confirmed_at IS NULL",
+    )
+      .bind(userId)
+      .first<{ secret: string }>();
+    if (!body || !row) return apiError(c, 400, "invalid_request", "Start the setup again");
+    const secret = await (await secretBox(c.env)).decrypt(row.secret, "mfa", aad(userId));
+    const step = await verifyTotp(secret, body.code.trim(), now, 0);
+    if (step === null) return apiError(c, 400, "invalid_request", "Wrong code");
+    await c.env.DB.prepare("UPDATE auth_totp SET confirmed_at = ?, last_step = ? WHERE user_id = ?")
+      .bind(now, step, userId)
+      .run();
+    return c.json<RecoveryCodes>({ recoveryCodes: await issueRecoveryCodes(c.env, userId, now) });
+  })
+
+  .delete("/totp", requireUser, requireRecentSignIn, async (c) => {
+    await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM auth_totp WHERE user_id = ?").bind(c.var.userId),
+      c.env.DB.prepare("DELETE FROM auth_recovery_codes WHERE user_id = ?").bind(c.var.userId),
+    ]);
+    return c.body(null, 204);
+  })
+
+  .post("/recovery-codes", requireUser, requireRecentSignIn, async (c) => {
+    const totp = await c.env.DB.prepare(
+      "SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
+    )
+      .bind(c.var.userId)
+      .first();
+    if (!totp) return apiError(c, 400, "invalid_request", "Set up a second factor first");
+    return c.json<RecoveryCodes>({
+      recoveryCodes: await issueRecoveryCodes(c.env, c.var.userId, c.var.deps.now()),
+    });
+  })
+
+  /** Revokes every session of this user except the current one. */
+  .post("/sign-out-others", requireUser, async (c) => {
+    await c.env.DB.prepare(
+      `UPDATE sessions SET revoked_at = ?
+        WHERE user_id = ? AND token_hash != ? AND revoked_at IS NULL`,
+    )
+      .bind(c.var.deps.now(), c.var.userId, c.var.sessionHash)
+      .run();
+    return c.body(null, 204);
+  });

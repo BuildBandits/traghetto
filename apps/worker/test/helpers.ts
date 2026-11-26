@@ -49,6 +49,9 @@ export async function login(app: ReturnType<typeof testApp>): Promise<string> {
 export async function resetDb() {
   await env.DB.batch(
     [
+      "auth_challenges",
+      "auth_recovery_codes",
+      "auth_totp",
       "user_settings",
       "sync_conflicts",
       "sync_runs",

@@ -31,6 +31,9 @@ export const it: Strings = {
     submit: "Accedi",
     failed: "Accesso non riuscito. Controlla la password.",
     locked: "Troppi tentativi falliti. Attendi 15 minuti e riprova.",
+    code: "Codice",
+    codeHelp: "Dall'app di autenticazione, oppure uno dei codici di recupero.",
+    codeFailed: "Codice errato o già usato.",
   },
   setup: {
     secretsTitle: "Completa l'installazione",
@@ -250,6 +253,40 @@ export const it: Strings = {
     recurringExisting: "parte di una serie ricorrente",
     adoptSelected: (n: number) => `Adotta ${n} selezionati`,
     adopted: (n: number) => `${n} eventi adottati.`,
+  },
+  security: {
+    title: "Sicurezza dell'accesso",
+    intro:
+      "Un secondo passo dopo la password protegge i calendari che questa installazione può raggiungere.",
+    loadFailed: "Impossibile caricare i metodi di accesso.",
+    failed: "Non ha funzionato. Riprova.",
+    signInAgain:
+      "Per cambiare i metodi di accesso, esci e accedi di nuovo. Le modifiche sono possibili per 15 minuti dopo l'accesso.",
+    totp: "App di autenticazione",
+    totpHelp:
+      "Un codice di 6 cifre da un'app come Microsoft Authenticator, Google Authenticator o 1Password.",
+    on: "Attiva",
+    setUp: "Configura",
+    remove: "Rimuovi",
+    scan: "Inquadra questo codice QR con l'app di autenticazione, poi inserisci il codice che mostra.",
+    manual: "Oppure inserisci questa chiave a mano:",
+    qrLabel: "Codice QR per l'app di autenticazione",
+    code: "Codice",
+    confirm: "Attiva",
+    recoveryCodes: "Codici di recupero",
+    recoveryLeft: (n: number) =>
+      n === 1
+        ? "Resta 1 codice non usato."
+        : `Restano ${n} codici non usati. Ognuno funziona una volta, al posto dell'app.`,
+    newCodes: "Nuovi codici",
+    codesTitle: "Salva ora i codici di recupero",
+    codesHelp:
+      "Non verranno mostrati di nuovo. Ogni codice ti fa accedere una volta se perdi il telefono. I nuovi codici sostituiscono i vecchi.",
+    saved: "Li ho salvati",
+    otherSessions: "Altre sessioni",
+    otherSessionsHelp: "Esce da tutti gli altri browser e dispositivi. Questo resta connesso.",
+    signOutOthers: "Esci da tutti gli altri",
+    signedOutOthers: "Altre sessioni chiuse.",
   },
   settingsPage: {
     language: "Lingua",

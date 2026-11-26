@@ -41,6 +41,7 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sync_runs WHERE started_at < ?").bind(cutoff),
     env.DB.prepare("DELETE FROM sync_conflicts WHERE created_at < ?").bind(cutoff),
+    env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at < ?").bind(now),
   ]);
   return results.length;
 }

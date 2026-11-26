@@ -29,6 +29,9 @@ export const en = {
     submit: "Sign in",
     failed: "Sign-in failed. Check the password.",
     locked: "Too many failed attempts. Wait 15 minutes and try again.",
+    code: "Code",
+    codeHelp: "From your authenticator app, or one of your recovery codes.",
+    codeFailed: "Wrong or already used code.",
   },
   setup: {
     secretsTitle: "Finish the deployment",
@@ -246,6 +249,39 @@ export const en = {
     recurringExisting: "part of a recurring series",
     adoptSelected: (n: number) => `Adopt ${n} selected`,
     adopted: (n: number) => `${n} events adopted.`,
+  },
+  security: {
+    title: "Sign-in security",
+    intro: "A second step after the password protects the calendars this installation can reach.",
+    loadFailed: "Could not load sign-in methods.",
+    failed: "That did not work. Try again.",
+    signInAgain:
+      "To change sign-in methods, sign out and sign in again. Changes are allowed for 15 minutes after signing in.",
+    totp: "Authenticator app",
+    totpHelp:
+      "A 6-digit code from an app such as Microsoft Authenticator, Google Authenticator or 1Password.",
+    on: "On",
+    setUp: "Set up",
+    remove: "Remove",
+    scan: "Scan this QR code with your authenticator app, then enter the code it shows.",
+    manual: "Or enter this key by hand:",
+    qrLabel: "QR code for the authenticator app",
+    code: "Code",
+    confirm: "Turn on",
+    recoveryCodes: "Recovery codes",
+    recoveryLeft: (n: number) =>
+      n === 1
+        ? "1 unused code left."
+        : `${n} unused codes left. Each works once, instead of the app.`,
+    newCodes: "New codes",
+    codesTitle: "Save your recovery codes now",
+    codesHelp:
+      "They will not be shown again. Each code signs you in once if you lose your phone. New codes replace the old ones.",
+    saved: "I have saved them",
+    otherSessions: "Other sessions",
+    otherSessionsHelp: "Signs out every other browser and device. This one stays signed in.",
+    signOutOthers: "Sign out everywhere else",
+    signedOutOthers: "Other sessions signed out.",
   },
   settingsPage: {
     language: "Language",

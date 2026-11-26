@@ -1,0 +1,178 @@
+import { base32Decode, totpCode, TOTP_STEP_SECONDS } from "@calendarbridge/security";
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import { login, PASSWORD, resetDb, testApp } from "./helpers";
+
+beforeEach(resetDb);
+
+const codeAt = (secret: string, ms: number) =>
+  totpCode(base32Decode(secret), Math.floor(ms / 1000 / TOTP_STEP_SECONDS));
+
+/** Signs in, enrolls the authenticator app, returns its secret and the recovery codes. */
+async function enroll(app: ReturnType<typeof testApp>, now: () => number) {
+  const cookie = await login(app);
+  const setup = await app.request("/api/v1/auth/totp", { method: "POST", cookie });
+  expect(setup.status).toBe(200);
+  const { secret, uri } = (await setup.json()) as { secret: string; uri: string };
+  expect(uri).toMatch(/^otpauth:\/\/totp\/CalendarBridge:/);
+  const confirm = await app.request("/api/v1/auth/totp/confirm", {
+    method: "POST",
+    cookie,
+    json: { code: await codeAt(secret, now()) },
+  });
+  expect(confirm.status).toBe(200);
+  const { recoveryCodes } = (await confirm.json()) as { recoveryCodes: string[] };
+  expect(recoveryCodes).toHaveLength(10);
+  return { cookie, secret, recoveryCodes };
+}
+
+function sessionCookie(res: Response): string {
+  return res.headers
+    .getSetCookie()
+    .find((c) => c.startsWith("__Host-cb_session="))!
+    .split(";")[0]!;
+}
+
+async function passwordStep(app: ReturnType<typeof testApp>) {
+  const res = await app.request("/api/v1/auth/login", {
+    method: "POST",
+    json: { password: PASSWORD },
+  });
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ secondFactor: ["totp", "recovery_code"] });
+  expect(res.headers.get("Set-Cookie")).not.toMatch(/cb_session/);
+  return res.headers.get("Set-Cookie")!.split(";")[0]!;
+}
+
+describe("second factor", () => {
+  it("stores the secret sealed and requires a code after the password", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { secret } = await enroll(app, () => now);
+    const stored = await env.DB.prepare("SELECT secret FROM auth_totp").first<{ secret: string }>();
+    expect(stored!.secret).not.toContain(secret);
+
+    now += 2 * TOTP_STEP_SECONDS * 1000;
+    const pending = await passwordStep(app);
+    const wrong = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: pending,
+      json: { code: "000000" },
+    });
+    expect(wrong.status).toBe(401);
+    const ok = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: pending,
+      json: { code: await codeAt(secret, now) },
+    });
+    expect(ok.status).toBe(204);
+    const session = sessionCookie(ok);
+    expect((await app.request("/api/v1/me", { cookie: session })).status).toBe(200);
+
+    // The pending sign-in is single-use, and the same code cannot be used twice.
+    const again = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: pending,
+      json: { code: await codeAt(secret, now) },
+    });
+    expect(again.status).toBe(401);
+    const reuse = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code: await codeAt(secret, now) },
+    });
+    expect(reuse.status).toBe(401);
+  });
+
+  it("accepts each recovery code once", async () => {
+    const now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { recoveryCodes } = await enroll(app, () => now);
+    const code = recoveryCodes[0]!.toUpperCase();
+    const ok = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code },
+    });
+    expect(ok.status).toBe(204);
+    const session = sessionCookie(ok);
+    const methods = await (await app.request("/api/v1/auth/methods", { cookie: session })).json();
+    expect(methods).toMatchObject({ totp: true, recoveryCodesLeft: 9 });
+    const reuse = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code },
+    });
+    expect(reuse.status).toBe(401);
+  });
+
+  it("expires the pending sign-in after 5 minutes", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { secret } = await enroll(app, () => now);
+    now += 60_000;
+    const pending = await passwordStep(app);
+    now += 5 * 60_000 + 1;
+    const res = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: pending,
+      json: { code: await codeAt(secret, now) },
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("counts wrong codes toward the lockout", async () => {
+    const now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    await enroll(app, () => now);
+    const pending = await passwordStep(app);
+    for (let i = 0; i < 5; i++) {
+      await app.request("/api/v1/auth/login/verify", {
+        method: "POST",
+        cookie: pending,
+        json: { code: "123456" },
+      });
+    }
+    const res = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: pending,
+      json: { code: "123456" },
+    });
+    expect(res.status).toBe(429);
+  });
+
+  it("needs a recent sign-in to change sign-in methods", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const cookie = await login(app);
+    now += 16 * 60_000;
+    const res = await app.request("/api/v1/auth/totp", { method: "POST", cookie });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: { category: "reauthentication_required" } });
+    const methods = await (await app.request("/api/v1/auth/methods", { cookie })).json();
+    expect(methods).toEqual({ totp: false, recoveryCodesLeft: 0, recentSignIn: false });
+  });
+
+  it("removing the authenticator app restores password-only sign-in", async () => {
+    const now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { cookie } = await enroll(app, () => now);
+    expect((await app.request("/api/v1/auth/totp", { method: "DELETE", cookie })).status).toBe(204);
+    const res = await app.request("/api/v1/auth/login", {
+      method: "POST",
+      json: { password: PASSWORD },
+    });
+    expect(res.status).toBe(204);
+  });
+
+  it("signs out every other session", async () => {
+    const app = testApp();
+    const a = await login(app);
+    const b = await login(app);
+    expect(
+      (await app.request("/api/v1/auth/sign-out-others", { method: "POST", cookie: a })).status,
+    ).toBe(204);
+    expect((await app.request("/api/v1/me", { cookie: a })).status).toBe(200);
+    expect((await app.request("/api/v1/me", { cookie: b })).status).toBe(401);
+  });
+});

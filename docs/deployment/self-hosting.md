@@ -107,6 +107,23 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | secrets  | Provide the Microsoft app registration instead of using the wizard           |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | secrets  | Provide the Google OAuth client instead of using the wizard                  |
 
+## Sign-in security and recovery
+
+In **Settings → Sign-in security** you can add an authenticator app (TOTP). After that, signing
+in asks for a 6-digit code after the password, or one of the ten recovery codes shown at setup.
+Changing sign-in methods needs a sign-in from the last 15 minutes.
+
+If you lose both the authenticator app and the recovery codes, whoever controls the Cloudflare
+account can remove the second factor (ADR 0011). Run from a clone of the repository:
+
+```sh
+pnpm exec wrangler d1 execute calendarbridge --remote \
+  --command "DELETE FROM auth_totp; DELETE FROM auth_recovery_codes;"
+```
+
+Then sign in with `ADMIN_PASSWORD` alone and set up the authenticator app again. To also sign out
+every browser, add `UPDATE sessions SET revoked_at = unixepoch() * 1000;` to the command.
+
 ## Not yet verified
 
 These steps have only been exercised against mocked providers and local `wrangler dev`.

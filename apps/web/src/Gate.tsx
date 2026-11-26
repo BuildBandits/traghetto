@@ -1,3 +1,4 @@
+import type { LoginResponse } from "@calendarbridge/shared";
 import type { InstanceStatus } from "@calendarbridge/shared";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
@@ -74,6 +75,8 @@ function MissingSecrets({ status }: { status: InstanceStatus }) {
 
 function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -82,14 +85,30 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await api("/auth/login", { method: "POST", json: { password } });
-      onSignedIn();
+      if (needsCode) {
+        await api("/auth/login/verify", { method: "POST", json: { code } });
+        onSignedIn();
+        return;
+      }
+      // 204: signed in; 200 with a body: a second factor is still needed.
+      const res = await api<LoginResponse | undefined>("/auth/login", {
+        method: "POST",
+        json: { password },
+      });
+      if (res?.secondFactor) setNeedsCode(true);
+      else onSignedIn();
     } catch (err) {
       setError(
         err instanceof ApiRequestError && err.status === 429
           ? strings.signIn.locked
-          : strings.signIn.failed,
+          : needsCode
+            ? strings.signIn.codeFailed
+            : strings.signIn.failed,
       );
+      if (needsCode && err instanceof ApiRequestError && /expired/i.test(err.message)) {
+        setNeedsCode(false);
+        setCode("");
+      }
     } finally {
       setBusy(false);
     }
@@ -103,17 +122,32 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           {strings.appName}
         </h1>
         <form onSubmit={submit}>
-          <label className="block text-sm">
-            {strings.signIn.password}
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-            />
-          </label>
+          {needsCode ? (
+            <label className="block text-sm">
+              {strings.signIn.code}
+              <input
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className={`${inputClass} tabular-nums`}
+              />
+              <span className="mt-1 block text-xs text-muted">{strings.signIn.codeHelp}</span>
+            </label>
+          ) : (
+            <label className="block text-sm">
+              {strings.signIn.password}
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+          )}
           {error && <ErrorText>{error}</ErrorText>}
           <Button type="submit" disabled={busy} className="mt-4">
             {strings.signIn.submit}

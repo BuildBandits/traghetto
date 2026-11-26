@@ -11,7 +11,7 @@ export interface Deps {
 
 export type AppEnv = {
   Bindings: Env;
-  Variables: { deps: Deps; userId: string; sessionHash: string };
+  Variables: { deps: Deps; userId: string; sessionHash: string; sessionCreatedAt: number };
 };
 
 export type AppContext = Context<AppEnv>;

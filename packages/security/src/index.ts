@@ -54,7 +54,7 @@ export async function createPkcePair(): Promise<{ verifier: string; challenge: s
   return { verifier, challenge: await pkceChallenge(verifier) };
 }
 
-export type EncryptionPurpose = "oauth-token" | "oauth-client";
+export type EncryptionPurpose = "oauth-token" | "oauth-client" | "mfa";
 
 export const MIN_ROOT_SECRET_LENGTH = 32;
 
@@ -134,3 +134,4 @@ export function decodeJwtPayload(jwt: string): Record<string, unknown> {
   if (typeof payload !== "object" || payload === null) throw new Error("Malformed JWT payload");
   return payload as Record<string, unknown>;
 }
+export * from "./totp";

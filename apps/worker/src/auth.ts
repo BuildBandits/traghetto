@@ -1,11 +1,17 @@
 import { randomToken, secretEquals, sha256Hex } from "@calendarbridge/security";
+import type { LoginResponse } from "@calendarbridge/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import * as z from "zod/mini";
-import { type AppEnv, apiError, appOrigin, parseBody, randomId } from "./context";
+import { type AppContext, type AppEnv, apiError, appOrigin, parseBody, randomId } from "./context";
 import { secretsStatus } from "./instance";
 
 export const SESSION_COOKIE = "__Host-cb_session";
+/** Holds only the random id of a half-finished password sign-in (ADR 0011). */
+export const PENDING_COOKIE = "__Host-cb_pending";
+export const PENDING_TTL_MS = 5 * 60 * 1000;
+/** Changing sign-in methods needs a session younger than this (ADR 0011). */
+export const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
@@ -29,6 +35,15 @@ export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!session) return apiError(c, 401, "authentication_required", "Sign in required");
   c.set("userId", session.userId);
   c.set("sessionHash", session.hash);
+  c.set("sessionCreatedAt", session.createdAt);
+  await next();
+};
+
+/** After requireUser: refuses sessions older than RECENT_SIGN_IN_MS. */
+export const requireRecentSignIn: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.var.sessionCreatedAt < c.var.deps.now() - RECENT_SIGN_IN_MS) {
+    return apiError(c, 403, "reauthentication_required", "Sign in again to change this");
+  }
   await next();
 };
 
@@ -36,16 +51,16 @@ export async function currentSession(
   env: Env,
   token: string | undefined,
   now: number,
-): Promise<{ userId: string; hash: string } | null> {
+): Promise<{ userId: string; hash: string; createdAt: number } | null> {
   if (!token) return null;
   const hash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT s.user_id FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT s.user_id, s.created_at FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND u.deleted_at IS NULL`,
   )
     .bind(hash, now)
-    .first<{ user_id: string }>();
-  return row ? { userId: row.user_id, hash } : null;
+    .first<{ user_id: string; created_at: number }>();
+  return row ? { userId: row.user_id, hash, createdAt: row.created_at } : null;
 }
 
 async function ownerUserId(env: Env, now: number): Promise<string> {
@@ -67,7 +82,7 @@ async function ownerUserId(env: Env, now: number): Promise<string> {
 }
 
 /** Returns true when the client is currently locked out. */
-async function isLockedOut(env: Env, clientHash: string, now: number): Promise<boolean> {
+export async function isLockedOut(env: Env, clientHash: string, now: number): Promise<boolean> {
   const row = await env.DB.prepare(
     "SELECT window_start, failures FROM login_attempts WHERE client_hash = ?",
   )
@@ -76,7 +91,7 @@ async function isLockedOut(env: Env, clientHash: string, now: number): Promise<b
   return !!row && row.window_start > now - LOGIN_WINDOW_MS && row.failures >= LOGIN_MAX_FAILURES;
 }
 
-async function recordFailure(env: Env, clientHash: string, now: number): Promise<void> {
+export async function recordFailure(env: Env, clientHash: string, now: number): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO login_attempts (client_hash, window_start, failures) VALUES (?1, ?2, 1)
      ON CONFLICT (client_hash) DO UPDATE SET
@@ -85,6 +100,42 @@ async function recordFailure(env: Env, clientHash: string, now: number): Promise
   )
     .bind(clientHash, now, now - LOGIN_WINDOW_MS)
     .run();
+}
+
+export async function clearFailures(env: Env, client: string): Promise<void> {
+  await env.DB.prepare("DELETE FROM login_attempts WHERE client_hash = ?").bind(client).run();
+}
+
+export function clientHash(c: AppContext): Promise<string> {
+  return sha256Hex(c.req.header("CF-Connecting-IP") ?? "unknown");
+}
+
+/** Creates a session and sets its cookie. */
+export async function startSession(c: AppContext, userId: string): Promise<void> {
+  const now = c.var.deps.now();
+  const token = randomToken(32);
+  await c.env.DB.prepare(
+    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+  )
+    .bind(await sha256Hex(token), userId, now, now + SESSION_TTL_MS)
+    .run();
+  setCookie(c, SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: SESSION_TTL_MS / 1000,
+  });
+}
+
+/** True when the user must pass a second factor after the password. */
+async function hasSecondFactor(env: Env, userId: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    "SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
+  )
+    .bind(userId)
+    .first();
+  return row !== null;
 }
 
 const LoginBody = z.object({ password: z.string().check(z.minLength(1), z.maxLength(1024)) });
@@ -98,32 +149,35 @@ export const authRoutes = new Hono<AppEnv>()
     const body = await parseBody(c, LoginBody);
     if (!body) return apiError(c, 400, "invalid_request", "Password required");
 
-    const clientHash = await sha256Hex(c.req.header("CF-Connecting-IP") ?? "unknown");
-    if (await isLockedOut(c.env, clientHash, now)) {
+    const client = await clientHash(c);
+    if (await isLockedOut(c.env, client, now)) {
       return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
     }
     if (!(await secretEquals(body.password, c.env.ADMIN_PASSWORD!))) {
-      await recordFailure(c.env, clientHash, now);
+      await recordFailure(c.env, client, now);
       return apiError(c, 401, "authentication_required", "Wrong password");
     }
-    await c.env.DB.prepare("DELETE FROM login_attempts WHERE client_hash = ?")
-      .bind(clientHash)
-      .run();
+    await clearFailures(c.env, client);
 
     const userId = await ownerUserId(c.env, now);
-    const token = randomToken(32);
-    await c.env.DB.prepare(
-      "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-    )
-      .bind(await sha256Hex(token), userId, now, now + SESSION_TTL_MS)
-      .run();
-    setCookie(c, SESSION_COOKIE, token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "Lax",
-      path: "/",
-      maxAge: SESSION_TTL_MS / 1000,
-    });
+    if (await hasSecondFactor(c.env, userId)) {
+      const pending = randomToken(32);
+      await c.env.DB.prepare(
+        `INSERT INTO auth_challenges (id_hash, user_id, purpose, created_at, expires_at)
+         VALUES (?, ?, 'mfa_login', ?, ?)`,
+      )
+        .bind(await sha256Hex(pending), userId, now, now + PENDING_TTL_MS)
+        .run();
+      setCookie(c, PENDING_COOKIE, pending, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "Strict",
+        path: "/",
+        maxAge: PENDING_TTL_MS / 1000,
+      });
+      return c.json<LoginResponse>({ secondFactor: ["totp", "recovery_code"] });
+    }
+    await startSession(c, userId);
     return c.body(null, 204);
   })
   .post("/logout", requireUser, async (c) => {

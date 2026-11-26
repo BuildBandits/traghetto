@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { browserTimeZone, saveTimeZone, useSettings } from "./userSettings";
 import { language, LANGUAGES, type Language, section, setLanguage, strings } from "./strings";
+import { Security } from "./Security";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
 const t = section("settingsPage");
@@ -31,50 +32,53 @@ export function Settings() {
   if (!settings) return <p>{strings.loading}</p>;
 
   return (
-    <Card>
-      <label className="mb-4 block max-w-md text-sm">
-        {t.language}
-        <select
-          value={language}
-          onChange={(e) => setLanguage(e.target.value as Language)}
-          className={inputClass}
-        >
-          {Object.entries(LANGUAGES).map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <form onSubmit={submit} className="max-w-md space-y-3">
-        <label className="block text-sm">
-          {t.timeZone}
+    <>
+      <Card>
+        <label className="mb-4 block max-w-md text-sm">
+          {t.language}
           <select
-            value={timeZone}
-            onChange={(e) => {
-              setTimeZone(e.target.value);
-              setSaved(false);
-            }}
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as Language)}
             className={inputClass}
           >
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
+            {Object.entries(LANGUAGES).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
               </option>
             ))}
           </select>
         </label>
-        <p className="text-xs text-muted">{t.timeZoneHelp}</p>
-        {!settings.timeZone && <p className="text-xs">{t.suggested(browserTimeZone())}</p>}
-        {error && <ErrorText>{error}</ErrorText>}
-        {saved && (
-          <p role="status" className="text-sm text-ok">
-            {t.saved}
-          </p>
-        )}
-        <Button type="submit">{strings.setup.save}</Button>
-      </form>
-    </Card>
+        <form onSubmit={submit} className="max-w-md space-y-3">
+          <label className="block text-sm">
+            {t.timeZone}
+            <select
+              value={timeZone}
+              onChange={(e) => {
+                setTimeZone(e.target.value);
+                setSaved(false);
+              }}
+              className={inputClass}
+            >
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-muted">{t.timeZoneHelp}</p>
+          {!settings.timeZone && <p className="text-xs">{t.suggested(browserTimeZone())}</p>}
+          {error && <ErrorText>{error}</ErrorText>}
+          {saved && (
+            <p role="status" className="text-sm text-ok">
+              {t.saved}
+            </p>
+          )}
+          <Button type="submit">{strings.setup.save}</Button>
+        </form>
+      </Card>
+      <Security />
+    </>
   );
 }
 
