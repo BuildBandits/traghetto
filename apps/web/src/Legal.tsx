@@ -51,6 +51,11 @@ export function PrivacyPolicy() {
           Calendar names and the event fields needed to synchronize the calendars you select. By
           default descriptions, locations and attendees are not copied.
         </li>
+        <li>
+          For each signed-in session: the browser&apos;s User-Agent, the IP address and the
+          approximate location (country and city) reported by Cloudflare, so you can see and end
+          your sessions. They are kept only while the session is active.
+        </li>
       </ul>
       <h2>Where it is stored</h2>
       <p>

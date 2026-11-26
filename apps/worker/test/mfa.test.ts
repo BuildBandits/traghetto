@@ -217,6 +217,43 @@ describe("second factor", () => {
     ).toBe(200);
   });
 
+  it("lists sessions with where they are used from and signs out one of them", async () => {
+    const app = testApp();
+    const ua =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+    const a = await login(app);
+    const res = await app.request("/api/v1/auth/login", {
+      method: "POST",
+      json: { password: PASSWORD },
+      headers: { "User-Agent": ua, "CF-Connecting-IP": "192.0.2.10" },
+    });
+    const b = sessionCookie(res);
+    await env.DB.prepare("UPDATE sessions SET scope = 'full'").run();
+
+    const list = (await (await app.request("/api/v1/auth/sessions", { cookie: a })).json()) as {
+      id: string;
+      current: boolean;
+      userAgent: string | null;
+      ip: string | null;
+    }[];
+    expect(list).toHaveLength(2);
+    const other = list.find((s) => !s.current)!;
+    expect(other).toMatchObject({ userAgent: ua, ip: "192.0.2.10" });
+    expect(other.id).toMatch(/^[0-9a-f]{16}$/);
+    const current = list.find((s) => s.current)!;
+
+    expect(
+      (await app.request(`/api/v1/auth/sessions/${current.id}`, { method: "DELETE", cookie: a }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await app.request(`/api/v1/auth/sessions/${other.id}`, { method: "DELETE", cookie: a }))
+        .status,
+    ).toBe(204);
+    expect((await app.request("/api/v1/me", { cookie: b })).status).toBe(401);
+    expect((await app.request("/api/v1/me", { cookie: a })).status).toBe(200);
+  });
+
   it("signs out every other session", async () => {
     const app = testApp();
     const a = await login(app);

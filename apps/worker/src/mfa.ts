@@ -6,7 +6,12 @@ import {
   totpUri,
   verifyTotp,
 } from "@calendarbridge/security";
-import type { RecoveryCodes, SignInMethods, TotpEnrollment } from "@calendarbridge/shared";
+import type {
+  RecoveryCodes,
+  SessionSummary,
+  SignInMethods,
+  TotpEnrollment,
+} from "@calendarbridge/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as z from "zod/mini";
@@ -82,6 +87,9 @@ export async function issueRecoveryCodes(env: Env, userId: string, now: number):
   ]);
   return codes;
 }
+
+/** Sessions are listed by a prefix of their hash: enough to tell them apart, useless as a token. */
+const SESSION_ID_LENGTH = 16;
 
 const PasswordBody = z.object({ enabled: z.boolean() });
 
@@ -265,6 +273,56 @@ export const mfaRoutes = new Hono<AppEnv>()
     }
     await clearFailures(c.env, client);
     await markReauthenticated(c);
+    return c.body(null, 204);
+  })
+
+  /** The user's active sessions, most recently used first. */
+  .get("/sessions", requireUser, async (c) => {
+    const { results } = await c.env.DB.prepare(
+      `SELECT token_hash, user_agent, ip, country, city, created_at, last_seen_at FROM sessions
+        WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+        ORDER BY COALESCE(last_seen_at, created_at) DESC`,
+    )
+      .bind(c.var.userId, c.var.deps.now())
+      .all<{
+        token_hash: string;
+        user_agent: string | null;
+        ip: string | null;
+        country: string | null;
+        city: string | null;
+        created_at: number;
+        last_seen_at: number | null;
+      }>();
+    return c.json<SessionSummary[]>(
+      results.map((s) => ({
+        id: s.token_hash.slice(0, SESSION_ID_LENGTH),
+        current: s.token_hash === c.var.sessionHash,
+        userAgent: s.user_agent,
+        ip: s.ip,
+        country: s.country,
+        city: s.city,
+        createdAt: new Date(s.created_at).toISOString(),
+        lastSeenAt: new Date(s.last_seen_at ?? s.created_at).toISOString(),
+      })),
+    );
+  })
+
+  /** Signs out one other session. The current one signs out with /logout. */
+  .delete("/sessions/:id", requireUser, async (c) => {
+    const id = c.req.param("id");
+    if (!/^[0-9a-f]+$/.test(id) || id.length !== SESSION_ID_LENGTH) {
+      return apiError(c, 404, "not_found", "Not found");
+    }
+    if (c.var.sessionHash.startsWith(id)) {
+      return apiError(c, 400, "invalid_request", "Use sign out for this session");
+    }
+    const res = await c.env.DB.prepare(
+      `UPDATE sessions SET revoked_at = ?
+        WHERE user_id = ? AND substr(token_hash, 1, ?) = ? AND revoked_at IS NULL`,
+    )
+      .bind(c.var.deps.now(), c.var.userId, SESSION_ID_LENGTH, id)
+      .run();
+    if (res.meta.changes === 0) return apiError(c, 404, "not_found", "Not found");
     return c.body(null, 204);
   })
 

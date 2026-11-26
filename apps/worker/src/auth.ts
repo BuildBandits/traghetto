@@ -38,6 +38,16 @@ function sessionMiddleware(allowEnroll: boolean): MiddlewareHandler<AppEnv> {
     c.set("userId", session.userId);
     c.set("sessionHash", session.hash);
     c.set("sessionCreatedAt", session.createdAt);
+    const now = c.var.deps.now();
+    if ((session.lastSeenAt ?? 0) < now - LAST_SEEN_REFRESH_MS) {
+      const d = clientDetails(c);
+      await c.env.DB.prepare(
+        `UPDATE sessions SET last_seen_at = ?, user_agent = ?, ip = ?, country = ?, city = ?
+          WHERE token_hash = ?`,
+      )
+        .bind(now, d.userAgent, d.ip, d.country, d.city, session.hash)
+        .run();
+    }
     await next();
   };
 }
@@ -82,16 +92,35 @@ export async function currentSession(
   env: Env,
   token: string | undefined,
   now: number,
-): Promise<{ userId: string; hash: string; createdAt: number; scope: "full" | "enroll" } | null> {
+): Promise<{
+  userId: string;
+  hash: string;
+  createdAt: number;
+  scope: "full" | "enroll";
+  lastSeenAt: number | null;
+} | null> {
   if (!token) return null;
   const hash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT s.user_id, s.created_at, s.scope FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT s.user_id, s.created_at, s.scope, s.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND u.deleted_at IS NULL`,
   )
     .bind(hash, now)
-    .first<{ user_id: string; created_at: number; scope: "full" | "enroll" }>();
-  return row ? { userId: row.user_id, hash, createdAt: row.created_at, scope: row.scope } : null;
+    .first<{
+      user_id: string;
+      created_at: number;
+      scope: "full" | "enroll";
+      last_seen_at: number | null;
+    }>();
+  return row
+    ? {
+        userId: row.user_id,
+        hash,
+        createdAt: row.created_at,
+        scope: row.scope,
+        lastSeenAt: row.last_seen_at,
+      }
+    : null;
 }
 
 async function ownerUserId(env: Env, now: number): Promise<string> {
@@ -141,6 +170,19 @@ export function clientHash(c: AppContext): Promise<string> {
   return sha256Hex(c.req.header("CF-Connecting-IP") ?? "unknown");
 }
 
+const LAST_SEEN_REFRESH_MS = 10 * 60 * 1000;
+
+/** Where a request comes from: shown to the user in Settings → Sessions. */
+function clientDetails(c: AppContext) {
+  const cf = (c.req.raw as { cf?: { country?: string; city?: string } }).cf;
+  return {
+    userAgent: (c.req.header("User-Agent") ?? "").slice(0, 300) || null,
+    ip: c.req.header("CF-Connecting-IP") ?? null,
+    country: cf?.country ?? null,
+    city: cf?.city ?? null,
+  };
+}
+
 /** Creates a session and sets its cookie. An enroll-only session lasts RECENT_SIGN_IN_MS. */
 export async function startSession(
   c: AppContext,
@@ -150,10 +192,23 @@ export async function startSession(
   const now = c.var.deps.now();
   const token = randomToken(32);
   const ttl = scope === "full" ? SESSION_TTL_MS : RECENT_SIGN_IN_MS;
+  const d = clientDetails(c);
   await c.env.DB.prepare(
-    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, scope) VALUES (?, ?, ?, ?, ?)",
+    `INSERT INTO sessions (token_hash, user_id, created_at, expires_at, scope,
+       user_agent, ip, country, city, last_seen_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?3)`,
   )
-    .bind(await sha256Hex(token), userId, now, now + ttl, scope)
+    .bind(
+      await sha256Hex(token),
+      userId,
+      now,
+      now + ttl,
+      scope,
+      d.userAgent,
+      d.ip,
+      d.country,
+      d.city,
+    )
     .run();
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,

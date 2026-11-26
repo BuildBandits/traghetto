@@ -1,11 +1,18 @@
-import type { RecoveryCodes, SignInMethods, TotpEnrollment } from "@calendarbridge/shared";
+import {
+  describeUserAgent,
+  type RecoveryCodes,
+  type SessionSummary,
+  type SignInMethods,
+  type TotpEnrollment,
+} from "@calendarbridge/shared";
 import qrcode from "qrcode-generator";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { icons } from "./icons";
 import { addPasskey, confirmWithPasskey, passkeysSupported } from "./passkey";
-import { section, strings } from "./strings";
+import { language, section, strings } from "./strings";
 import { Button, Card, ErrorText, inputClass, Pill } from "./ui";
+import { formatWhen, useSettings } from "./userSettings";
 
 const t = section("security");
 
@@ -309,34 +316,108 @@ export function Security({
   );
 }
 
-/** Settings → Sessions: sign out every other browser and device. */
+/** Settings → Sessions: where you are signed in, with sign-out per session. */
 export function Sessions() {
-  const [state, setState] = useState<"idle" | "busy" | "done" | "failed">("idle");
+  const settings = useSettings();
+  const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api<SessionSummary[]>("/auth/sessions")
+      .then(setSessions)
+      .catch(() => setError(t.failed));
+  }, []);
+  useEffect(load, [load]);
+
+  const act = async (path: string, method: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(path, { method });
+      load();
+    } catch {
+      setError(t.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tz = settings?.timeZone ?? null;
+  const others = sessions?.filter((x) => !x.current).length ?? 0;
   return (
     <Card>
       <h2 className="text-lg font-semibold">{t.otherSessions}</h2>
-      <p className="mt-1 text-sm text-muted">{t.otherSessionsHelp}</p>
-      <Button
-        variant="secondary"
-        className="mt-3"
-        disabled={state === "busy"}
-        onClick={() => {
-          setState("busy");
-          api("/auth/sign-out-others", { method: "POST" })
-            .then(() => setState("done"))
-            .catch(() => setState("failed"));
-        }}
-      >
-        {t.signOutOthers}
-      </Button>
-      {state === "done" && (
-        <p role="status" className="mt-2 text-sm text-ok">
-          {t.signedOutOthers}
-        </p>
+      <p className="mt-1 text-sm text-muted">{t.sessionsHelp}</p>
+      {!sessions ? (
+        !error && <p className="mt-3 text-sm">{strings.loading}</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+          {sessions.map((x) => (
+            <li
+              key={x.id}
+              className="grid grid-cols-1 items-center gap-2 px-3 py-2.5 text-sm sm:grid-cols-[minmax(0,1fr)_auto]"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b className="font-medium">{deviceLabel(x.userAgent)}</b>
+                  {x.current && <Pill tone="ok">{t.thisBrowser}</Pill>}
+                </div>
+                <p className="text-xs text-muted tabular-nums">
+                  {[x.ip, place(x.city, x.country), t.lastActive(formatWhen(x.lastSeenAt, tz))]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                <p className="text-xs text-muted tabular-nums">
+                  {t.signedInAt(formatWhen(x.createdAt, tz))}
+                </p>
+              </div>
+              {!x.current && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => act(`/auth/sessions/${x.id}`, "DELETE")}
+                >
+                  {t.signOutSession}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-      {state === "failed" && <ErrorText>{t.failed}</ErrorText>}
+      {others > 1 && (
+        <Button
+          variant="secondary"
+          className="mt-3"
+          disabled={busy}
+          onClick={() => act("/auth/sign-out-others", "POST")}
+        >
+          {t.signOutOthers}
+        </Button>
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </Card>
   );
+}
+
+/** "Edge on Windows", or the raw-free fallback when the browser is not recognized. */
+function deviceLabel(userAgent: string | null): string {
+  const { browser, os } = describeUserAgent(userAgent);
+  if (browser && os) return t.browserOn(browser, os);
+  return browser || os || t.unknownDevice;
+}
+
+/** "Milan, Italy" in the interface language; the country comes as an ISO code from Cloudflare. */
+function place(city: string | null, country: string | null): string {
+  let name = country ?? "";
+  if (country && /^[A-Z]{2}$/.test(country)) {
+    try {
+      name = new Intl.DisplayNames([language], { type: "region" }).of(country) ?? country;
+    } catch {
+      // Older browsers: keep the code.
+    }
+  }
+  return [city, name].filter(Boolean).join(", ");
 }
 
 /** Shown when the session is too old to change sign-in methods: confirm in place. */

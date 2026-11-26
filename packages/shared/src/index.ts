@@ -62,6 +62,49 @@ export interface SignInMethods {
   password: boolean | null;
 }
 
+/** A signed-in browser or device (Settings → Sessions). */
+export interface SessionSummary {
+  /** Short public id of the session; never the token or its full hash. */
+  id: string;
+  current: boolean;
+  userAgent: string | null;
+  ip: string | null;
+  country: string | null;
+  city: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+/** "Edge on Windows" style summary of a User-Agent header, for display only. */
+export function describeUserAgent(ua: string | null): { browser: string; os: string } {
+  const s = ua ?? "";
+  const browser = /Edg\//.test(s)
+    ? "Edge"
+    : /OPR\/|Opera/.test(s)
+      ? "Opera"
+      : /Firefox\/|FxiOS/.test(s)
+        ? "Firefox"
+        : /CriOS|Chrome\//.test(s)
+          ? "Chrome"
+          : /Safari\//.test(s)
+            ? "Safari"
+            : "";
+  const os = /iPhone|iPad|iPod/.test(s)
+    ? "iOS"
+    : /Android/.test(s)
+      ? "Android"
+      : /Windows/.test(s)
+        ? "Windows"
+        : /Mac OS X|Macintosh/.test(s)
+          ? "macOS"
+          : /CrOS/.test(s)
+            ? "ChromeOS"
+            : /Linux/.test(s)
+              ? "Linux"
+              : "";
+  return { browser, os };
+}
+
 /** Recovery codes are issued with the first second factor; null when some already exist. */
 export interface PasskeyCreated {
   recoveryCodes: string[] | null;
