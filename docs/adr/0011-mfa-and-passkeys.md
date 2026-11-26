@@ -27,8 +27,9 @@ The owner asked for MFA and passwordless sign-in.
 1. Passkey → session.
 2. Password → if any second factor is enrolled, a TOTP code, a passkey or a recovery code is
    required before the session is created.
-3. Once at least one passkey exists, the owner may turn password sign-in off. Passkeys and recovery
-   codes then remain.
+3. Once at least one passkey exists, the owner may turn password sign-in off. Passkeys then remain;
+   the last passkey cannot be removed while password sign-in is off. Recovery codes only replace
+   the second step after the password, never the password itself.
 
 **Hardening**
 

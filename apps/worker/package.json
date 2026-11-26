@@ -15,6 +15,7 @@
     "@calendarbridge/provider-microsoft": "workspace:*",
     "@calendarbridge/security": "workspace:*",
     "@calendarbridge/shared": "workspace:*",
+    "@simplewebauthn/server": "14.1.0",
     "hono": "4.13.22",
     "zod": "4.6.7"
   },

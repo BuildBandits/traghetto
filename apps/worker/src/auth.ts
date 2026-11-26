@@ -128,10 +128,38 @@ export async function startSession(c: AppContext, userId: string): Promise<void>
   });
 }
 
-/** True when the user must pass a second factor after the password. */
-async function hasSecondFactor(env: Env, userId: string): Promise<boolean> {
+/** Second factors a password sign-in must be followed by; empty when none is enrolled. */
+async function secondFactors(env: Env, userId: string): Promise<LoginResponse["secondFactor"]> {
   const row = await env.DB.prepare(
-    "SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
+    `SELECT EXISTS (SELECT 1 FROM auth_totp WHERE user_id = ?1 AND confirmed_at IS NOT NULL) AS totp,
+            EXISTS (SELECT 1 FROM auth_passkeys WHERE user_id = ?1) AS passkey`,
+  )
+    .bind(userId)
+    .first<{ totp: number; passkey: number }>();
+  const factors: LoginResponse["secondFactor"] = [];
+  if (row?.totp) factors.push("totp");
+  if (row?.passkey) factors.push("passkey");
+  if (factors.length) factors.push("recovery_code");
+  return factors;
+}
+
+export async function hasSecondFactor(env: Env, userId: string): Promise<boolean> {
+  return (await secondFactors(env, userId)).length > 0;
+}
+
+export const PASSWORD_SETTING = "password_sign_in";
+
+/** Whether ADMIN_PASSWORD may be used to sign in (the owner can turn it off, ADR 0011). */
+export async function passwordSignInEnabled(env: Env): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT value FROM instance_settings WHERE key = ?")
+    .bind(PASSWORD_SETTING)
+    .first<{ value: string }>();
+  return row?.value !== "off";
+}
+
+export async function isOwner(env: Env, userId: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    "SELECT 1 FROM instance_settings WHERE key = 'owner_user_id' AND value = ?",
   )
     .bind(userId)
     .first();
@@ -148,6 +176,9 @@ export const authRoutes = new Hono<AppEnv>()
     }
     const body = await parseBody(c, LoginBody);
     if (!body) return apiError(c, 400, "invalid_request", "Password required");
+    if (!(await passwordSignInEnabled(c.env))) {
+      return apiError(c, 403, "authorization_denied", "Password sign-in is turned off");
+    }
 
     const client = await clientHash(c);
     if (await isLockedOut(c.env, client, now)) {
@@ -160,7 +191,8 @@ export const authRoutes = new Hono<AppEnv>()
     await clearFailures(c.env, client);
 
     const userId = await ownerUserId(c.env, now);
-    if (await hasSecondFactor(c.env, userId)) {
+    const factors = await secondFactors(c.env, userId);
+    if (factors.length) {
       const pending = randomToken(32);
       await c.env.DB.prepare(
         `INSERT INTO auth_challenges (id_hash, user_id, purpose, created_at, expires_at)
@@ -175,7 +207,7 @@ export const authRoutes = new Hono<AppEnv>()
         path: "/",
         maxAge: PENDING_TTL_MS / 1000,
       });
-      return c.json<LoginResponse>({ secondFactor: ["totp", "recovery_code"] });
+      return c.json<LoginResponse>({ secondFactor: factors });
     }
     await startSession(c, userId);
     return c.body(null, 204);

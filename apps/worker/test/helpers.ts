@@ -50,6 +50,7 @@ export async function resetDb() {
   await env.DB.batch(
     [
       "auth_challenges",
+      "auth_passkeys",
       "auth_recovery_codes",
       "auth_totp",
       "user_settings",

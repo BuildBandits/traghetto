@@ -2,6 +2,7 @@ import type { RecoveryCodes, SignInMethods, TotpEnrollment } from "@calendarbrid
 import qrcode from "qrcode-generator";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
+import { addPasskey, passkeysSupported } from "./passkey";
 import { section, strings } from "./strings";
 import { Button, Card, ErrorText, inputClass, Pill } from "./ui";
 
@@ -15,6 +16,7 @@ export function Security() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [passkeyName, setPasskeyName] = useState("");
 
   const load = useCallback(() => {
     api<SignInMethods>("/auth/methods")
@@ -53,6 +55,103 @@ export function Security() {
         <p role="status" className="mt-3 rounded-xl border border-line bg-page p-3 text-sm">
           {t.signInAgain}
         </p>
+      )}
+
+      <section className="mt-4 border-t border-line pt-4" aria-label={t.passkeys}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-medium">{t.passkeys}</p>
+            <p className="text-sm text-muted">{t.passkeysHelp}</p>
+          </div>
+        </div>
+        {methods.passkeys.length > 0 && (
+          <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+            {methods.passkeys.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0">
+                  <b>{p.name}</b>
+                  <span className="block text-xs text-muted tabular-nums">
+                    {t.passkeyDates(p.createdAt.slice(0, 10), p.lastUsedAt?.slice(0, 10) ?? null)}
+                  </span>
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={busy || locked}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/auth/passkeys/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+                      load();
+                    })
+                  }
+                >
+                  {t.remove}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {passkeysSupported() ? (
+          <form
+            className="mt-3 flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                const res = await addPasskey(passkeyName.trim() || t.passkeyDefault);
+                setPasskeyName("");
+                if (res.recoveryCodes) setCodes(res.recoveryCodes);
+                load();
+              });
+            }}
+          >
+            <label className="block min-w-48 flex-1 text-sm">
+              {t.passkeyName}
+              <input
+                value={passkeyName}
+                maxLength={64}
+                placeholder={t.passkeyNamePlaceholder}
+                onChange={(e) => setPasskeyName(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <Button type="submit" disabled={busy || locked}>
+              {t.addPasskey}
+            </Button>
+          </form>
+        ) : (
+          <p className="mt-3 text-sm text-muted">{t.noPasskeySupport}</p>
+        )}
+      </section>
+
+      {methods.password !== null && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <div className="min-w-0">
+            <p className="font-medium">{t.password}</p>
+            <p className="text-sm text-muted">
+              {methods.password ? t.passwordOnHelp : t.passwordOffHelp}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone={methods.password ? "idle" : "ok"}>{methods.password ? t.on : t.off}</Pill>
+            <Button
+              variant="secondary"
+              disabled={busy || locked || (methods.password && methods.passkeys.length === 0)}
+              onClick={() =>
+                run(async () => {
+                  await api("/auth/password-sign-in", {
+                    method: "PUT",
+                    json: { enabled: !methods.password },
+                  });
+                  load();
+                })
+              }
+            >
+              {methods.password ? t.turnOff : t.turnOn}
+            </Button>
+          </div>
+        </div>
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
@@ -112,7 +211,7 @@ export function Security() {
         />
       )}
 
-      {methods.totp && (
+      {(methods.totp || methods.passkeys.length > 0) && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div className="min-w-0">
             <p className="font-medium">{t.recoveryCodes}</p>

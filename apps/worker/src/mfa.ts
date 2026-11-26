@@ -13,7 +13,11 @@ import * as z from "zod/mini";
 import {
   clearFailures,
   clientHash,
+  hasSecondFactor,
   isLockedOut,
+  isOwner,
+  PASSWORD_SETTING,
+  passwordSignInEnabled,
   PENDING_COOKIE,
   RECENT_SIGN_IN_MS,
   recordFailure,
@@ -62,7 +66,7 @@ async function useSecondFactor(env: Env, userId: string, code: string, now: numb
 }
 
 /** Replaces the user's recovery codes and returns the new ones (shown once). */
-async function issueRecoveryCodes(env: Env, userId: string, now: number): Promise<string[]> {
+export async function issueRecoveryCodes(env: Env, userId: string, now: number): Promise<string[]> {
   const codes = newRecoveryCodes();
   const hashes = await Promise.all(codes.map((c) => sha256Hex(normalizeRecoveryCode(c))));
   await env.DB.batch([
@@ -75,6 +79,8 @@ async function issueRecoveryCodes(env: Env, userId: string, now: number): Promis
   ]);
   return codes;
 }
+
+const PasswordBody = z.object({ enabled: z.boolean() });
 
 export const mfaRoutes = new Hono<AppEnv>()
   /** Second step of a password sign-in: a TOTP code or a recovery code. */
@@ -116,7 +122,7 @@ export const mfaRoutes = new Hono<AppEnv>()
 
   .get("/methods", requireUser, async (c) => {
     const userId = c.var.userId;
-    const [totp, codes] = await Promise.all([
+    const [totp, codes, passkeys, owner, password] = await Promise.all([
       c.env.DB.prepare("SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL")
         .bind(userId)
         .first(),
@@ -125,11 +131,28 @@ export const mfaRoutes = new Hono<AppEnv>()
       )
         .bind(userId)
         .first<{ n: number }>(),
+      c.env.DB.prepare(
+        `SELECT id, name, created_at, last_used_at FROM auth_passkeys
+          WHERE user_id = ? ORDER BY created_at`,
+      )
+        .bind(userId)
+        .all<{ id: string; name: string; created_at: number; last_used_at: number | null }>(),
+      isOwner(c.env, userId),
+      passwordSignInEnabled(c.env),
     ]);
+    const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
     return c.json<SignInMethods>({
       totp: totp !== null,
       recoveryCodesLeft: codes?.n ?? 0,
       recentSignIn: c.var.sessionCreatedAt >= c.var.deps.now() - RECENT_SIGN_IN_MS,
+      passkeys: passkeys.results.map((p) => ({
+        id: p.id,
+        name: p.name,
+        createdAt: iso(p.created_at)!,
+        lastUsedAt: iso(p.last_used_at),
+      })),
+      // Only the owner signs in with ADMIN_PASSWORD.
+      password: owner ? password : null,
     });
   })
 
@@ -176,20 +199,43 @@ export const mfaRoutes = new Hono<AppEnv>()
   })
 
   .delete("/totp", requireUser, requireRecentSignIn, async (c) => {
+    // Recovery codes stay while a passkey still counts as a second factor.
     await c.env.DB.batch([
       c.env.DB.prepare("DELETE FROM auth_totp WHERE user_id = ?").bind(c.var.userId),
-      c.env.DB.prepare("DELETE FROM auth_recovery_codes WHERE user_id = ?").bind(c.var.userId),
+      c.env.DB.prepare(
+        `DELETE FROM auth_recovery_codes WHERE user_id = ?1
+           AND NOT EXISTS (SELECT 1 FROM auth_passkeys WHERE user_id = ?1)`,
+      ).bind(c.var.userId),
     ]);
     return c.body(null, 204);
   })
 
-  .post("/recovery-codes", requireUser, requireRecentSignIn, async (c) => {
-    const totp = await c.env.DB.prepare(
-      "SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
+  /** Owner only: turn ADMIN_PASSWORD sign-in off (needs a passkey) or back on. */
+  .put("/password-sign-in", requireUser, requireRecentSignIn, async (c) => {
+    const body = await parseBody(c, PasswordBody);
+    if (!body) return apiError(c, 400, "invalid_request", "enabled required");
+    if (!(await isOwner(c.env, c.var.userId))) {
+      return apiError(c, 403, "authorization_denied", "Only the owner can change this");
+    }
+    if (!body.enabled) {
+      const passkey = await c.env.DB.prepare("SELECT 1 FROM auth_passkeys WHERE user_id = ?")
+        .bind(c.var.userId)
+        .first();
+      if (!passkey) return apiError(c, 400, "invalid_request", "Add a passkey first");
+    }
+    await c.env.DB.prepare(
+      `INSERT INTO instance_settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (key) DO UPDATE SET value = ?2, updated_at = ?3`,
     )
-      .bind(c.var.userId)
-      .first();
-    if (!totp) return apiError(c, 400, "invalid_request", "Set up a second factor first");
+      .bind(PASSWORD_SETTING, body.enabled ? "on" : "off", c.var.deps.now())
+      .run();
+    return c.body(null, 204);
+  })
+
+  .post("/recovery-codes", requireUser, requireRecentSignIn, async (c) => {
+    if (!(await hasSecondFactor(c.env, c.var.userId))) {
+      return apiError(c, 400, "invalid_request", "Set up a second factor first");
+    }
     return c.json<RecoveryCodes>({
       recoveryCodes: await issueRecoveryCodes(c.env, c.var.userId, c.var.deps.now()),
     });

@@ -40,11 +40,13 @@ export interface InstanceStatus {
   /** Whether the required deploy-time secrets are present and long enough. */
   secrets: { encryptionKey: boolean; adminPassword: boolean };
   signedIn: boolean;
+  /** False when the owner turned ADMIN_PASSWORD sign-in off (passkeys only). */
+  passwordSignIn: boolean;
 }
 
 /** 200 body of a password sign-in that still needs a second factor; 204 means signed in. */
 export interface LoginResponse {
-  secondFactor: ("totp" | "recovery_code")[];
+  secondFactor: ("totp" | "passkey" | "recovery_code")[];
 }
 
 /** The signed-in user's sign-in methods (ADR 0011). */
@@ -53,6 +55,14 @@ export interface SignInMethods {
   recoveryCodesLeft: number;
   /** Whether the session is young enough to change sign-in methods. */
   recentSignIn: boolean;
+  passkeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[];
+  /** ADMIN_PASSWORD sign-in on or off; null for users other than the owner. */
+  password: boolean | null;
+}
+
+/** Recovery codes are issued with the first second factor; null when some already exist. */
+export interface PasskeyCreated {
+  recoveryCodes: string[] | null;
 }
 
 /** Shown once, right after enabling the authenticator app or regenerating codes. */

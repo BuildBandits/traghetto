@@ -34,6 +34,12 @@ export const it: Strings = {
     code: "Codice",
     codeHelp: "Dall'app di autenticazione, oppure uno dei codici di recupero.",
     codeFailed: "Codice errato o già usato.",
+    passkey: "Accedi con una passkey",
+    passkeyInstead: "Usa invece una passkey",
+    passkeyFailed: "La passkey non è stata accettata, oppure la richiesta è stata annullata.",
+    or: "oppure",
+    recoveryHelp: "Uno dei tuoi codici di recupero.",
+    noPasskeySupport: "Questo browser non supporta le passkey. Usane uno che le supporta.",
   },
   setup: {
     secretsTitle: "Completa l'installazione",
@@ -283,6 +289,24 @@ export const it: Strings = {
     codesHelp:
       "Non verranno mostrati di nuovo. Ogni codice ti fa accedere una volta se perdi il telefono. I nuovi codici sostituiscono i vecchi.",
     saved: "Li ho salvati",
+    passkeys: "Passkey",
+    passkeysHelp:
+      "Accedi con impronta, volto o PIN del dispositivo, senza password. Consigliato. Aggiungine una su ogni dispositivo che usi.",
+    passkeyDates: (created: string, used: string | null) =>
+      used ? `Aggiunta il ${created} · ultimo uso ${used}` : `Aggiunta il ${created} · mai usata`,
+    passkeyName: "Nome della nuova passkey",
+    passkeyNamePlaceholder: "Portatile di lavoro",
+    passkeyDefault: "Passkey",
+    addPasskey: "Aggiungi passkey",
+    noPasskeySupport: "Questo browser non supporta le passkey.",
+    password: "Accesso con password",
+    passwordOnHelp:
+      "La password del deployment funziona ancora, seguita da un secondo passo. Disattivala quando hai una passkey.",
+    passwordOffHelp:
+      "Solo le passkey possono accedere. Se le perdi tutte, la guida self-hosting spiega come riattivare la password.",
+    off: "Disattivata",
+    turnOff: "Disattiva",
+    turnOn: "Attiva",
     otherSessions: "Altre sessioni",
     otherSessionsHelp: "Esce da tutti gli altri browser e dispositivi. Questo resta connesso.",
     signOutOthers: "Esci da tutti gli altri",

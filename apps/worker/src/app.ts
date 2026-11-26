@@ -3,11 +3,19 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 import pkg from "../package.json";
-import { authRoutes, currentSession, requireSameOrigin, requireUser, SESSION_COOKIE } from "./auth";
+import {
+  authRoutes,
+  currentSession,
+  passwordSignInEnabled,
+  requireSameOrigin,
+  requireUser,
+  SESSION_COOKIE,
+} from "./auth";
 import { type AppEnv, apiError, type Deps } from "./context";
 import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
 import { mfaRoutes } from "./mfa";
+import { passkeyRoutes } from "./passkeys";
 import { settingsRoutes } from "./settings";
 import { setupRoutes } from "./setup";
 import { conflictRoutes, profileRoutes, syncRunRoutes } from "./sync/routes";
@@ -38,11 +46,13 @@ export function createApp(deps: Deps) {
       version: pkg.version,
       secrets: secretsStatus(c.env),
       signedIn: session !== null,
+      passwordSignIn: await passwordSignInEnabled(c.env).catch(() => true),
     });
   });
 
   app.route("/v1/auth", authRoutes);
   app.route("/v1/auth", mfaRoutes);
+  app.route("/v1/auth", passkeyRoutes);
   app.get("/v1/me", requireUser, (c) => c.json({ userId: c.var.userId }));
   app.route("/v1/setup", setupRoutes);
   app.route("/v1/connections", connectionRoutes);

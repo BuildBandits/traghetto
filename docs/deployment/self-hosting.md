@@ -109,19 +109,24 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
 
 ## Sign-in security and recovery
 
-In **Settings → Sign-in security** you can add an authenticator app (TOTP). After that, signing
-in asks for a 6-digit code after the password, or one of the ten recovery codes shown at setup.
-Changing sign-in methods needs a sign-in from the last 15 minutes.
+In **Settings → Sign-in security** you can add passkeys and an authenticator app (TOTP).
 
-If you lose both the authenticator app and the recovery codes, whoever controls the Cloudflare
-account can remove the second factor (ADR 0011). Run from a clone of the repository:
+- A passkey signs in on its own, without the password.
+- Once any of them is set up, the password must be followed by a second step: a passkey, a
+  6-digit code, or one of the ten recovery codes shown at setup.
+- With at least one passkey, the owner can turn password sign-in off.
+- Changing sign-in methods needs a sign-in from the last 15 minutes.
+
+If you lose your second factors and recovery codes, whoever controls the Cloudflare account can
+reset sign-in (ADR 0011). Run from a clone of the repository:
 
 ```sh
-pnpm exec wrangler d1 execute calendarbridge --remote \
-  --command "DELETE FROM auth_totp; DELETE FROM auth_recovery_codes;"
+pnpm exec wrangler d1 execute calendarbridge --remote --command \
+  "DELETE FROM auth_totp; DELETE FROM auth_recovery_codes; DELETE FROM auth_passkeys;
+   DELETE FROM instance_settings WHERE key = 'password_sign_in';"
 ```
 
-Then sign in with `ADMIN_PASSWORD` alone and set up the authenticator app again. To also sign out
+Then sign in with `ADMIN_PASSWORD` alone and set up your sign-in methods again. To also sign out
 every browser, add `UPDATE sessions SET revoked_at = unixepoch() * 1000;` to the command.
 
 ## Not yet verified

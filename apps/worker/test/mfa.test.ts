@@ -150,7 +150,7 @@ describe("second factor", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: { category: "reauthentication_required" } });
     const methods = await (await app.request("/api/v1/auth/methods", { cookie })).json();
-    expect(methods).toEqual({ totp: false, recoveryCodesLeft: 0, recentSignIn: false });
+    expect(methods).toMatchObject({ totp: false, recoveryCodesLeft: 0, recentSignIn: false });
   });
 
   it("removing the authenticator app restores password-only sign-in", async () => {

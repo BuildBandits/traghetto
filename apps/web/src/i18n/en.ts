@@ -32,6 +32,12 @@ export const en = {
     code: "Code",
     codeHelp: "From your authenticator app, or one of your recovery codes.",
     codeFailed: "Wrong or already used code.",
+    passkey: "Sign in with a passkey",
+    passkeyInstead: "Use a passkey instead",
+    passkeyFailed: "The passkey was not accepted, or the request was cancelled.",
+    or: "or",
+    recoveryHelp: "One of your recovery codes.",
+    noPasskeySupport: "This browser does not support passkeys. Use one that does.",
   },
   setup: {
     secretsTitle: "Finish the deployment",
@@ -278,6 +284,24 @@ export const en = {
     codesHelp:
       "They will not be shown again. Each code signs you in once if you lose your phone. New codes replace the old ones.",
     saved: "I have saved them",
+    passkeys: "Passkeys",
+    passkeysHelp:
+      "Sign in with your fingerprint, face or device PIN, without a password. Recommended. Add one on each device you use.",
+    passkeyDates: (created: string, used: string | null) =>
+      used ? `Added ${created} · last used ${used}` : `Added ${created} · not used yet`,
+    passkeyName: "Name for the new passkey",
+    passkeyNamePlaceholder: "Work laptop",
+    passkeyDefault: "Passkey",
+    addPasskey: "Add passkey",
+    noPasskeySupport: "This browser does not support passkeys.",
+    password: "Password sign-in",
+    passwordOnHelp:
+      "The deployment password still works, followed by a second step. Turn it off once you have a passkey.",
+    passwordOffHelp:
+      "Only passkeys can sign in. If you lose all of them, the self-hosting guide explains how to turn the password back on.",
+    off: "Off",
+    turnOff: "Turn off",
+    turnOn: "Turn on",
     otherSessions: "Other sessions",
     otherSessionsHelp: "Signs out every other browser and device. This one stays signed in.",
     signOutOthers: "Sign out everywhere else",

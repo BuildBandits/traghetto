@@ -2,6 +2,7 @@ import type { LoginResponse } from "@calendarbridge/shared";
 import type { InstanceStatus } from "@calendarbridge/shared";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
+import { passkeysSupported, signInWithPasskey } from "./passkey";
 import { strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
@@ -36,7 +37,7 @@ export function Gate({
   if (!status.secrets.encryptionKey || !status.secrets.adminPassword) {
     return <MissingSecrets status={status} />;
   }
-  if (!status.signedIn) return <SignIn onSignedIn={refresh} />;
+  if (!status.signedIn) return <SignIn onSignedIn={refresh} password={status.passwordSignIn} />;
   return children(() => {
     void api("/auth/logout", { method: "POST" }).finally(refresh);
   }, status);
@@ -73,19 +74,33 @@ function MissingSecrets({ status }: { status: InstanceStatus }) {
   );
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+function SignIn({
+  onSignedIn,
+  password: passwordOn,
+}: {
+  onSignedIn: () => void;
+  password: boolean;
+}) {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [needsCode, setNeedsCode] = useState(false);
+  // Set after a correct password when a second factor is still needed.
+  const [factors, setFactors] = useState<LoginResponse["secondFactor"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const canPasskey = passkeysSupported();
+
+  const fail = (err: unknown, fallback: string) => {
+    setError(
+      err instanceof ApiRequestError && err.status === 429 ? strings.signIn.locked : fallback,
+    );
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      if (needsCode) {
+      if (factors) {
         await api("/auth/login/verify", { method: "POST", json: { code } });
         onSignedIn();
         return;
@@ -95,24 +110,33 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         method: "POST",
         json: { password },
       });
-      if (res?.secondFactor) setNeedsCode(true);
+      if (res?.secondFactor) setFactors(res.secondFactor);
       else onSignedIn();
     } catch (err) {
-      setError(
-        err instanceof ApiRequestError && err.status === 429
-          ? strings.signIn.locked
-          : needsCode
-            ? strings.signIn.codeFailed
-            : strings.signIn.failed,
-      );
-      if (needsCode && err instanceof ApiRequestError && /expired/i.test(err.message)) {
-        setNeedsCode(false);
+      fail(err, factors ? strings.signIn.codeFailed : strings.signIn.failed);
+      if (factors && err instanceof ApiRequestError && /expired/i.test(err.message)) {
+        setFactors(null);
         setCode("");
       }
     } finally {
       setBusy(false);
     }
   };
+
+  const withPasskey = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await signInWithPasskey();
+      onSignedIn();
+    } catch (err) {
+      fail(err, strings.signIn.passkeyFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const showPasskey = canPasskey && (!factors || factors.includes("passkey"));
 
   return (
     <Centered>
@@ -121,38 +145,63 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           <img src="/icon-192.png" alt="" width={40} height={40} />
           {strings.appName}
         </h1>
-        <form onSubmit={submit}>
-          {needsCode ? (
-            <label className="block text-sm">
-              {strings.signIn.code}
-              <input
-                autoComplete="one-time-code"
-                autoFocus
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className={`${inputClass} tabular-nums`}
-              />
-              <span className="mt-1 block text-xs text-muted">{strings.signIn.codeHelp}</span>
-            </label>
-          ) : (
-            <label className="block text-sm">
-              {strings.signIn.password}
-              <input
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-          )}
-          {error && <ErrorText>{error}</ErrorText>}
-          <Button type="submit" disabled={busy} className="mt-4">
-            {strings.signIn.submit}
-          </Button>
-        </form>
+        {showPasskey && (
+          <>
+            <Button
+              variant={factors ? "next" : "primary"}
+              disabled={busy}
+              onClick={withPasskey}
+              className="w-full"
+            >
+              {factors ? strings.signIn.passkeyInstead : strings.signIn.passkey}
+            </Button>
+            {(passwordOn || factors) && (
+              <p className="my-4 text-center text-xs text-muted">{strings.signIn.or}</p>
+            )}
+          </>
+        )}
+        {(passwordOn || factors) && (
+          <form onSubmit={submit}>
+            {factors ? (
+              <label className="block text-sm">
+                {strings.signIn.code}
+                <input
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className={`${inputClass} tabular-nums`}
+                />
+                <span className="mt-1 block text-xs text-muted">
+                  {factors.includes("totp") ? strings.signIn.codeHelp : strings.signIn.recoveryHelp}
+                </span>
+              </label>
+            ) : (
+              <label className="block text-sm">
+                {strings.signIn.password}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+            )}
+            <Button
+              type="submit"
+              variant={showPasskey && !factors ? "secondary" : "primary"}
+              disabled={busy}
+              className="mt-4"
+            >
+              {strings.signIn.submit}
+            </Button>
+          </form>
+        )}
+        {!passwordOn && !canPasskey && <p className="text-sm">{strings.signIn.noPasskeySupport}</p>}
+        {error && <ErrorText>{error}</ErrorText>}
       </Card>
     </Centered>
   );

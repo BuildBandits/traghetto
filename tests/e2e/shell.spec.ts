@@ -4,14 +4,14 @@ import { E2E_PASSWORD } from "../../playwright.config";
 async function signIn(page: Page) {
   await page.goto("/");
   await page.getByLabel("Password").fill(E2E_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
 }
 
 test("sign-in protects the dashboard", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Password").fill("wrong-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Sign-in failed");
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
 });
