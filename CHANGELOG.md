@@ -12,6 +12,10 @@ All notable changes are documented here. The project follows [Semantic Versionin
   never re-copied. One-way profiles convert in place after a preview. Verified on real
   Microsoft 365 and Google calendars (edits, creations, deletions both ways, conflicts).
 - One-way: copies deleted in the destination are recreated, also when the source is unchanged.
+- Recurring events copied as real series in one-way profiles (ADR 0010): rule conversion between
+  Graph and RRULE, occurrences reconciled by original start, unconvertible rules fall back to
+  occurrences. Verified on real calendars: weekly and "second Tuesday" series created as series,
+  a series moved to another weekday, a single occurrence cancelled, a series deleted.
 - Sync interval from 5 minutes to 1 day (default 30 minutes).
 - Failed runs show a sanitized error message in Activity; a warning appears when an enabled
   profile has not run for three intervals.
