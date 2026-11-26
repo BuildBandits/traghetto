@@ -59,6 +59,16 @@ These are estimates. Milestone 0.9.0 replaces them with measured numbers.
 
 Before 0.3.1 (947 KB bundle) sync runs measured 10–26 ms.
 
+Measured 2026-11-26 with the destination check (one-way) and two-way sync:
+
+| Invocation                                  | CPU    | Calls |
+| ------------------------------------------- | ------ | ----- |
+| One-way run (source scan + destination ids) | ~13 ms | 4     |
+| Two-way run (both scans, one pair update)   | ~11 ms | 3     |
+
+Both are slightly above the documented 10 ms Free plan CPU limit; Cloudflare has completed every
+run so far. This stays an open risk to reduce before 1.0.
+
 ## Open risks
 
 - **10 ms CPU** may be too tight for large initial imports. Mitigation: small page sizes and
