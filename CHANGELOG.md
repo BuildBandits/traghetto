@@ -4,6 +4,23 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- Two-way synchronization (ADR 0009): three-way field merge with a canonical baseline, origin
+  wins same-field conflicts (listed on the new Conflicts page), deletions propagate both ways,
+  edits beat deletes, meetings organized by others are never changed or deleted, copies are
+  never re-copied. One-way profiles convert in place after a preview. Verified on real
+  Microsoft 365 and Google calendars (edits, creations, deletions both ways, conflicts).
+- One-way: copies deleted in the destination are recreated, also when the source is unchanged.
+- Sync interval from 5 minutes to 1 day (default 30 minutes).
+- Failed runs show a sanitized error message in Activity; a warning appears when an enabled
+  profile has not run for three intervals.
+
+### Fixed
+
+- Activity API renamed to `/api/v1/sync-runs`: tracker blockers blocked `/v1/activity`.
+- A successful run clears the previous run's error.
+
 ## [0.3.1] - 2026-11-25
 
 ### Changed
