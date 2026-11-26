@@ -4,6 +4,44 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-26
+
+### Known limitations
+
+- Invited people sign in with passkeys only; there are no per-user passwords (password hashing
+  does not fit the Free plan CPU limit). The owner signs in with `ADMIN_PASSWORD` plus a second
+  step, or with a passkey.
+- The authenticator app cannot be replaced in one step: remove it and set it up again (allowed
+  while a passkey exists).
+
+### Added
+
+- New interface following the approved prototype: sidebar navigation, Overview dashboard
+  (attention items, stats, profiles, recent activity), redesigned Profiles, Accounts, Activity,
+  Conflicts and Settings; self-hosted fonts, design tokens, light and dark themes.
+- Languages: English and Italian, switchable from the sidebar menu and Settings.
+- New profile wizard in five steps; Preview is the highlighted first step, Start explains why it
+  is disabled; tools (Find duplicates, Delete) moved inside Edit; calendars sorted A-Z.
+- Conflicts show a changed start and end of the same event as one "Time" item.
+- Sign-in security (ADR 0011): passkeys, authenticator app (TOTP, RFC 6238), ten one-time recovery
+  codes. The password is always followed by a second step; a fresh installation must set one up
+  first. The owner can turn password sign-in off once a passkey exists. Changing sign-in methods
+  needs a recent sign-in, confirmed in place with a passkey or a code.
+- Sessions: device, browser, IP and approximate location for each session, sign out any of them
+  or all others. Ended sessions are deleted with their details.
+- Other people by invitation: single-use links valid 72 hours, passkey registration, separate
+  data per person; the owner sees people and pending invitations and can revoke or remove them.
+  Every user has an editable display name; Owner and Member are roles.
+- Settings: activity retention (7, 30 or 90 days), export of profiles and settings as JSON
+  (no tokens), deletion of all of a user's synchronization data.
+- Signed-out landing page explaining CalendarBridge; Privacy and Terms linked from it and from
+  the sidebar.
+
+### Changed
+
+- App registrations (OAuth clients) can be changed by the owner only.
+- The privacy policy lists the session details that are stored.
+
 ## [0.4.0] - 2026-11-26
 
 ### Known limitations
