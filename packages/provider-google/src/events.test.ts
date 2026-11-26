@@ -4,6 +4,7 @@ import {
   createGoogleCopy,
   deleteGoogleCopy,
   fromGoogleEvent,
+  getGoogleSeries,
   googleCopyId,
   patchGoogleCopy,
   patchGoogleFields,
@@ -163,5 +164,60 @@ describe("two-way support (Google)", () => {
     const fetchFn = queuedFetch([Response.json({ status: "confirmed" })]);
     await patchGoogleFields({ accessToken: "at", fetch: fetchFn }, "fam", "g1", { free: true });
     expect(await fetchFn.calls[0]!.json()).toEqual({ transparency: "transparent" });
+  });
+});
+
+describe("series (Google)", () => {
+  it("reads a recurring event with its rule and zone", async () => {
+    const fetchFn = queuedFetch([
+      Response.json({
+        id: "s1",
+        summary: "Piano",
+        start: { dateTime: "2026-12-01T17:00:00+01:00", timeZone: "Europe/Rome" },
+        end: { dateTime: "2026-12-01T18:00:00+01:00", timeZone: "Europe/Rome" },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU", "EXDATE;TZID=Europe/Rome:20261208T170000"],
+      }),
+    ]);
+    const s = await getGoogleSeries({ accessToken: "at", fetch: fetchFn }, "fam", "s1");
+    expect(s).toMatchObject({
+      rule: { frequency: "weekly", byWeekday: [{ day: "TU" }] },
+      timeZone: "Europe/Rome",
+    });
+  });
+
+  it("maps an instance's original start to a UTC instant", () => {
+    const e = fromGoogleEvent("fam", {
+      id: "s1_20261208T160000Z",
+      summary: "Piano",
+      start: { dateTime: "2026-12-08T18:00:00+01:00" },
+      end: { dateTime: "2026-12-08T19:00:00+01:00" },
+      recurringEventId: "s1",
+      originalStartTime: { dateTime: "2026-12-08T17:00:00+01:00", timeZone: "Europe/Rome" },
+    });
+    expect(e?.originalStart).toEqual({
+      kind: "dateTime",
+      dateTime: "2026-12-08T16:00:00Z",
+      timeZone: "UTC",
+    });
+  });
+
+  it("creates a series copy with an RRULE", async () => {
+    const fetchFn = queuedFetch([Response.json({})]);
+    await createGoogleCopy(
+      { accessToken: "at", fetch: fetchFn },
+      "fam",
+      "cbid",
+      {
+        ...copy,
+        start: { kind: "dateTime", dateTime: "2026-12-01T08:00:00Z", timeZone: "Europe/Rome" },
+        end: { kind: "dateTime", dateTime: "2026-12-01T09:00:00Z", timeZone: "Europe/Rome" },
+        recurrence: { frequency: "daily", interval: 1, count: 5 },
+      },
+      { profileId: "p", sourceEventId: "s" },
+    );
+    expect(await fetchFn.calls[0]!.json()).toMatchObject({
+      start: { dateTime: "2026-12-01T08:00:00Z", timeZone: "Europe/Rome" },
+      recurrence: ["RRULE:FREQ=DAILY;COUNT=5"],
+    });
   });
 });

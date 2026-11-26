@@ -5,6 +5,11 @@ import {
   type CopyEvent,
   type CopyWriteResult,
   type EventTime,
+  fromGraphRecurrence,
+  type GraphRecurrence,
+  type RuleWithWeekStart,
+  toGraphRecurrence,
+  type Converted,
   checkIdTokenClaims,
   type OAuthAdapter,
   type ProviderContext,
@@ -13,9 +18,9 @@ import {
   requestToken,
 } from "@calendarbridge/core";
 import { decodeJwtPayload, sha256Hex } from "@calendarbridge/security";
-import { windowsTimeZone } from "./windowsZones";
+import { ianaTimeZone, windowsTimeZone } from "./windowsZones";
 
-export { windowsTimeZone } from "./windowsZones";
+export { ianaTimeZone, windowsTimeZone } from "./windowsZones";
 
 // Default: multi-tenant endpoint (work and school accounts plus personal Microsoft accounts).
 // With a tenant ID, the single-tenant endpoint is used and only that directory can sign in.
@@ -161,6 +166,7 @@ interface GraphEvent {
   seriesMasterId?: string | null;
   location?: { displayName?: string };
   isOrganizer?: boolean;
+  originalStart?: string;
   singleValueExtendedProperties?: { id: string; value: string }[];
   iCalUId?: string;
   lastModifiedDateTime?: string;
@@ -172,7 +178,7 @@ interface GraphEvent {
 }
 
 const EVENT_FIELDS =
-  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location,isOrganizer";
+  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location,isOrganizer,originalStart";
 
 // Graph returns date-times without offset in the zone named by the Prefer header; we ask for UTC.
 const UTC_HEADERS = (token: string) => ({
@@ -206,6 +212,15 @@ export function fromGraphEvent(calendarId: string, e: GraphEvent): CalendarEvent
             ? "series_master"
             : "single",
     ...(e.seriesMasterId && { seriesId: e.seriesMasterId }),
+    ...(e.originalStart && {
+      originalStart: e.isAllDay
+        ? ({ kind: "date", date: e.originalStart.slice(0, 10) } as const)
+        : ({
+            kind: "dateTime",
+            dateTime: new Date(e.originalStart).toISOString().replace(".000Z", "Z"),
+            timeZone: "UTC",
+          } as const),
+    }),
     subject: e.subject ?? "",
     ...(e.location?.displayName && { location: e.location.displayName }),
     // Only meetings have another organizer, so isOrganizer alone avoids fetching attendee lists.
@@ -388,6 +403,7 @@ export async function createMicrosoftCopy(
     headers: jsonHeaders(ctx.accessToken),
     body: JSON.stringify({
       ...graphCopyBody(copy, ianaZone),
+      ...(copy.recurrence && { recurrence: graphSeriesRecurrence(copy, ianaZone) }),
       // Lets Graph discard a duplicate POST when a retry follows a lost response.
       transactionId: (await sha256Hex(transactionKey)).slice(0, 32),
       singleValueExtendedProperties: [{ id: MARKER_PROPERTY, value: marker }],
@@ -503,4 +519,74 @@ export async function patchMicrosoftFields(
   if (res.status === 404) return { status: "dest_deleted" };
   if (!res.ok) throw providerErrorFromResponse(res, "Microsoft event update");
   return { status: "written", id };
+}
+
+/** Graph recurrence for a series master copy; its range starts on the first occurrence's local date. */
+function graphSeriesRecurrence(copy: CopyEvent, ianaZone: string | undefined) {
+  const zone = ianaZone ?? "UTC";
+  const startDate =
+    copy.start.kind === "date"
+      ? copy.start.date
+      : wallClock(copy.start.dateTime, windowsTimeZone(zone) === "UTC" ? "UTC" : zone).slice(0, 10);
+  const r = toGraphRecurrence(copy.recurrence!, startDate, windowsTimeZone(zone));
+  if ("unsupported" in r)
+    throw new ProviderError("unexpected_error", `Unsupported recurrence: ${r.unsupported}`);
+  return r;
+}
+
+export interface SeriesMaster {
+  master: CalendarEvent;
+  rule: Converted<RuleWithWeekStart>;
+  /** IANA zone the series is defined in, when known. */
+  timeZone?: string;
+}
+
+/** Reads a series master with its rule. Null when the series no longer exists. */
+export async function getMicrosoftSeries(
+  ctx: ProviderContext,
+  calendarId: string,
+  masterId: string,
+): Promise<SeriesMaster | null> {
+  const url = new URL(`${GRAPH}/me/events/${encodeURIComponent(masterId)}`);
+  url.searchParams.set("$select", `${EVENT_FIELDS},recurrence,originalStartTimeZone`);
+  const res = await ctx.fetch(url, { headers: UTC_HEADERS(ctx.accessToken) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw providerErrorFromResponse(res, "Microsoft series lookup");
+  const e = (await res.json()) as GraphEvent & {
+    recurrence?: GraphRecurrence | null;
+    originalStartTimeZone?: string;
+  };
+  const timeZone = ianaTimeZone(e.originalStartTimeZone);
+  return {
+    master: fromGraphEvent(calendarId, e),
+    rule: e.recurrence ? fromGraphRecurrence(e.recurrence) : { unsupported: "not a series" },
+    ...(timeZone && { timeZone }),
+  };
+}
+
+/** Occurrences and exceptions of a series in a window, following pages. */
+export async function listMicrosoftInstances(
+  ctx: ProviderContext,
+  calendarId: string,
+  masterId: string,
+  window: { timeMin: string; timeMax: string },
+): Promise<CalendarEvent[]> {
+  const out: CalendarEvent[] = [];
+  const u = new URL(`${calendarEventsUrl(calendarId, masterId)}/instances`);
+  u.searchParams.set("startDateTime", window.timeMin);
+  u.searchParams.set("endDateTime", window.timeMax);
+  u.searchParams.set("$select", EVENT_FIELDS);
+  let url: string | undefined = u.toString();
+  while (url) {
+    if (!url.startsWith(`${GRAPH}/`)) {
+      throw new ProviderError("unexpected_error", "Unexpected Graph continuation URL");
+    }
+    const res = await ctx.fetch(url, { headers: UTC_HEADERS(ctx.accessToken) });
+    if (res.status === 404) return out;
+    if (!res.ok) throw providerErrorFromResponse(res, "Microsoft instance list");
+    const body = (await res.json()) as { value: GraphEvent[]; "@odata.nextLink"?: string };
+    out.push(...body.value.map((e) => fromGraphEvent(calendarId, e)));
+    url = body["@odata.nextLink"];
+  }
+  return out;
 }

@@ -4,6 +4,8 @@ import {
   fromGraphEvent,
   getMicrosoftEvent,
   listMicrosoftEventsPage,
+  createMicrosoftCopy,
+  getMicrosoftSeries,
   patchMicrosoftFields,
 } from "./index";
 
@@ -124,5 +126,69 @@ describe("two-way support", () => {
       "Europe/Rome",
     );
     expect(await fetchFn.calls[0]!.json()).toEqual({ subject: "New" });
+  });
+});
+
+describe("series (Microsoft)", () => {
+  it("reads a master with its rule and maps the Windows zone to IANA", async () => {
+    const fetchFn = queuedFetch([
+      Response.json({
+        ...graphEvent({ type: "seriesMaster", seriesMasterId: null }),
+        recurrence: {
+          pattern: {
+            type: "weekly",
+            interval: 1,
+            daysOfWeek: ["monday"],
+            firstDayOfWeek: "monday",
+          },
+          range: { type: "noEnd", startDate: "2026-11-30" },
+        },
+        originalStartTimeZone: "W. Europe Standard Time",
+      }),
+    ]);
+    const s = await getMicrosoftSeries({ accessToken: "at", fetch: fetchFn }, "cal", "m1");
+    expect(s).toMatchObject({
+      master: { kind: "series_master" },
+      rule: { frequency: "weekly", byWeekday: [{ day: "MO" }] },
+      timeZone: "Europe/Berlin",
+    });
+  });
+
+  it("maps an occurrence's original start", () => {
+    const e = fromGraphEvent("cal", graphEvent({ originalStart: "2026-12-07T08:00:00Z" }) as never);
+    expect(e.originalStart).toEqual({
+      kind: "dateTime",
+      dateTime: "2026-12-07T08:00:00Z",
+      timeZone: "UTC",
+    });
+  });
+
+  it("creates a series copy with a Graph recurrence in the series zone", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "new" }, { status: 201 })]);
+    await createMicrosoftCopy(
+      { accessToken: "at", fetch: fetchFn },
+      "cal",
+      {
+        subject: "Weekly",
+        // 08:00 UTC = 09:00 in Rome (winter); the series starts on Monday 2026-11-30 local.
+        start: { kind: "dateTime", dateTime: "2026-11-30T08:00:00Z", timeZone: "Europe/Rome" },
+        end: { kind: "dateTime", dateTime: "2026-11-30T09:00:00Z", timeZone: "Europe/Rome" },
+        free: false,
+        recurrence: { frequency: "weekly", interval: 1, byWeekday: [{ day: "MO" }] },
+      },
+      { profileId: "p", sourceEventId: "s" },
+      "Europe/Rome",
+    );
+    expect(await fetchFn.calls[0]!.json()).toMatchObject({
+      start: { dateTime: "2026-11-30T09:00:00", timeZone: "W. Europe Standard Time" },
+      recurrence: {
+        pattern: { type: "weekly", daysOfWeek: ["monday"] },
+        range: {
+          type: "noEnd",
+          startDate: "2026-11-30",
+          recurrenceTimeZone: "W. Europe Standard Time",
+        },
+      },
+    });
   });
 });

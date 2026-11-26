@@ -1,4 +1,5 @@
 import type { CalendarEvent, EventTime } from "./model";
+import type { RuleWithWeekStart } from "./recurrence";
 
 /** The fields CalendarBridge writes to a destination copy. Everything else is never written. */
 export interface CopyEvent {
@@ -9,6 +10,8 @@ export interface CopyEvent {
   free: boolean;
   description?: string;
   location?: string;
+  /** Set on a series master copy (ADR 0010). */
+  recurrence?: RuleWithWeekStart;
 }
 
 /** Field mapping, privacy and filter options for a one-way profile (ADR 0008). */

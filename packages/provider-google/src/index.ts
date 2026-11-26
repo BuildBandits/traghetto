@@ -4,7 +4,11 @@ import {
   type CalendarEvent,
   type CopyEvent,
   type CopyWriteResult,
+  type Converted,
   type EventTime,
+  fromRRule,
+  type RuleWithWeekStart,
+  toRRule,
   checkIdTokenClaims,
   type OAuthAdapter,
   type ProviderContext,
@@ -230,6 +234,7 @@ export async function createGoogleCopy(
     body: JSON.stringify({
       id,
       ...copyBody(copy),
+      ...(copy.recurrence && { recurrence: toRRule(copy.recurrence, copy.start.kind === "date") }),
       extendedProperties: {
         private: {
           [COPY_MARKER.profile]: marker.profileId,
@@ -321,6 +326,8 @@ interface GoogleEventResource {
   etag?: string;
   attendees?: { self?: boolean; responseStatus?: string }[];
   organizer?: { self?: boolean };
+  originalStartTime?: { date?: string; dateTime?: string; timeZone?: string };
+  recurrence?: string[];
 }
 
 function fromGoogleTime(t: GoogleEventResource["start"]): EventTime | null {
@@ -356,6 +363,10 @@ export function fromGoogleEvent(calendarId: string, e: GoogleEventResource): Cal
     ...(e.iCalUID && { iCalUid: e.iCalUID }),
     kind: e.recurringEventId ? "occurrence" : "single",
     ...(e.recurringEventId && { seriesId: e.recurringEventId }),
+    ...(e.originalStartTime &&
+      fromGoogleTime(e.originalStartTime) && {
+        originalStart: toUtcInstant(fromGoogleTime(e.originalStartTime)!),
+      }),
     subject: e.summary ?? "",
     ...(e.location && { location: e.location }),
     start: toUtcInstant(start),
@@ -515,4 +526,63 @@ export async function patchGoogleFields(
   if (!res.ok) throw await googleError(res, "Google event update");
   const r = (await res.json()) as { status?: string };
   return r.status === "cancelled" ? { status: "dest_deleted" } : { status: "written", id };
+}
+
+export interface GoogleSeriesMaster {
+  master: CalendarEvent;
+  rule: Converted<RuleWithWeekStart>;
+  /** IANA zone of the series' start, when given. */
+  timeZone?: string;
+}
+
+/** Reads a recurring event (series master) with its rule. Null when it no longer exists. */
+export async function getGoogleSeries(
+  ctx: ProviderContext,
+  calendarId: string,
+  seriesId: string,
+): Promise<GoogleSeriesMaster | null> {
+  const res = await ctx.fetch(
+    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(seriesId)}`,
+    { headers: { Authorization: `Bearer ${ctx.accessToken}` } },
+  );
+  if (res.status === 404 || res.status === 410) return null;
+  if (!res.ok) throw await googleError(res, "Google series lookup");
+  const e = (await res.json()) as GoogleEventResource;
+  const master = e.status === "cancelled" ? null : fromGoogleEvent(calendarId, e);
+  if (!master) return null;
+  const parsed = e.recurrence ? fromRRule(e.recurrence) : { unsupported: "not a series" };
+  // EXDATEs become missing instances, which the instance diff already handles.
+  const rule = "unsupported" in parsed ? parsed : parsed.rule;
+  return { master, rule, ...(e.start?.timeZone && { timeZone: e.start.timeZone }) };
+}
+
+/** Non-cancelled instances of a recurring event in a window, following pages. */
+export async function listGoogleInstances(
+  ctx: ProviderContext,
+  calendarId: string,
+  seriesId: string,
+  window: { timeMin: string; timeMax: string },
+): Promise<CalendarEvent[]> {
+  const out: CalendarEvent[] = [];
+  let pageToken: string | undefined;
+  do {
+    const url = new URL(
+      `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(seriesId)}/instances`,
+    );
+    url.searchParams.set("timeMin", window.timeMin);
+    url.searchParams.set("timeMax", window.timeMax);
+    url.searchParams.set("maxResults", "250");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
+    if (res.status === 404 || res.status === 410) return out;
+    if (!res.ok) throw await googleError(res, "Google instance list");
+    const body = (await res.json()) as { items?: GoogleEventResource[]; nextPageToken?: string };
+    for (const e of body.items ?? []) {
+      if (e.status === "cancelled") continue;
+      const ev = fromGoogleEvent(calendarId, e);
+      if (ev) out.push(ev);
+    }
+    pageToken = body.nextPageToken;
+  } while (pageToken);
+  return out;
 }
