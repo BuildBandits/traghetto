@@ -60,6 +60,16 @@ export async function completeEnrollment(c: AppContext): Promise<void> {
     .run();
 }
 
+/**
+ * Confirms it is still the user (passkey or code) without signing out: restarts the
+ * RECENT_SIGN_IN_MS window, which is measured from the session's created_at.
+ */
+export async function markReauthenticated(c: AppContext): Promise<void> {
+  await c.env.DB.prepare("UPDATE sessions SET created_at = ? WHERE token_hash = ?")
+    .bind(c.var.deps.now(), c.var.sessionHash)
+    .run();
+}
+
 /** After requireUser: refuses sessions older than RECENT_SIGN_IN_MS. */
 export const requireRecentSignIn: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.var.sessionCreatedAt < c.var.deps.now() - RECENT_SIGN_IN_MS) {

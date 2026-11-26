@@ -192,6 +192,31 @@ describe("second factor", () => {
     expect((await app.request("/api/v1/auth/totp", { method: "DELETE", cookie })).status).toBe(400);
   });
 
+  it("a code confirms the user in place to unlock changes", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { cookie, secret } = await enroll(app, () => now);
+    now += 16 * 60_000;
+    expect(
+      (await app.request("/api/v1/auth/recovery-codes", { method: "POST", cookie })).status,
+    ).toBe(403);
+    const wrong = await app.request("/api/v1/auth/reauth/code", {
+      method: "POST",
+      cookie,
+      json: { code: "000000" },
+    });
+    expect(wrong.status).toBe(401);
+    const ok = await app.request("/api/v1/auth/reauth/code", {
+      method: "POST",
+      cookie,
+      json: { code: await codeAt(secret, now) },
+    });
+    expect(ok.status).toBe(204);
+    expect(
+      (await app.request("/api/v1/auth/recovery-codes", { method: "POST", cookie })).status,
+    ).toBe(200);
+  });
+
   it("signs out every other session", async () => {
     const app = testApp();
     const a = await login(app);

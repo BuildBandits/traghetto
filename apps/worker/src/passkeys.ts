@@ -14,6 +14,7 @@ import {
   requireUser,
   requireUserOrEnrolling,
   completeEnrollment,
+  markReauthenticated,
   startSession,
 } from "./auth";
 import { type AppContext, type AppEnv, apiError, appOrigin, parseBody } from "./context";
@@ -186,31 +187,71 @@ export const passkeyRoutes = new Hono<AppEnv>()
   })
 
   .post("/passkeys/login/verify", async (c) => {
-    const now = c.var.deps.now();
-    const client = await clientHash(c);
-    if (await isLockedOut(c.env, client, now)) {
-      return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
-    }
-    const body = await parseBody(c, CredentialBody);
-    const ceremony = await takeCeremony(c, "passkey_login");
-    if (!body || !ceremony) {
-      return apiError(c, 401, "authentication_required", "Sign-in expired. Start again.");
-    }
-    const passkey = await c.env.DB.prepare(
-      `SELECT p.id, p.user_id, p.public_key, p.counter, p.transports
-         FROM auth_passkeys p JOIN users u ON u.id = p.user_id
-        WHERE p.id = ? AND u.deleted_at IS NULL`,
+    const userId = await checkAssertion(c, null);
+    if (typeof userId !== "string") return userId;
+    await startSession(c, userId);
+    return c.body(null, 204);
+  })
+
+  /** Confirms it is still the signed-in user, to unlock changes to sign-in methods. */
+  .post("/reauth/passkey/options", requireUser, async (c) => {
+    const { results } = await c.env.DB.prepare(
+      "SELECT id, transports FROM auth_passkeys WHERE user_id = ?",
     )
-      .bind(body.response.id)
-      .first<{
-        id: string;
-        user_id: string;
-        public_key: string;
-        counter: number;
-        transports: string | null;
-      }>();
-    const { verifyAuthenticationResponse } = await webauthn();
-    const result = passkey
+      .bind(c.var.userId)
+      .all<{ id: string; transports: string | null }>();
+    if (!results.length) return apiError(c, 400, "invalid_request", "No passkey");
+    const { generateAuthenticationOptions } = await webauthn();
+    const options = await generateAuthenticationOptions({
+      rpID: rpId(c),
+      userVerification: "required",
+      allowCredentials: results.map((p) => ({
+        id: p.id,
+        ...(p.transports && { transports: JSON.parse(p.transports) as string[] }),
+      })),
+    });
+    await startCeremony(c, "passkey_login", options.challenge, c.var.userId);
+    return c.json(options);
+  })
+
+  .post("/reauth/passkey/verify", requireUser, async (c) => {
+    const userId = await checkAssertion(c, c.var.userId);
+    if (typeof userId !== "string") return userId;
+    await markReauthenticated(c);
+    return c.body(null, 204);
+  });
+
+/**
+ * Verifies a passkey assertion against this browser's ceremony. With `onlyUserId`, the passkey
+ * must belong to that user. Returns the user id, or the error response to send.
+ */
+async function checkAssertion(c: AppContext, onlyUserId: string | null) {
+  const now = c.var.deps.now();
+  const client = await clientHash(c);
+  if (await isLockedOut(c.env, client, now)) {
+    return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
+  }
+  const body = await parseBody(c, CredentialBody);
+  const ceremony = await takeCeremony(c, "passkey_login");
+  if (!body || !ceremony || ceremony.userId !== onlyUserId) {
+    return apiError(c, 401, "authentication_required", "Sign-in expired. Start again.");
+  }
+  const passkey = await c.env.DB.prepare(
+    `SELECT p.id, p.user_id, p.public_key, p.counter, p.transports
+       FROM auth_passkeys p JOIN users u ON u.id = p.user_id
+      WHERE p.id = ? AND u.deleted_at IS NULL`,
+  )
+    .bind(body.response.id)
+    .first<{
+      id: string;
+      user_id: string;
+      public_key: string;
+      counter: number;
+      transports: string | null;
+    }>();
+  const { verifyAuthenticationResponse } = await webauthn();
+  const result =
+    passkey && (onlyUserId === null || passkey.user_id === onlyUserId)
       ? await verifyAuthenticationResponse({
           response: body.response as unknown as Parameters<
             typeof verifyAuthenticationResponse
@@ -227,14 +268,13 @@ export const passkeyRoutes = new Hono<AppEnv>()
           requireUserVerification: true,
         }).catch(() => null)
       : null;
-    if (!passkey || !result?.verified) {
-      await recordFailure(c.env, client, now);
-      return apiError(c, 401, "authentication_required", "Passkey not accepted");
-    }
-    await c.env.DB.prepare("UPDATE auth_passkeys SET counter = ?, last_used_at = ? WHERE id = ?")
-      .bind(result.authenticationInfo.newCounter, now, passkey.id)
-      .run();
-    await clearFailures(c.env, client);
-    await startSession(c, passkey.user_id);
-    return c.body(null, 204);
-  });
+  if (!passkey || !result?.verified) {
+    await recordFailure(c.env, client, now);
+    return apiError(c, 401, "authentication_required", "Passkey not accepted");
+  }
+  await c.env.DB.prepare("UPDATE auth_passkeys SET counter = ?, last_used_at = ? WHERE id = ?")
+    .bind(result.authenticationInfo.newCounter, now, passkey.id)
+    .run();
+  await clearFailures(c.env, client);
+  return passkey.user_id;
+}

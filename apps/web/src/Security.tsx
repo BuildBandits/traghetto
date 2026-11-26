@@ -2,7 +2,8 @@ import type { RecoveryCodes, SignInMethods, TotpEnrollment } from "@calendarbrid
 import qrcode from "qrcode-generator";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
-import { addPasskey, passkeysSupported } from "./passkey";
+import { icons } from "./icons";
+import { addPasskey, confirmWithPasskey, passkeysSupported } from "./passkey";
 import { section, strings } from "./strings";
 import { Button, Card, ErrorText, inputClass, Pill } from "./ui";
 
@@ -62,9 +63,22 @@ export function Security({
       <h2 className="text-lg font-semibold">{enrolling ? t.enrollTitle : t.title}</h2>
       <p className="mt-1 text-sm text-muted">{enrolling ? t.enrollIntro : t.intro}</p>
       {locked && (
-        <p role="status" className="mt-3 rounded-xl border border-line bg-page p-3 text-sm">
-          {t.signInAgain}
-        </p>
+        <ConfirmIdentity
+          methods={methods}
+          busy={busy}
+          onPasskey={() =>
+            run(async () => {
+              await confirmWithPasskey();
+              load();
+            })
+          }
+          onCode={(code) =>
+            run(async () => {
+              await api("/auth/reauth/code", { method: "POST", json: { code } });
+              load();
+            })
+          }
+        />
       )}
 
       <section className="mt-4 border-t border-line pt-4" aria-label={t.passkeys}>
@@ -302,6 +316,68 @@ export function Security({
         </p>
       )}
     </Card>
+  );
+}
+
+/** Shown when the session is too old to change sign-in methods: confirm in place. */
+function ConfirmIdentity({
+  methods,
+  busy,
+  onPasskey,
+  onCode,
+}: {
+  methods: SignInMethods;
+  busy: boolean;
+  onPasskey: () => void;
+  onCode: (code: string) => void;
+}) {
+  const canPasskey = methods.passkeys.length > 0 && passkeysSupported();
+  const [withCode, setWithCode] = useState(!canPasskey);
+  const [code, setCode] = useState("");
+  return (
+    <div
+      role="status"
+      className="mt-3 flex items-start gap-2.5 rounded-xl border border-warn bg-warn-soft p-3 text-sm"
+    >
+      <span className="text-warn">{icons.alert}</span>
+      <div className="min-w-0 flex-1">
+        <p>{t.confirmFirst}</p>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          {canPasskey && (
+            <Button disabled={busy} onClick={onPasskey}>
+              {t.confirmPasskey}
+            </Button>
+          )}
+          {withCode ? (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onCode(code);
+              }}
+            >
+              <label className="block text-sm">
+                {t.confirmCodeLabel}
+                <input
+                  autoComplete="one-time-code"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className={`${inputClass} max-w-48 tabular-nums`}
+                />
+              </label>
+              <Button type="submit" variant={canPasskey ? "secondary" : "primary"} disabled={busy}>
+                {t.confirm}
+              </Button>
+            </form>
+          ) : (
+            <Button variant="secondary" disabled={busy} onClick={() => setWithCode(true)}>
+              {t.confirmCode}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

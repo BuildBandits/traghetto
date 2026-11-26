@@ -261,8 +261,7 @@ export const en = {
     intro: "A second step after the password protects the calendars this installation can reach.",
     loadFailed: "Could not load sign-in methods.",
     failed: "That did not work. Try again.",
-    signInAgain:
-      "To change sign-in methods, sign out and sign in again. Changes are allowed for 15 minutes after signing in.",
+    signInAgain: "The 15 minutes have passed. Confirm it's you again above.",
     totp: "Authenticator app",
     totpHelp:
       "A 6-digit code from an app such as Microsoft Authenticator, Google Authenticator or 1Password.",
@@ -293,6 +292,11 @@ export const en = {
     passkeyNamePlaceholder: "Work laptop",
     passkeyDefault: "Passkey",
     addPasskey: "Add passkey",
+    confirmFirst:
+      "To change sign-in methods, first confirm it's you. Changes stay allowed for 15 minutes.",
+    confirmPasskey: "Confirm with a passkey",
+    confirmCode: "Use a code",
+    confirmCodeLabel: "Authenticator or recovery code",
     createPasskey: "Create passkey",
     enrollTitle: "Set up a second step",
     enrollIntro:

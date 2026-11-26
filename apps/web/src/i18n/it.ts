@@ -266,8 +266,7 @@ export const it: Strings = {
       "Un secondo passo dopo la password protegge i calendari che questa installazione può raggiungere.",
     loadFailed: "Impossibile caricare i metodi di accesso.",
     failed: "Non ha funzionato. Riprova.",
-    signInAgain:
-      "Per cambiare i metodi di accesso, esci e accedi di nuovo. Le modifiche sono possibili per 15 minuti dopo l'accesso.",
+    signInAgain: "Sono passati i 15 minuti. Conferma di nuovo che sei tu qui sopra.",
     totp: "App di autenticazione",
     totpHelp:
       "Un codice di 6 cifre da un'app come Microsoft Authenticator, Google Authenticator o 1Password.",
@@ -298,6 +297,11 @@ export const it: Strings = {
     passkeyNamePlaceholder: "Portatile di lavoro",
     passkeyDefault: "Passkey",
     addPasskey: "Aggiungi passkey",
+    confirmFirst:
+      "Per cambiare i metodi di accesso, prima conferma che sei tu. Le modifiche restano possibili per 15 minuti.",
+    confirmPasskey: "Conferma con una passkey",
+    confirmCode: "Usa un codice",
+    confirmCodeLabel: "Codice dell'app o di recupero",
     createPasskey: "Crea passkey",
     enrollTitle: "Configura un secondo passo",
     enrollIntro:

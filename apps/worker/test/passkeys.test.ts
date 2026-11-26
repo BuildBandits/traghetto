@@ -257,6 +257,34 @@ describe("passkeys", () => {
     expect((await passkeyLogin(app, (ch) => key.sign(ch))).status).toBe(204);
   });
 
+  it("confirms the user in place to unlock changes, only with their own passkey", async () => {
+    let now = Date.now();
+    const app = testApp(undefined, () => now);
+    const session = await login(app);
+    const { key } = await register(app, session);
+    now += 16 * 60_000;
+    const locked = await app.request("/api/v1/auth/totp", { method: "POST", cookie: session });
+    expect(locked.status).toBe(403);
+
+    const confirm = async (sign: (ch: string) => Promise<unknown>) => {
+      const options = await app.request("/api/v1/auth/reauth/passkey/options", {
+        method: "POST",
+        cookie: session,
+      });
+      const { challenge } = (await options.json()) as { challenge: string };
+      return app.request("/api/v1/auth/reauth/passkey/verify", {
+        method: "POST",
+        cookie: `${session}; ${cookieOf(options, "__Host-cb_webauthn")}`,
+        json: { response: await sign(challenge) },
+      });
+    };
+    const stranger = await authenticator();
+    expect((await confirm((ch) => stranger.sign(ch))).status).toBe(401);
+    expect((await confirm((ch) => key.sign(ch))).status).toBe(204);
+    const unlocked = await app.request("/api/v1/auth/totp", { method: "POST", cookie: session });
+    expect(unlocked.status).toBe(200);
+  });
+
   it("stores the public key and counter only", async () => {
     const app = testApp();
     const { key } = await register(app, await login(app));

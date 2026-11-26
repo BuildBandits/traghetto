@@ -25,6 +25,7 @@ import {
   requireUser,
   requireUserOrEnrolling,
   completeEnrollment,
+  markReauthenticated,
   startSession,
 } from "./auth";
 import { type AppEnv, apiError, appOrigin, parseBody } from "./context";
@@ -248,6 +249,23 @@ export const mfaRoutes = new Hono<AppEnv>()
     return c.json<RecoveryCodes>({
       recoveryCodes: await issueRecoveryCodes(c.env, c.var.userId, c.var.deps.now()),
     });
+  })
+
+  /** Confirms it is still the signed-in user with a TOTP or recovery code. */
+  .post("/reauth/code", requireUser, async (c) => {
+    const now = c.var.deps.now();
+    const client = await clientHash(c);
+    if (await isLockedOut(c.env, client, now)) {
+      return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
+    }
+    const body = await parseBody(c, CodeBody);
+    if (!body || !(await useSecondFactor(c.env, c.var.userId, body.code, now))) {
+      await recordFailure(c.env, client, now);
+      return apiError(c, 401, "authentication_required", "Wrong code");
+    }
+    await clearFailures(c.env, client);
+    await markReauthenticated(c);
+    return c.body(null, 204);
   })
 
   /** Revokes every session of this user except the current one. */
