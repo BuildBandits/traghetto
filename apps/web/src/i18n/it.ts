@@ -16,6 +16,7 @@ export const it: Strings = {
   signOut: "Esci",
   account: {
     owner: "Proprietario",
+    member: "Membro",
     preferences: "Tema e lingua",
     language: "Lingua",
     menu: "Menu",
@@ -27,6 +28,7 @@ export const it: Strings = {
   apiChecking: "Verifica in corso…",
   apiUnreachable: "L'API di CalendarBridge non è raggiungibile.",
   signIn: {
+    title: "Accedi",
     password: "Password",
     submit: "Accedi",
     failed: "Accesso non riuscito. Controlla la password.",
@@ -70,6 +72,8 @@ export const it: Strings = {
       `Registrazione dell'app: ${clientId}${tenantId ? ` (tenant ${tenantId})` : ""}${source === "environment" ? " (dai secret di ambiente)" : ""}`,
   },
   accounts: {
+    askOwner: (provider: string) =>
+      `${provider} non è ancora configurato su questa installazione. Chiedi al proprietario di configurarlo, poi collega qui il tuo account.`,
     loadFailed: "Impossibile caricare gli account.",
     allowWrite:
       "Consenti a CalendarBridge di creare e modificare eventi in questo account. Lascia vuoto se l'account fa solo da sorgente.",
@@ -332,6 +336,69 @@ export const it: Strings = {
     otherSessionsHelp: "Esce da tutti gli altri browser e dispositivi. Questo resta connesso.",
     signOutOthers: "Esci da tutti gli altri",
     signedOutOthers: "Altre sessioni chiuse.",
+  },
+  landing: {
+    headline: "I tuoi calendari Microsoft 365 e Google, sincronizzati.",
+    intro:
+      "CalendarBridge copia gli eventi tra Microsoft 365 e Google Calendar, così ogni calendario mostra quando sei impegnato.",
+    points: [
+      [
+        "In una direzione o in entrambe",
+        "Copia un calendario di lavoro in uno personale, oppure tieni sincronizzati due calendari tra loro.",
+      ],
+      [
+        "Scegli tu cosa condividere",
+        "Le copie possono mostrare l'evento completo, solo il titolo o solo un blocco occupato.",
+      ],
+      [
+        "Anteprima prima di ogni modifica",
+        "Ogni profilo parte da un'anteprima di cosa verrà creato, modificato o rimosso.",
+      ],
+      [
+        "Gira nel tuo account Cloudflare",
+        "Self-hosted e open source (AGPL-3.0). I token degli account sono cifrati e non escono da lì.",
+      ],
+    ] as [string, string][],
+    privacy: "Privacy",
+    terms: "Termini",
+  },
+  invite: {
+    title: "Entra in CalendarBridge",
+    intro:
+      "Sei stato invitato in questa installazione di CalendarBridge. Scegli come appare il tuo nome, poi crea una passkey: da ora accedi con quella, senza password.",
+    yourName: "Il tuo nome",
+    join: "Crea passkey ed entra",
+    passkeyName: "Prima passkey",
+    invalid: "Questo link d'invito non è più valido. Chiedine uno nuovo.",
+    noPasskeySupport:
+      "Questo browser non supporta le passkey. Apri il link in un browser aggiornato.",
+    failed: "Non ha funzionato. Riprova, oppure chiedi un nuovo link.",
+  },
+  people: {
+    profileTitle: "Il tuo profilo",
+    displayName: "Nome visualizzato",
+    saveFailed: "Salvataggio non riuscito. Riprova.",
+    title: "Persone",
+    intro: "Ognuno in questa installazione ha i propri account, profili e impostazioni.",
+    loadFailed: "Impossibile caricare le persone.",
+    failed: "Non ha funzionato. Riprova.",
+    invite: "Invita qualcuno",
+    inviteName: "Il suo nome (facoltativo)",
+    createLink: "Crea link",
+    linkReady: "Link d'invito creato",
+    linkHelp: (expires: string) =>
+      `Invialo in privato. Funziona una volta, fino a ${expires}. Viene mostrato solo ora.`,
+    done: "Fatto",
+    unnamed: "Senza nome",
+    unnamedInvite: "Invito",
+    joined: (when: string) => `Entrato ${when}`,
+    pending: "In attesa",
+    expires: (when: string) => `Scade ${when}`,
+    revoke: "Revoca",
+    remove: "Rimuovi",
+    removeExplain: (name: string) =>
+      `Rimuovere ${name}? Viene disconnesso ovunque e i suoi profili vengono messi in pausa. Le copie già fatte restano nei calendari.`,
+    removeConfirm: "Rimuovi",
   },
   settingsPage: {
     chooseTimeZone: "Scegli un fuso orario",

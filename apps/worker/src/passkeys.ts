@@ -24,12 +24,12 @@ import { issueRecoveryCodes } from "./mfa";
 
 /** Holds only the random id of a passkey ceremony in progress. */
 const CEREMONY_COOKIE = "__Host-cb_webauthn";
-const webauthn = () => import("@simplewebauthn/server");
+export const webauthn = () => import("@simplewebauthn/server");
 
-const rpId = (c: AppContext) => new URL(appOrigin(c)).hostname;
+export const rpId = (c: AppContext) => new URL(appOrigin(c)).hostname;
 
 /** Stores a challenge bound to this browser by a cookie. */
-async function startCeremony(
+export async function startCeremony(
   c: AppContext,
   purpose: "passkey_login" | "passkey_register",
   challenge: string,
@@ -53,7 +53,7 @@ async function startCeremony(
 }
 
 /** Consumes the ceremony of this browser; null when missing, expired or already used. */
-async function takeCeremony(
+export async function takeCeremony(
   c: AppContext,
   purpose: "passkey_login" | "passkey_register",
 ): Promise<{ challenge: string; userId: string | null } | null> {
@@ -72,7 +72,7 @@ async function takeCeremony(
 }
 
 // The browser's credential JSON is checked field by field by the verification library.
-const CredentialBody = z.object({
+export const CredentialBody = z.object({
   response: z.looseObject({ id: z.string(), type: z.literal("public-key") }),
   name: z.optional(z.string().check(z.maxLength(64))),
 });
@@ -110,33 +110,10 @@ export const passkeyRoutes = new Hono<AppEnv>()
     if (!body || !ceremony || ceremony.userId !== c.var.userId) {
       return apiError(c, 400, "invalid_request", "Start again");
     }
-    const { verifyRegistrationResponse } = await webauthn();
-    const result = await verifyRegistrationResponse({
-      response: body.response as unknown as Parameters<
-        typeof verifyRegistrationResponse
-      >[0]["response"],
-      expectedChallenge: ceremony.challenge,
-      expectedOrigin: appOrigin(c),
-      expectedRPID: rpId(c),
-      requireUserVerification: true,
-    }).catch(() => null);
-    if (!result?.verified) return apiError(c, 400, "invalid_request", "Passkey not accepted");
-    const { credential } = result.registrationInfo;
     const now = c.var.deps.now();
-    await c.env.DB.prepare(
-      `INSERT INTO auth_passkeys (id, user_id, public_key, counter, transports, name, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        credential.id,
-        c.var.userId,
-        base64UrlEncode(credential.publicKey),
-        credential.counter,
-        credential.transports ? JSON.stringify(credential.transports) : null,
-        body.name?.trim() || "Passkey",
-        now,
-      )
-      .run();
+    const insert = await verifiedPasskeyInsert(c, body, ceremony.challenge, c.var.userId, now);
+    if (!insert) return apiError(c, 400, "invalid_request", "Passkey not accepted");
+    await insert.run();
     await completeEnrollment(c);
     // First second factor without recovery codes yet: issue them now (shown once).
     const left = await c.env.DB.prepare(
@@ -220,6 +197,43 @@ export const passkeyRoutes = new Hono<AppEnv>()
     await markReauthenticated(c);
     return c.body(null, 204);
   });
+
+/**
+ * Verifies a new passkey (attestation) against the ceremony challenge. Returns the statement that
+ * stores it for `userId`, to run alone or in a batch, or null when it is not accepted.
+ */
+export async function verifiedPasskeyInsert(
+  c: AppContext,
+  body: z.infer<typeof CredentialBody>,
+  challenge: string,
+  userId: string,
+  now: number,
+): Promise<D1PreparedStatement | null> {
+  const { verifyRegistrationResponse } = await webauthn();
+  const result = await verifyRegistrationResponse({
+    response: body.response as unknown as Parameters<
+      typeof verifyRegistrationResponse
+    >[0]["response"],
+    expectedChallenge: challenge,
+    expectedOrigin: appOrigin(c),
+    expectedRPID: rpId(c),
+    requireUserVerification: true,
+  }).catch(() => null);
+  if (!result?.verified) return null;
+  const { credential } = result.registrationInfo;
+  return c.env.DB.prepare(
+    `INSERT INTO auth_passkeys (id, user_id, public_key, counter, transports, name, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(
+    credential.id,
+    userId,
+    base64UrlEncode(credential.publicKey),
+    credential.counter,
+    credential.transports ? JSON.stringify(credential.transports) : null,
+    body.name?.trim() || "Passkey",
+    now,
+  );
+}
 
 /**
  * Verifies a passkey assertion against this browser's ceremony. With `onlyUserId`, the passkey

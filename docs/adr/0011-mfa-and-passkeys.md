@@ -54,8 +54,12 @@ remove enrolled factors and re-enable password sign-in.
 The owner can invite additional users (for example a family member) to the same installation:
 
 - The owner creates a single-use invitation link that expires after 72 hours.
-- The invitee opens it and registers a passkey (or a password with a TOTP code); invitees never
-  use `ADMIN_PASSWORD`.
+- The invitee opens it and registers a passkey; that is their only sign-in method, with recovery
+  codes as for everyone. Invitees never use `ADMIN_PASSWORD`, and there are no per-user passwords
+  (password hashing does not fit the Free plan's CPU limit). The token travels in the link's
+  fragment, so it never reaches server logs or Referer headers.
+- Each user has an editable display name; "owner" and "member" are roles, not names. App
+  registrations (OAuth clients) are shared and only the owner can change them.
 - Every user has their own connections, profiles, settings and sessions; all data is already
   scoped by `user_id`, and API routes keep enforcing ownership.
 - The owner sees the list of users and can revoke a user, which ends their sessions and pauses

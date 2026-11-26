@@ -1,3 +1,4 @@
+import { useMe } from "./me";
 import type {
   CalendarSummary,
   ConnectionSummary,
@@ -84,6 +85,8 @@ function ProviderCard({
   onChange: () => void;
 }) {
   const guide = guides()[provider];
+  const me = useMe();
+  const isOwner = me?.role === "owner";
   const [editing, setEditing] = useState(!status.configured);
   // Start from what is already granted, so reconnecting never silently drops write access.
   const [write, setWrite] = useState(connectedWithWrite || provider === "google");
@@ -121,7 +124,7 @@ function ProviderCard({
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={connect}>{strings.accounts.connect(guide.title)}</Button>
-            {status.source === "wizard" && (
+            {status.source === "wizard" && isOwner && (
               <Button variant="secondary" onClick={() => setEditing(true)}>
                 {strings.setup.change}
               </Button>
@@ -132,6 +135,8 @@ function ProviderCard({
             {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
           </p>
         </>
+      ) : !isOwner ? (
+        <p className="text-sm text-muted">{me ? strings.accounts.askOwner(guide.title) : ""}</p>
       ) : (
         <SetupWizard
           provider={provider}

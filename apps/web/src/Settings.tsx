@@ -6,6 +6,8 @@ import {
 import { type FormEvent, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { icons } from "./icons";
+import { useMe } from "./me";
+import { People, Profile } from "./People";
 import { Security, Sessions } from "./Security";
 import { language, LANGUAGES, type Language, section, setLanguage, strings } from "./strings";
 import { type Theme, useTheme } from "./theme";
@@ -16,6 +18,7 @@ const t = section("settingsPage");
 
 export function Settings() {
   const settings = useSettings();
+  const me = useMe();
   const [theme, setTheme] = useTheme();
   const zones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
   const [saved, setSaved] = useState(false);
@@ -34,6 +37,7 @@ export function Settings() {
 
   return (
     <>
+      <Profile />
       <Card className="grid gap-4 md:grid-cols-2">
         <label className="block text-sm">
           <span className="font-medium">{t.timeZone}</span>
@@ -119,6 +123,7 @@ export function Settings() {
 
       <Security />
       <Sessions />
+      {me?.role === "owner" && <People />}
       <YourData />
     </>
   );

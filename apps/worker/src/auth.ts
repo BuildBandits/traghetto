@@ -80,6 +80,14 @@ export async function markReauthenticated(c: AppContext): Promise<void> {
     .run();
 }
 
+/** After requireUser: only the owner (the person holding ADMIN_PASSWORD). */
+export const requireOwner: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!(await isOwner(c.env, c.var.userId))) {
+    return apiError(c, 403, "authorization_denied", "Only the owner can do this");
+  }
+  await next();
+};
+
 /** After requireUser: refuses sessions older than RECENT_SIGN_IN_MS. */
 export const requireRecentSignIn: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.var.sessionCreatedAt < c.var.deps.now() - RECENT_SIGN_IN_MS) {

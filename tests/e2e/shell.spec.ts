@@ -26,6 +26,9 @@ test.describe("signed out", () => {
     expect(res?.headers()["x-frame-options"]).toBe("DENY");
     await expect(page.getByLabel("Password")).toBeVisible();
     expect(errors).toEqual([]);
+    // The signed-out home explains what CalendarBridge is and links the legal pages.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("in sync");
+    await expect(page.getByRole("link", { name: "Privacy" })).toBeVisible();
   });
 
   test("the password alone is followed by a second step", async ({ page }) => {
@@ -110,4 +113,42 @@ test("time zone can be chosen in Settings", async ({ page }) => {
     .getByRole("link", { name: "Overview" })
     .click();
   await expect(page.getByText("Set your time zone before starting a sync")).toHaveCount(0);
+});
+
+test("an invited person joins with a passkey and gets their own dashboard", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Invite someone" }).click();
+  await page.getByLabel("Their name (optional)").fill("Bob");
+  await page.getByRole("button", { name: "Create link" }).click();
+  const link = (await page.locator("code").filter({ hasText: "/invite#" }).textContent())!;
+
+  // The invitee: a fresh browser with a virtual platform authenticator.
+  const guest = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const invitee = await guest.newPage();
+  const cdp = await guest.newCDPSession(invitee);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+    },
+  });
+  await invitee.goto(link);
+  await expect(invitee.getByLabel("Your name")).toHaveValue("Bob");
+  await invitee.getByRole("button", { name: "Create passkey and join" }).click();
+  await expect(invitee.getByText("Save your recovery codes now")).toBeVisible();
+  await invitee.getByRole("button", { name: "I have saved them" }).click();
+  await expect(invitee.getByRole("heading", { level: 1 })).toHaveText("Overview");
+  await expect(invitee.getByText("Member", { exact: false }).first()).toBeVisible();
+  await guest.close();
+
+  await page.reload();
+  await expect(page.getByText("Joined", { exact: false })).toHaveCount(2);
 });

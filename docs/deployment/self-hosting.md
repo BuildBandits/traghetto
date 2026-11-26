@@ -131,6 +131,13 @@ pnpm exec wrangler d1 execute calendarbridge --remote --command \
 Then sign in with `ADMIN_PASSWORD` alone and set up your sign-in methods again. To also sign out
 every browser, add `UPDATE sessions SET revoked_at = unixepoch() * 1000;` to the command.
 
+## Inviting other people
+
+In **Settings → People** the owner creates an invitation link (single use, valid 72 hours). The
+invitee opens it, chooses a display name and creates a passkey. Each person has their own
+connected accounts, profiles and settings; the app registrations from the setup wizard are shared.
+Removing someone signs them out and pauses their profiles; copies already made stay.
+
 ## Not yet verified
 
 These steps have only been exercised against mocked providers and local `wrangler dev`.

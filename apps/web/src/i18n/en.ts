@@ -14,6 +14,7 @@ export const en = {
   signOut: "Sign out",
   account: {
     owner: "Owner",
+    member: "Member",
     preferences: "Theme and language",
     language: "Language",
     menu: "Menu",
@@ -25,6 +26,7 @@ export const en = {
   apiChecking: "Checking…",
   apiUnreachable: "The CalendarBridge API is unreachable.",
   signIn: {
+    title: "Sign in",
     password: "Password",
     submit: "Sign in",
     failed: "Sign-in failed. Check the password.",
@@ -68,6 +70,8 @@ export const en = {
       `App registration: ${clientId}${tenantId ? ` (tenant ${tenantId})` : ""}${source === "environment" ? " (from environment secrets)" : ""}`,
   },
   accounts: {
+    askOwner: (provider: string) =>
+      `${provider} is not set up on this installation yet. Ask the owner to set it up, then connect your account here.`,
     loadFailed: "Could not load accounts.",
     allowWrite:
       "Allow CalendarBridge to create and change events in this account. Leave unticked if this account is only a source.",
@@ -326,6 +330,68 @@ export const en = {
     otherSessionsHelp: "Signs out every other browser and device. This one stays signed in.",
     signOutOthers: "Sign out everywhere else",
     signedOutOthers: "Other sessions signed out.",
+  },
+  landing: {
+    headline: "Your Microsoft 365 and Google calendars, in sync.",
+    intro:
+      "CalendarBridge copies events between Microsoft 365 and Google Calendar, so each calendar shows where you are busy.",
+    points: [
+      [
+        "One way or both ways",
+        "Copy a work calendar to a personal one, or keep two calendars in sync with each other.",
+      ],
+      [
+        "You choose what is shared",
+        "Copies can show the full event, only its title, or just a busy block.",
+      ],
+      [
+        "Preview before anything changes",
+        "Every profile starts with a preview of what will be created, changed or removed.",
+      ],
+      [
+        "Runs in your own Cloudflare account",
+        "Self-hosted and open source (AGPL-3.0). Account tokens are encrypted and never leave it.",
+      ],
+    ] as [string, string][],
+    privacy: "Privacy",
+    terms: "Terms",
+  },
+  invite: {
+    title: "Join CalendarBridge",
+    intro:
+      "You were invited to this CalendarBridge installation. Choose how your name appears, then create a passkey: you sign in with it from now on, no password needed.",
+    yourName: "Your name",
+    join: "Create passkey and join",
+    passkeyName: "First passkey",
+    invalid: "This invitation link is no longer valid. Ask for a new one.",
+    noPasskeySupport: "This browser does not support passkeys. Open the link in a current browser.",
+    failed: "That did not work. Try again, or ask for a new link.",
+  },
+  people: {
+    profileTitle: "Your profile",
+    displayName: "Display name",
+    saveFailed: "Saving failed. Try again.",
+    title: "People",
+    intro: "Everyone on this installation has their own accounts, profiles and settings.",
+    loadFailed: "Could not load people.",
+    failed: "That did not work. Try again.",
+    invite: "Invite someone",
+    inviteName: "Their name (optional)",
+    createLink: "Create link",
+    linkReady: "Invitation link created",
+    linkHelp: (expires: string) =>
+      `Send it privately. It works once, until ${expires}. It is shown only now.`,
+    done: "Done",
+    unnamed: "No name yet",
+    unnamedInvite: "Invitation",
+    joined: (when: string) => `Joined ${when}`,
+    pending: "Pending",
+    expires: (when: string) => `Expires ${when}`,
+    revoke: "Revoke",
+    remove: "Remove",
+    removeExplain: (name: string) =>
+      `Remove ${name}? They are signed out everywhere and their profiles pause. Copies already made stay in the calendars.`,
+    removeConfirm: "Remove",
   },
   settingsPage: {
     chooseTimeZone: "Choose a time zone",

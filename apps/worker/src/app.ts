@@ -8,13 +8,13 @@ import {
   currentSession,
   passwordSignInEnabled,
   requireSameOrigin,
-  requireUser,
   SESSION_COOKIE,
 } from "./auth";
 import { type AppEnv, apiError, type Deps } from "./context";
 import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
 import { mfaRoutes } from "./mfa";
+import { invitationRoutes, meRoutes, peopleRoutes } from "./users";
 import { passkeyRoutes } from "./passkeys";
 import { settingsRoutes } from "./settings";
 import { dataRoutes } from "./data";
@@ -55,7 +55,9 @@ export function createApp(deps: Deps) {
   app.route("/v1/auth", authRoutes);
   app.route("/v1/auth", mfaRoutes);
   app.route("/v1/auth", passkeyRoutes);
-  app.get("/v1/me", requireUser, (c) => c.json({ userId: c.var.userId }));
+  app.route("/v1/me", meRoutes);
+  app.route("/v1/people", peopleRoutes);
+  app.route("/v1/invitations", invitationRoutes);
   app.route("/v1/setup", setupRoutes);
   app.route("/v1/connections", connectionRoutes);
   app.route("/v1/oauth", oauthCallbackRoutes);

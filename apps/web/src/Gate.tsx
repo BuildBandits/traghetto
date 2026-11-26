@@ -154,12 +154,9 @@ function SignIn({
   const showPasskey = canPasskey && (!factors || factors.includes("passkey"));
 
   return (
-    <Centered>
+    <Landing>
       <Card>
-        <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold">
-          <img src="/icon-192.png" alt="" width={40} height={40} />
-          {strings.appName}
-        </h1>
+        <h2 className="mb-4 text-lg font-semibold">{strings.signIn.title}</h2>
         {showPasskey && (
           <>
             <Button
@@ -218,6 +215,43 @@ function SignIn({
         {!passwordOn && !canPasskey && <p className="text-sm">{strings.signIn.noPasskeySupport}</p>}
         {error && <ErrorText>{error}</ErrorText>}
       </Card>
-    </Centered>
+    </Landing>
+  );
+}
+
+/** Signed-out home: what CalendarBridge is, with the sign-in (or invitation) card beside it. */
+export function Landing({ children }: { children: ReactNode }) {
+  const l = strings.landing;
+  return (
+    <div className="mx-auto grid max-w-5xl gap-10 px-4 py-12 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
+      <section className="min-w-0">
+        <div className="flex items-center gap-3">
+          <img src="/icon-192.png" alt="" width={56} height={56} />
+          <span className="font-display text-2xl font-semibold">{strings.appName}</span>
+        </div>
+        <h1 className="mt-6 text-3xl font-semibold text-balance md:text-4xl">{l.headline}</h1>
+        <p className="mt-3 text-muted">{l.intro}</p>
+        <ul className="mt-6 space-y-3">
+          {l.points.map(([title, text]) => (
+            <li key={title} className="grid grid-cols-[20px_minmax(0,1fr)] gap-3 text-sm">
+              <span aria-hidden="true" className="mt-1.5 size-2.5 rounded-full bg-brand" />
+              <span>
+                <b className="font-medium">{title}</b>
+                <span className="block text-muted">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <a className="underline hover:text-ink" href="/privacy">
+            {l.privacy}
+          </a>
+          <a className="underline hover:text-ink" href="/terms">
+            {l.terms}
+          </a>
+        </p>
+      </section>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }

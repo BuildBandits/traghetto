@@ -62,6 +62,26 @@ export interface SignInMethods {
   password: boolean | null;
 }
 
+export type UserRole = "owner" | "member";
+
+export interface Me {
+  userId: string;
+  displayName: string | null;
+  role: UserRole;
+}
+
+/** Settings → People (owner only). */
+export interface PeopleSummary {
+  users: { id: string; displayName: string | null; role: UserRole; createdAt: string }[];
+  invitations: { id: string; name: string | null; createdAt: string; expiresAt: string }[];
+}
+
+/** Returned once when an invitation is created: the link carries the only copy of the token. */
+export interface InvitationCreated {
+  link: string;
+  expiresAt: string;
+}
+
 /** A signed-in browser or device (Settings → Sessions). */
 export interface SessionSummary {
   /** Short public id of the session; never the token or its full hash. */

@@ -1,3 +1,5 @@
+import { Invite } from "./Invite";
+import { useMe } from "./me";
 import { type Theme, useTheme } from "./theme";
 import type { InstanceStatus } from "@calendarbridge/shared";
 import { useEffect, useRef, useState } from "react";
@@ -39,6 +41,7 @@ export function App() {
   // Public pages, reachable without signing in (linked from the OAuth consent screen).
   if (location.pathname === "/privacy") return <PrivacyPolicy />;
   if (location.pathname === "/terms") return <TermsOfService />;
+  if (location.pathname === "/invite") return <Invite />;
   return <Gate>{(logout, status) => <Shell onLogout={logout} status={status} />}</Gate>;
 }
 
@@ -80,6 +83,9 @@ function Segmented<T extends string>({
 
 function AccountRow({ version, onLogout }: { version: string; onLogout: () => void }) {
   const [theme, setTheme] = useTheme();
+  const me = useMe();
+  const role = me ? strings.account[me.role] : "";
+  const name = me?.displayName || role;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -109,11 +115,13 @@ function AccountRow({ version, onLogout }: { version: string; onLogout: () => vo
         aria-hidden="true"
         className="grid size-8 place-items-center rounded-full bg-brand-soft font-display font-semibold text-brand"
       >
-        {strings.account.owner.charAt(0)}
+        {name.charAt(0).toUpperCase()}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="text-sm text-ink">{strings.account.owner}</b>
-        <span className="text-xs text-muted">v{version}</span>
+        <b className="truncate text-sm text-ink">{name}</b>
+        <span className="text-xs text-muted">
+          {me?.displayName ? `${role} · ` : ""}v{version}
+        </span>
       </span>
       <span className="inline-flex gap-0.5">
         <button
@@ -234,6 +242,14 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
               className="opacity-45 transition-opacity hover:opacity-75 motion-reduce:transition-none"
             />
             <span className="font-display font-semibold text-ink/80">{strings.appName}</span>
+            <span className="flex gap-3 text-xs text-muted">
+              <a className="hover:text-ink hover:underline" href="/privacy">
+                {strings.landing.privacy}
+              </a>
+              <a className="hover:text-ink hover:underline" href="/terms">
+                {strings.landing.terms}
+              </a>
+            </span>
           </div>
           <AccountRow version={status.version} onLogout={onLogout} />
         </div>

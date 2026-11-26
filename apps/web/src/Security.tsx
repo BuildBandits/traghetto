@@ -571,7 +571,7 @@ function Qr({ text }: { text: string }) {
   );
 }
 
-function ShowCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+export function ShowCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div role="alert" className="mt-4 rounded-xl border border-warn bg-warn-soft p-4 text-sm">

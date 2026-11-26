@@ -52,6 +52,7 @@ export async function login(app: ReturnType<typeof testApp>): Promise<string> {
 export async function resetDb() {
   await env.DB.batch(
     [
+      "invitations",
       "auth_challenges",
       "auth_passkeys",
       "auth_recovery_codes",
