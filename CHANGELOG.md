@@ -4,6 +4,15 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-26
+
+### Known limitations
+
+- Two-way profiles copy recurring events as individual occurrences; real series are supported
+  in one-way profiles only.
+- Sync runs measure 11–13 ms CPU, slightly above the 10 ms Free plan limit (see
+  `docs/architecture/free-tier.md`).
+
 ### Added
 
 - Two-way synchronization (ADR 0009): three-way field merge with a canonical baseline, origin
