@@ -12,10 +12,10 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { formatWhen, useSettings } from "./userSettings";
-import { strings } from "./strings";
+import { section, strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
-const t = strings.profiles;
+const t = section("profiles");
 
 export function Profiles() {
   const [profiles, setProfiles] = useState<SyncProfileSummary[] | null>(null);

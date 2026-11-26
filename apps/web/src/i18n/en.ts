@@ -1,0 +1,245 @@
+/** English UI strings: the source of truth. Every other language must have the same shape. */
+export const en = {
+  appName: "CalendarBridge",
+  loading: "Loading…",
+  nav: {
+    overview: "Overview",
+    accounts: "Accounts",
+    profiles: "Sync Profiles",
+    activity: "Activity",
+    conflicts: "Conflicts",
+    settings: "Settings",
+  },
+  theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
+  signOut: "Sign out",
+  notImplemented: "Not implemented yet. Synchronization arrives in a later milestone.",
+  overviewIntro:
+    "Start in Accounts: set up Microsoft 365 and Google once, then connect both accounts.",
+  apiStatus: "API status",
+  apiChecking: "Checking…",
+  apiUnreachable: "The CalendarBridge API is unreachable.",
+  signIn: {
+    password: "Password",
+    submit: "Sign in",
+    failed: "Sign-in failed. Check the password.",
+    locked: "Too many failed attempts. Wait 15 minutes and try again.",
+  },
+  setup: {
+    secretsTitle: "Finish the deployment",
+    secretsIntro: "This installation is missing required secrets:",
+    secretHelp: {
+      ENCRYPTION_KEY:
+        "at least 32 random characters, used to encrypt stored credentials. Generate one with `openssl rand -base64 32`.",
+      ADMIN_PASSWORD: "the password you will use to sign in (at least 12 characters).",
+    },
+    secretsHow:
+      "Add them in the Cloudflare dashboard (Workers → calendarbridge → Settings → Variables and Secrets, type Secret) or with Wrangler:",
+    copy: "Copy",
+    copied: "Copied",
+    save: "Save",
+    keepSecret: "Leave empty to keep the saved secret",
+    publicUrls: {
+      home: "Home page",
+      privacy: "Privacy policy",
+      terms: "Terms of service",
+      domain: "Authorized domain",
+    },
+    cancel: "Cancel",
+    change: "Change app registration",
+    invalidFormat:
+      "The client ID or secret does not have the expected format. Check that you copied the right values.",
+    saveFailed: "Saving failed. Try again.",
+    configuredWith: (clientId: string, source: string | null, tenantId: string | null) =>
+      `App registration: ${clientId}${tenantId ? ` (tenant ${tenantId})` : ""}${source === "environment" ? " (from environment secrets)" : ""}`,
+  },
+  accounts: {
+    loadFailed: "Could not load accounts.",
+    allowWrite:
+      "Allow CalendarBridge to create and change events in this account. Leave unticked if this account is only a source.",
+    connect: (provider: string) => `Connect ${provider}`,
+    connectFailed: "Could not start the sign-in. Try again.",
+    connected: (provider: string) => `${provider} account connected.`,
+    connectedTitle: "Connected accounts",
+    none: "No accounts connected yet.",
+    readOnly: "read-only",
+    readWrite: "read and write",
+    primary: "primary",
+    reauthBadge: "sign-in expired: connect again",
+    reauth: "Access to this account has expired or was revoked. Connect it again.",
+    showCalendars: "Show calendars",
+    calendarsFailed: "Could not load calendars. Try again later.",
+    disconnect: "Disconnect",
+    oauthErrors: {
+      authorization_denied: "Sign-in was cancelled or permission was denied.",
+      missing_permissions:
+        "Calendar permissions were not granted. Connect again and allow all requested permissions.",
+      invalid_state: "The sign-in link expired or was already used. Start again.",
+      authentication_required: "Your CalendarBridge session ended. Sign in and start again.",
+      instance_not_configured: "This provider is not set up yet.",
+      default: "Connecting the account failed. Try again.",
+    },
+  },
+  profiles: {
+    loadFailed: "Could not load sync profiles.",
+    none: "No sync profiles yet.",
+    create: "New sync profile",
+    defaultName: "Work to family",
+    name: "Name",
+    source: "Copy from",
+    sourceAccount: "Source account",
+    sourceCalendar: "Source calendar",
+    destination: "Copy to",
+    destinationAccount: "Destination account",
+    destinationCalendar: "Destination calendar",
+    chooseCalendar: "Choose a calendar",
+    pickCalendars: "Choose both calendars.",
+    needAccounts:
+      "The destination must be an account of the other provider connected with write access. Connect it in Accounts first.",
+    providerName: { microsoft: "Microsoft 365", google: "Google" },
+    pastDays: "Days in the past (0–365)",
+    futureDays: "Days ahead (1–365)",
+    privateEvents: "Private events",
+    privateBusy: 'Show as "Busy"',
+    privateSkip: "Do not copy",
+    privateCopy: "Copy the subject",
+    prefix: "Subject prefix (optional)",
+    skipDeclined: "Skip meetings I declined",
+    copyLocation: "Copy the location",
+    occurrencesNote:
+      "Copies contain the subject and times only, without attendees, descriptions or meeting links. CalendarBridge only changes or deletes copies it created.",
+    save: "Create profile",
+    createFailed: "Could not create the profile.",
+    actionFailed: "The action failed. Try again.",
+    windowLabel: (past: number, future: number) =>
+      `Window: ${past} days back, ${future} days ahead`,
+    every: (minutes: number) =>
+      minutes < 60
+        ? `every ${minutes} minutes`
+        : minutes === 60
+          ? "every hour"
+          : minutes === 1440
+            ? "once a day"
+            : `every ${minutes / 60} hours`,
+    disabled: "Not active",
+    health: {
+      unknown: "Active",
+      healthy: "Active · healthy",
+      degraded: "Active · problems",
+      reauth_required: "Reconnect an account",
+      paused: "Paused",
+    },
+    bulkDelete:
+      "The last run would delete many copies at once, so it stopped. Confirm only if you expect this (for example, you cleared or shortened the source calendar).",
+    confirmDeletes: "Delete these copies",
+    problem: (reason: string) => `Last run problem: ${reason}`,
+    stale: (minutes: number) =>
+      `No synchronization has run for ${minutes} minutes. If this persists, check Activity and the Cloudflare logs.`,
+    lastRun: "Last run",
+    lastSuccess: "Last complete run",
+    preview: "Preview",
+    runNow: "Run now",
+    pause: "Pause",
+    enable: "Start synchronizing",
+    delete: "Delete profile",
+    previewFirst:
+      "Show the preview once before starting. Deleting a profile keeps existing copies.",
+    previewSummary: (c: number, u: number, r: number, same: number) =>
+      `Would create ${c}, update ${u}, remove ${r}; ${same} already up to date.`,
+    toVerify: (n: number) =>
+      `${n} copies have no source in the window and will be checked one by one.`,
+    skipped: "Skipped",
+    skipReasons: {
+      cancelled: "cancelled",
+      declined: "declined",
+      free: "free",
+      all_day: "all-day",
+      private: "private",
+      series_master: "series",
+    },
+    previewBulk: "Applying now would delete many copies and will ask for confirmation.",
+    findDuplicates: "Find duplicates",
+    recurrence: "Recurring events",
+    recurrenceSeries: "Copy as series",
+    recurrenceOccurrences: "Copy each occurrence",
+    seriesSummary: (create: number, update: number) =>
+      `Recurring series: ${create} to create, ${update} to update (patterns that cannot be converted are copied as occurrences).`,
+    edit: "Edit",
+    twoWay: "Two-way: changes and deletions on either calendar are applied to the other",
+    twoWayNote:
+      "Events already in the other calendar are copied too. Meetings organized by someone else are never changed or deleted. Check the preview before starting.",
+    twoWaySummary: (p: {
+      onA: number;
+      onB: number;
+      nameA: string;
+      nameB: string;
+      updates: number;
+      conflicts: number;
+      same: number;
+    }) =>
+      `Would create ${p.onB} in ${p.nameB} and ${p.onA} in ${p.nameA}, update ${p.updates} pairs (${p.conflicts} conflicts); ${p.same} already in sync.`,
+    newIn: (name: string) => `New in ${name}`,
+    interval: "Check for changes",
+    editNote:
+      "Changing what is copied or the days in the past pauses the profile: show the preview again, then start it. Existing copies are updated to the new settings.",
+    duplicatesIntro: (pairs: number, unmatched: number) =>
+      `${pairs} copies have an identical event that already existed in the destination (same subject and times). ${unmatched} copies have no match.`,
+    adoptExplain:
+      "Adopting keeps the existing event and removes the CalendarBridge copy. From then on CalendarBridge updates the existing event when the source changes, replacing its notes and reminders. Nothing else is touched.",
+    recurringExisting: "part of a recurring series",
+    adoptSelected: (n: number) => `Adopt ${n} selected`,
+    adopted: (n: number) => `${n} events adopted.`,
+  },
+  settingsPage: {
+    language: "Language",
+    timeZone: "Time zone",
+    timeZoneHelp:
+      "Used to show times in CalendarBridge and written on the copies in your destination calendar. Changing it updates existing copies once.",
+    suggested: (tz: string) => `Not saved yet. Suggested from this browser: ${tz}.`,
+    saved: "Saved.",
+    saveFailed: "Saving failed. Try again.",
+    notice: "Set your time zone before starting a sync so copies show the right zone.",
+    openSettings: "Open Settings",
+  },
+  conflictsPage: {
+    loadFailed: "Could not load conflicts.",
+    none: "No conflicts so far.",
+    intro:
+      "Shown when the same field changed on both sides between two runs. The side where the event was created wins; the other change is listed here.",
+    kept: "Kept",
+    discarded: "Discarded",
+    free: "free",
+    busy: "busy",
+    fields: {
+      subject: "Subject",
+      start: "Start",
+      end: "End",
+      free: "Free/busy",
+      location: "Location",
+    },
+    resolution: { origin_wins: "resolved automatically", pending: "needs your decision" },
+  },
+  activity: {
+    loadFailed: "Could not load activity.",
+    none: "No synchronization runs yet.",
+    columns: [
+      "Started",
+      "Profile",
+      "Result",
+      "Created",
+      "Updated",
+      "Deleted",
+      "Skipped",
+      "Duration",
+      "Error",
+    ],
+    outcome: {
+      succeeded: "Done",
+      partial: "Continuing",
+      failed: "Failed",
+      paused: "Paused",
+      running: "Running",
+    },
+  },
+};
+
+export type Strings = typeof en;

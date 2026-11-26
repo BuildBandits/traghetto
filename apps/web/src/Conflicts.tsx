@@ -1,11 +1,11 @@
 import type { ConflictSummary } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
-import { strings } from "./strings";
+import { section, strings } from "./strings";
 import { ErrorText } from "./ui";
 import { formatWhen, useSettings } from "./userSettings";
 
-const t = strings.conflictsPage;
+const t = section("conflictsPage");
 
 /** Renders a stored field value: time keys as dates, booleans as free/busy. */
 function show(field: ConflictSummary["field"], value: unknown, timeZone: string | null): string {

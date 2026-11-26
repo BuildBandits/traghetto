@@ -45,6 +45,18 @@ Whoever controls the Cloudflare account can always reset sign-in, which is the n
 of a self-hosted installation. `docs/deployment/self-hosting.md` documents the D1 commands that
 remove enrolled factors and re-enable password sign-in.
 
+## Additional users (invitations)
+
+The owner can invite additional users (for example a family member) to the same installation:
+
+- The owner creates a single-use invitation link that expires after 72 hours.
+- The invitee opens it and registers a passkey (or a password with a TOTP code); invitees never
+  use `ADMIN_PASSWORD`.
+- Every user has their own connections, profiles, settings and sessions; all data is already
+  scoped by `user_id`, and API routes keep enforcing ownership.
+- The owner sees the list of users and can revoke a user, which ends their sessions and pauses
+  their profiles. Copies already made stay in the calendars.
+
 ## Consequences
 
 - New tables: passkeys, TOTP secret, recovery codes, auth challenges.

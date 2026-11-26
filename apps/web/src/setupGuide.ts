@@ -1,4 +1,5 @@
 import type { ProviderId } from "@calendarbridge/shared";
+import { language } from "./strings";
 
 // Step-by-step provider registration guides shown in the setup wizard (ADR 0005).
 // Kept as data so they can be localized and reviewed in one place.
@@ -24,7 +25,7 @@ export interface ProviderGuide {
   notes: string[];
 }
 
-export const guides: Record<ProviderId, ProviderGuide> = {
+const en: Record<ProviderId, ProviderGuide> = {
   microsoft: {
     title: "Microsoft 365",
     intro:
@@ -112,3 +113,94 @@ export const guides: Record<ProviderId, ProviderGuide> = {
     ],
   },
 };
+
+const it: Record<ProviderId, ProviderGuide> = {
+  microsoft: {
+    title: "Microsoft 365",
+    intro:
+      "Registra CalendarBridge come applicazione in Microsoft Entra ID. Usa un account che può registrare applicazioni: il tuo account di lavoro se l'organizzazione lo consente, oppure un tenant Microsoft Entra gratuito separato.",
+    steps: [
+      {
+        text: "Apri «App registrations» nel Microsoft Entra admin center e scegli «New registration».",
+        link: {
+          label: "Apri App registrations",
+          href: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+        },
+      },
+      {
+        text: "Chiamala «CalendarBridge». In «Supported account types» scegli «Accounts in this organizational directory only» se collegherai solo account di quella directory (consigliato per un account di lavoro), altrimenti «Accounts in any organizational directory and personal Microsoft accounts».",
+      },
+      {
+        text: "In «Redirect URI» seleziona la piattaforma «Web» e incolla esattamente questo indirizzo:",
+        showRedirectUri: true,
+      },
+      {
+        text: "Seleziona «Register». Nella pagina «Overview» copia «Application (client) ID» nel primo campo qui sotto. Se hai scelto «this organizational directory only», copia anche «Directory (tenant) ID» nel campo del tenant.",
+      },
+      {
+        text: "Apri «Certificates & secrets», scegli «New client secret» e copia il «Value» del secret (non il «Secret ID») nel secondo campo qui sotto. Annota la scadenza: dovrai creare un nuovo secret prima che scada.",
+      },
+    ],
+    clientIdLabel: "Application (client) ID",
+    clientIdPlaceholder: "00000000-0000-0000-0000-000000000000",
+    clientSecretLabel: "Valore del client secret",
+    tenantLabel: "Directory (tenant) ID: solo per registrazioni single-tenant",
+    notes: [
+      "La tua organizzazione può richiedere che un amministratore approvi CalendarBridge prima di poter collegare un account di lavoro. Se l'accesso segnala che serve l'approvazione di un amministratore, rivolgiti al tuo reparto IT: CalendarBridge non può aggirare questo controllo.",
+    ],
+  },
+  google: {
+    title: "Google Calendar",
+    intro:
+      "Crea un client OAuth in un progetto Google Cloud di tua proprietà. Basta un account Google gratuito, non serve la fatturazione.",
+    steps: [
+      {
+        text: "Crea un progetto Google Cloud (o scegline uno esistente).",
+        link: { label: "Crea un progetto", href: "https://console.cloud.google.com/projectcreate" },
+      },
+      {
+        text: "Abilita la Google Calendar API per quel progetto.",
+        link: {
+          label: "Google Calendar API",
+          href: "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com",
+        },
+      },
+      {
+        text: "Apri «Google Auth Platform» e scegli «Get started». Inserisci «CalendarBridge» come nome dell'app e il tuo indirizzo e-mail, scegli il pubblico «External» e completa.",
+        link: {
+          label: "Google Auth Platform",
+          href: "https://console.cloud.google.com/auth/overview",
+        },
+      },
+      {
+        text: "Apri «Clients», scegli «Create client», seleziona il tipo «Web application» e aggiungi questo indirizzo in «Authorized redirect URIs»:",
+        link: { label: "Client OAuth", href: "https://console.cloud.google.com/auth/clients" },
+        showRedirectUri: true,
+      },
+      {
+        text: "Seleziona «Create», poi copia Client ID e Client secret nei campi qui sotto.",
+      },
+      {
+        text: "Apri «Branding» e inserisci come home page, informativa privacy e termini di servizio queste pagine della tua installazione, e aggiungi il suo dominio in «Authorized domains». Non caricare un logo: con un logo Google richiede la verifica del brand.",
+        link: { label: "Branding", href: "https://console.cloud.google.com/auth/branding" },
+        showPublicUrls: true,
+      },
+      {
+        text: "Apri «Audience» e scegli «Publish app», così lo stato diventa «In production». È obbligatorio: in modalità «Testing» possono accedere solo gli utenti di test indicati e l'accesso scade dopo 7 giorni.",
+        link: { label: "Audience", href: "https://console.cloud.google.com/auth/audience" },
+      },
+    ],
+    clientIdLabel: "Client ID",
+    clientIdPlaceholder: "123456789012-abc123.apps.googleusercontent.com",
+    clientSecretLabel: "Client secret",
+    notes: [
+      "La pubblicazione è importante: finché l'app è in «Testing», Google fa scadere l'accesso dopo 7 giorni e la sincronizzazione si ferma.",
+      "Dato che la tua app non è verificata da Google, la pagina di accesso mostra «Google non ha verificato questa app». Per un'installazione personale è normale: scegli «Avanzate» e prosegui verso CalendarBridge.",
+    ],
+  },
+};
+
+/** Guides in the current language. */
+export function guides(): Record<ProviderId, ProviderGuide> {
+  return language === "it" ? it : en;
+}

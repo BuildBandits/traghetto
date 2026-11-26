@@ -1,0 +1,247 @@
+import type { Strings } from "./en";
+
+/** Italian UI strings. Typed against the English shape, so a missing or extra key fails typecheck. */
+export const it: Strings = {
+  appName: "CalendarBridge",
+  loading: "Caricamento…",
+  nav: {
+    overview: "Panoramica",
+    accounts: "Account",
+    profiles: "Profili di sync",
+    activity: "Attività",
+    conflicts: "Conflitti",
+    settings: "Impostazioni",
+  },
+  theme: { label: "Tema", system: "Sistema", light: "Chiaro", dark: "Scuro" },
+  signOut: "Esci",
+  notImplemented: "Non ancora disponibile.",
+  overviewIntro:
+    "Inizia da Account: configura Microsoft 365 e Google una volta sola, poi collega entrambi gli account.",
+  apiStatus: "Stato dell'API",
+  apiChecking: "Verifica in corso…",
+  apiUnreachable: "L'API di CalendarBridge non è raggiungibile.",
+  signIn: {
+    password: "Password",
+    submit: "Accedi",
+    failed: "Accesso non riuscito. Controlla la password.",
+    locked: "Troppi tentativi falliti. Attendi 15 minuti e riprova.",
+  },
+  setup: {
+    secretsTitle: "Completa l'installazione",
+    secretsIntro: "A questa installazione mancano dei secret obbligatori:",
+    secretHelp: {
+      ENCRYPTION_KEY:
+        "almeno 32 caratteri casuali, usati per cifrare le credenziali salvate. Generane uno con `openssl rand -base64 32`.",
+      ADMIN_PASSWORD: "la password con cui accederai (almeno 12 caratteri).",
+    },
+    secretsHow:
+      "Aggiungili nella dashboard di Cloudflare (Workers → calendarbridge → Settings → Variables and Secrets, tipo Secret) oppure con Wrangler:",
+    copy: "Copia",
+    copied: "Copiato",
+    save: "Salva",
+    keepSecret: "Lascia vuoto per mantenere il secret salvato",
+    publicUrls: {
+      home: "Home page",
+      privacy: "Informativa privacy",
+      terms: "Termini di servizio",
+      domain: "Dominio autorizzato",
+    },
+    cancel: "Annulla",
+    change: "Modifica la registrazione dell'app",
+    invalidFormat:
+      "Il client ID o il secret non hanno il formato previsto. Controlla di aver copiato i valori giusti.",
+    saveFailed: "Salvataggio non riuscito. Riprova.",
+    configuredWith: (clientId: string, source: string | null, tenantId: string | null) =>
+      `Registrazione dell'app: ${clientId}${tenantId ? ` (tenant ${tenantId})` : ""}${source === "environment" ? " (dai secret di ambiente)" : ""}`,
+  },
+  accounts: {
+    loadFailed: "Impossibile caricare gli account.",
+    allowWrite:
+      "Consenti a CalendarBridge di creare e modificare eventi in questo account. Lascia vuoto se l'account fa solo da sorgente.",
+    connect: (provider: string) => `Collega ${provider}`,
+    connectFailed: "Impossibile avviare l'accesso. Riprova.",
+    connected: (provider: string) => `Account ${provider} collegato.`,
+    connectedTitle: "Account collegati",
+    none: "Nessun account collegato.",
+    readOnly: "sola lettura",
+    readWrite: "lettura e scrittura",
+    primary: "principale",
+    reauthBadge: "accesso scaduto: ricollega",
+    reauth: "L'accesso a questo account è scaduto o è stato revocato. Ricollegalo.",
+    showCalendars: "Mostra calendari",
+    calendarsFailed: "Impossibile caricare i calendari. Riprova più tardi.",
+    disconnect: "Scollega",
+    oauthErrors: {
+      authorization_denied: "L'accesso è stato annullato o il permesso è stato negato.",
+      missing_permissions:
+        "I permessi sul calendario non sono stati concessi. Ricollega l'account e consenti tutti i permessi richiesti.",
+      invalid_state: "Il link di accesso è scaduto o è già stato usato. Ricomincia.",
+      authentication_required: "La sessione di CalendarBridge è terminata. Accedi e ricomincia.",
+      instance_not_configured: "Questo provider non è ancora configurato.",
+      default: "Collegamento dell'account non riuscito. Riprova.",
+    },
+  },
+  profiles: {
+    loadFailed: "Impossibile caricare i profili di sync.",
+    none: "Ancora nessun profilo di sync.",
+    create: "Nuovo profilo di sync",
+    defaultName: "Lavoro verso famiglia",
+    name: "Nome",
+    source: "Copia da",
+    sourceAccount: "Account di origine",
+    sourceCalendar: "Calendario di origine",
+    destination: "Copia in",
+    destinationAccount: "Account di destinazione",
+    destinationCalendar: "Calendario di destinazione",
+    chooseCalendar: "Scegli un calendario",
+    pickCalendars: "Scegli entrambi i calendari.",
+    needAccounts:
+      "La destinazione deve essere un account dell'altro provider collegato in scrittura. Collegalo prima in Account.",
+    providerName: { microsoft: "Microsoft 365", google: "Google" },
+    pastDays: "Giorni nel passato (0–365)",
+    futureDays: "Giorni nel futuro (1–365)",
+    privateEvents: "Eventi privati",
+    privateBusy: "Mostra come «Occupato»",
+    privateSkip: "Non copiare",
+    privateCopy: "Copia l'oggetto",
+    prefix: "Prefisso dell'oggetto (facoltativo)",
+    skipDeclined: "Salta le riunioni che ho rifiutato",
+    copyLocation: "Copia il luogo",
+    occurrencesNote:
+      "Le copie contengono solo oggetto e orari, senza partecipanti, descrizioni o link alle riunioni. CalendarBridge modifica o cancella solo le copie che ha creato.",
+    save: "Crea profilo",
+    createFailed: "Impossibile creare il profilo.",
+    actionFailed: "Operazione non riuscita. Riprova.",
+    windowLabel: (past: number, future: number) =>
+      `Finestra: ${past} giorni indietro, ${future} giorni avanti`,
+    every: (minutes: number) =>
+      minutes < 60
+        ? `ogni ${minutes} minuti`
+        : minutes === 60
+          ? "ogni ora"
+          : minutes === 1440
+            ? "una volta al giorno"
+            : `ogni ${minutes / 60} ore`,
+    disabled: "Non attivo",
+    health: {
+      unknown: "Attivo",
+      healthy: "Attivo · tutto bene",
+      degraded: "Attivo · problemi",
+      reauth_required: "Ricollega un account",
+      paused: "In pausa",
+    },
+    bulkDelete:
+      "L'ultima sync avrebbe cancellato molte copie insieme, quindi si è fermata. Conferma solo se te lo aspetti (per esempio se hai svuotato o accorciato il calendario di origine).",
+    confirmDeletes: "Cancella queste copie",
+    problem: (reason: string) => `Problema nell'ultima sync: ${reason}`,
+    stale: (minutes: number) =>
+      `Nessuna sync eseguita da ${minutes} minuti. Se continua, controlla Attività e i log di Cloudflare.`,
+    lastRun: "Ultima sync",
+    lastSuccess: "Ultima sync completa",
+    preview: "Anteprima",
+    runNow: "Esegui ora",
+    pause: "Metti in pausa",
+    enable: "Avvia la sincronizzazione",
+    delete: "Elimina profilo",
+    previewFirst:
+      "Mostra l'anteprima prima di avviare. Eliminare un profilo non cancella le copie già fatte.",
+    previewSummary: (c: number, u: number, r: number, same: number) =>
+      `Verrebbero creati ${c}, aggiornati ${u}, rimossi ${r}; ${same} già allineati.`,
+    toVerify: (n: number) =>
+      `${n} copie non hanno più una sorgente nella finestra e verranno verificate una per una.`,
+    skipped: "Saltati",
+    skipReasons: {
+      cancelled: "annullati",
+      declined: "rifiutati",
+      free: "liberi",
+      all_day: "giornata intera",
+      private: "privati",
+      series_master: "serie",
+    },
+    previewBulk: "Applicando ora verrebbero cancellate molte copie: ti verrà chiesta conferma.",
+    findDuplicates: "Trova doppioni",
+    recurrence: "Eventi ricorrenti",
+    recurrenceSeries: "Copia come serie",
+    recurrenceOccurrences: "Copia ogni occorrenza",
+    seriesSummary: (create: number, update: number) =>
+      `Serie ricorrenti: ${create} da creare, ${update} da aggiornare (gli schemi non convertibili vengono copiati come occorrenze).`,
+    edit: "Modifica",
+    twoWay:
+      "Bidirezionale: modifiche e cancellazioni su uno dei due calendari vengono applicate all'altro",
+    twoWayNote:
+      "Vengono copiati anche gli eventi già presenti nell'altro calendario. Le riunioni organizzate da altri non vengono mai modificate né cancellate. Controlla l'anteprima prima di avviare.",
+    twoWaySummary: (p: {
+      onA: number;
+      onB: number;
+      nameA: string;
+      nameB: string;
+      updates: number;
+      conflicts: number;
+      same: number;
+    }) =>
+      `Verrebbero creati ${p.onB} in ${p.nameB} e ${p.onA} in ${p.nameA}, aggiornate ${p.updates} coppie (${p.conflicts} conflitti); ${p.same} già allineati.`,
+    newIn: (name: string) => `Nuovi in ${name}`,
+    interval: "Controlla le modifiche",
+    editNote:
+      "Se cambi cosa viene copiato o i giorni nel passato, il profilo va in pausa: rifai l'anteprima e poi riavvialo. Le copie esistenti vengono aggiornate alle nuove impostazioni.",
+    duplicatesIntro: (pairs: number, unmatched: number) =>
+      `${pairs} copie hanno un evento identico già presente nella destinazione (stesso oggetto e orari). ${unmatched} copie non hanno corrispondenze.`,
+    adoptExplain:
+      "Adottando, l'evento esistente resta e la copia di CalendarBridge viene rimossa. Da quel momento CalendarBridge aggiorna l'evento esistente quando cambia la sorgente, sostituendone note e promemoria. Nient'altro viene toccato.",
+    recurringExisting: "parte di una serie ricorrente",
+    adoptSelected: (n: number) => `Adotta ${n} selezionati`,
+    adopted: (n: number) => `${n} eventi adottati.`,
+  },
+  settingsPage: {
+    language: "Lingua",
+    timeZone: "Fuso orario",
+    timeZoneHelp:
+      "Usato per mostrare gli orari in CalendarBridge e scritto sulle copie nel calendario di destinazione. Se lo cambi, le copie esistenti vengono aggiornate una volta.",
+    suggested: (tz: string) => `Non ancora salvato. Suggerito da questo browser: ${tz}.`,
+    saved: "Salvato.",
+    saveFailed: "Salvataggio non riuscito. Riprova.",
+    notice:
+      "Imposta il fuso orario prima di avviare una sync, così le copie mostrano il fuso giusto.",
+    openSettings: "Apri Impostazioni",
+  },
+  conflictsPage: {
+    loadFailed: "Impossibile caricare i conflitti.",
+    none: "Nessun conflitto finora.",
+    intro:
+      "Compare quando lo stesso campo cambia su entrambi i lati tra due sync. Vince il lato dove l'evento è stato creato; l'altra modifica è riportata qui.",
+    kept: "Tenuto",
+    discarded: "Scartato",
+    free: "libero",
+    busy: "occupato",
+    fields: {
+      subject: "Oggetto",
+      start: "Inizio",
+      end: "Fine",
+      free: "Libero/occupato",
+      location: "Luogo",
+    },
+    resolution: { origin_wins: "risolto automaticamente", pending: "richiede una tua decisione" },
+  },
+  activity: {
+    loadFailed: "Impossibile caricare l'attività.",
+    none: "Ancora nessuna sync eseguita.",
+    columns: [
+      "Avvio",
+      "Profilo",
+      "Esito",
+      "Creati",
+      "Aggiornati",
+      "Cancellati",
+      "Saltati",
+      "Durata",
+      "Errore",
+    ],
+    outcome: {
+      succeeded: "Completata",
+      partial: "In corso",
+      failed: "Non riuscita",
+      paused: "In pausa",
+      running: "In esecuzione",
+    },
+  },
+};

@@ -42,7 +42,7 @@ export function Accounts() {
     <div className="space-y-6">
       {connected && (
         <p role="status" className="text-sm text-green-700 dark:text-green-400">
-          {strings.accounts.connected(guides[connected as ProviderId]?.title ?? connected)}
+          {strings.accounts.connected(guides()[connected as ProviderId]?.title ?? connected)}
         </p>
       )}
       {oauthError && (
@@ -83,7 +83,7 @@ function ProviderCard({
   connectedWithWrite: boolean;
   onChange: () => void;
 }) {
-  const guide = guides[provider];
+  const guide = guides()[provider];
   const [editing, setEditing] = useState(!status.configured);
   // Start from what is already granted, so reconnecting never silently drops write access.
   const [write, setWrite] = useState(connectedWithWrite || provider === "google");
@@ -158,7 +158,7 @@ function SetupWizard({
   onSaved: () => void;
   onCancel: (() => void) | undefined;
 }) {
-  const guide = guides[provider];
+  const guide = guides()[provider];
   const [clientId, setClientId] = useState(status.clientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
   const [tenantId, setTenantId] = useState(status.tenantId ?? "");
@@ -334,7 +334,8 @@ function ConnectionItem({
     <li className="rounded border border-slate-200 p-3 text-sm dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="font-medium">{guides[c.provider].title}</span> {c.email ?? c.displayName}
+          <span className="font-medium">{guides()[c.provider].title}</span>{" "}
+          {c.email ?? c.displayName}
           <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">
             {c.access === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
           </span>

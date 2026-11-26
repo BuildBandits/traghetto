@@ -2,10 +2,10 @@ import type { SyncRunSummary } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { formatWhen, useSettings } from "./userSettings";
-import { strings } from "./strings";
+import { section, strings } from "./strings";
 import { ErrorText } from "./ui";
 
-const t = strings.activity;
+const t = section("activity");
 
 export function Activity() {
   const settings = useSettings();

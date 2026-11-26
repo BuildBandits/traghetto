@@ -1,9 +1,9 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { browserTimeZone, saveTimeZone, useSettings } from "./userSettings";
-import { strings } from "./strings";
+import { language, LANGUAGES, type Language, section, setLanguage, strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
-const t = strings.settingsPage;
+const t = section("settingsPage");
 
 export function Settings() {
   const settings = useSettings();
@@ -32,6 +32,20 @@ export function Settings() {
 
   return (
     <Card>
+      <label className="mb-4 block max-w-md text-sm">
+        {t.language}
+        <select
+          value={language}
+          onChange={(e) => setLanguage(e.target.value as Language)}
+          className={inputClass}
+        >
+          {Object.entries(LANGUAGES).map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
       <form onSubmit={submit} className="max-w-md space-y-3">
         <label className="block text-sm">
           {t.timeZone}
