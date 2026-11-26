@@ -257,7 +257,13 @@ export const en = {
     adopted: (n: number) => `${n} events adopted.`,
   },
   security: {
-    title: "Sign-in security",
+    title: "Security",
+    twoStepOn: "Two-step sign-in on",
+    passkeysCount: (n: number) =>
+      n === 1 ? "1 passkey. Add one on each device you use." : `${n} passkeys.`,
+    totpOn: "Codes required after your password.",
+    passwordOff: "Turn off password sign-in",
+    passwordNeedsPasskey: "Add a passkey first. Then only passkeys can sign in.",
     intro: "A second step after the password protects the calendars this installation can reach.",
     loadFailed: "Could not load sign-in methods.",
     failed: "That did not work. Try again.",
@@ -274,11 +280,8 @@ export const en = {
     code: "Code",
     confirm: "Turn on",
     recoveryCodes: "Recovery codes",
-    recoveryLeft: (n: number) =>
-      n === 1
-        ? "1 unused code left."
-        : `${n} unused codes left. Each works once, instead of the app.`,
-    newCodes: "New codes",
+    recoveryLeft: (n: number) => `${n} of 10 left. Each works once, in place of the second step.`,
+    newCodes: "Create new codes",
     codesTitle: "Save your recovery codes now",
     codesHelp:
       "They will not be shown again. Each code signs you in once if you lose your phone. New codes replace the old ones.",
@@ -306,16 +309,31 @@ export const en = {
     passwordOnHelp:
       "The deployment password still works, followed by a second step. Turn it off once you have a passkey.",
     passwordOffHelp:
-      "Only passkeys can sign in. If you lose all of them, the self-hosting guide explains how to turn the password back on.",
+      "Only passkeys will work. Whoever controls the Cloudflare account can always reset sign-in (see the self-hosting guide).",
     off: "Off",
     turnOff: "Turn off",
     turnOn: "Turn on",
-    otherSessions: "Other sessions",
+    otherSessions: "Sessions",
     otherSessionsHelp: "Signs out every other browser and device. This one stays signed in.",
     signOutOthers: "Sign out everywhere else",
     signedOutOthers: "Other sessions signed out.",
   },
   settingsPage: {
+    chooseTimeZone: "Choose a time zone",
+    retention: "Keep activity for",
+    retentionHelp: "Synchronization runs and conflicts older than this are deleted.",
+    days: (n: number) => `${n} days`,
+    dataTitle: "Your data",
+    dataHelp:
+      "Export profiles and settings as JSON. Deleting the installation's data never deletes events from your calendars.",
+    export: "Export",
+    exportFailed: "Export failed. Try again.",
+    deleteAll: "Delete all data",
+    deleteExplain:
+      "This disconnects your accounts (revoking Google's access), and deletes your sync profiles, activity, conflicts and settings. Events already in your calendars stay. Sign-in methods and app registrations stay.",
+    typeDelete: "Type DELETE to confirm",
+    deleteConfirm: "Delete everything",
+    deleteFailed: "Deleting failed. Nothing or only part was deleted; try again.",
     language: "Language",
     timeZone: "Time zone",
     timeZoneHelp:

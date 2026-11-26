@@ -17,6 +17,7 @@ import { secretsStatus } from "./instance";
 import { mfaRoutes } from "./mfa";
 import { passkeyRoutes } from "./passkeys";
 import { settingsRoutes } from "./settings";
+import { dataRoutes } from "./data";
 import { setupRoutes } from "./setup";
 import { conflictRoutes, profileRoutes, syncRunRoutes } from "./sync/routes";
 
@@ -63,6 +64,7 @@ export function createApp(deps: Deps) {
   app.route("/v1/sync-runs", syncRunRoutes);
   app.route("/v1/conflicts", conflictRoutes);
   app.route("/v1/settings", settingsRoutes);
+  app.route("/v1/data", dataRoutes);
 
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));
 

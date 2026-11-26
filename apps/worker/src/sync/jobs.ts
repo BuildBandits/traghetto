@@ -7,7 +7,6 @@ import { runTwoWay } from "./twoway";
 
 const LEASE_MS = 5 * 60 * 1000;
 const MAX_DISPATCH_PER_TICK = 50;
-const RUN_RETENTION_DAYS = 30;
 const BACKOFF_MINUTES = 30;
 
 /** Central scheduler (ADR 0003): one queue message per due profile. */
@@ -37,10 +36,17 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
       ),
     );
   }
-  const cutoff = now - RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  // Each user's retention (Settings → Keep activity for), 30 days by default.
+  const keepMs = (table: string) =>
+    `COALESCE((SELECT s.activity_retention_days FROM user_settings s
+                WHERE s.user_id = ${table}.user_id), 30) * 86400000`;
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM sync_runs WHERE started_at < ?").bind(cutoff),
-    env.DB.prepare("DELETE FROM sync_conflicts WHERE created_at < ?").bind(cutoff),
+    env.DB.prepare(`DELETE FROM sync_runs WHERE started_at < ?1 - ${keepMs("sync_runs")}`).bind(
+      now,
+    ),
+    env.DB.prepare(
+      `DELETE FROM sync_conflicts WHERE created_at < ?1 - ${keepMs("sync_conflicts")}`,
+    ).bind(now),
     env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at < ?").bind(now),
   ]);
   return results.length;

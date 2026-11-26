@@ -144,28 +144,7 @@ export const connectionRoutes = new Hono<AppEnv>()
       .bind(c.req.param("id"), c.var.userId)
       .first<{ id: string; provider: ProviderId }>();
     if (!conn) return apiError(c, 404, "not_found", "Connection not found");
-
-    if (conn.provider === "google") {
-      // Best effort: revoke the grant at Google so the token stops working everywhere.
-      try {
-        const row = await c.env.DB.prepare(
-          "SELECT refresh_token FROM oauth_tokens WHERE connection_id = ?",
-        )
-          .bind(conn.id)
-          .first<{ refresh_token: string }>();
-        if (row) {
-          const box = await secretBox(c.env);
-          const token = await box.decrypt(row.refresh_token, "oauth-token", tokenAad(conn.id));
-          await revokeGoogleToken(c.var.deps.fetch, token);
-        }
-      } catch {
-        console.warn(JSON.stringify({ event: "google_revoke_failed", connectionId: conn.id }));
-      }
-    }
-    // Tokens are removed by ON DELETE CASCADE. External calendar events are never touched.
-    await c.env.DB.prepare("DELETE FROM connections WHERE id = ? AND user_id = ?")
-      .bind(conn.id, c.var.userId)
-      .run();
+    await removeConnection(c.env, c.var.deps, c.var.userId, conn);
     return c.body(null, 204);
   })
   .get("/:id/calendars", async (c) => {
@@ -409,4 +388,35 @@ async function providerFailure(c: AppContext, err: unknown, connectionId: string
     return apiError(c, status, err.category, "The provider request failed");
   }
   throw err;
+}
+
+/**
+ * Revokes a connection's Google grant (best effort) and deletes it. Tokens, profiles using it and
+ * their mappings go with it (ON DELETE CASCADE). External calendar events are never touched.
+ */
+export async function removeConnection(
+  env: Env,
+  deps: Deps,
+  userId: string,
+  conn: { id: string; provider: ProviderId },
+): Promise<void> {
+  if (conn.provider === "google") {
+    try {
+      const row = await env.DB.prepare(
+        "SELECT refresh_token FROM oauth_tokens WHERE connection_id = ?",
+      )
+        .bind(conn.id)
+        .first<{ refresh_token: string }>();
+      if (row) {
+        const box = await secretBox(env);
+        const token = await box.decrypt(row.refresh_token, "oauth-token", tokenAad(conn.id));
+        await revokeGoogleToken(deps.fetch, token);
+      }
+    } catch {
+      console.warn(JSON.stringify({ event: "google_revoke_failed", connectionId: conn.id }));
+    }
+  }
+  await env.DB.prepare("DELETE FROM connections WHERE id = ? AND user_id = ?")
+    .bind(conn.id, userId)
+    .run();
 }

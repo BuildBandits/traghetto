@@ -261,7 +261,13 @@ export const it: Strings = {
     adopted: (n: number) => `${n} eventi adottati.`,
   },
   security: {
-    title: "Sicurezza dell'accesso",
+    title: "Sicurezza",
+    twoStepOn: "Accesso in due passi attivo",
+    passkeysCount: (n: number) =>
+      n === 1 ? "1 passkey. Aggiungine una su ogni dispositivo che usi." : `${n} passkey.`,
+    totpOn: "Codice richiesto dopo la password.",
+    passwordOff: "Disattiva l'accesso con password",
+    passwordNeedsPasskey: "Prima aggiungi una passkey. Poi potranno accedere solo le passkey.",
     intro:
       "Un secondo passo dopo la password protegge i calendari che questa installazione può raggiungere.",
     loadFailed: "Impossibile caricare i metodi di accesso.",
@@ -280,10 +286,8 @@ export const it: Strings = {
     confirm: "Attiva",
     recoveryCodes: "Codici di recupero",
     recoveryLeft: (n: number) =>
-      n === 1
-        ? "Resta 1 codice non usato."
-        : `Restano ${n} codici non usati. Ognuno funziona una volta, al posto dell'app.`,
-    newCodes: "Nuovi codici",
+      `${n} su 10 rimasti. Ognuno vale una volta, al posto del secondo passo.`,
+    newCodes: "Crea nuovi codici",
     codesTitle: "Salva ora i codici di recupero",
     codesHelp:
       "Non verranno mostrati di nuovo. Ogni codice ti fa accedere una volta se perdi il telefono. I nuovi codici sostituiscono i vecchi.",
@@ -311,16 +315,31 @@ export const it: Strings = {
     passwordOnHelp:
       "La password del deployment funziona ancora, seguita da un secondo passo. Disattivala quando hai una passkey.",
     passwordOffHelp:
-      "Solo le passkey possono accedere. Se le perdi tutte, la guida self-hosting spiega come riattivare la password.",
+      "Funzioneranno solo le passkey. Chi controlla l'account Cloudflare può sempre azzerare l'accesso (vedi la guida self-hosting).",
     off: "Disattivata",
     turnOff: "Disattiva",
     turnOn: "Attiva",
-    otherSessions: "Altre sessioni",
+    otherSessions: "Sessioni",
     otherSessionsHelp: "Esce da tutti gli altri browser e dispositivi. Questo resta connesso.",
     signOutOthers: "Esci da tutti gli altri",
     signedOutOthers: "Altre sessioni chiuse.",
   },
   settingsPage: {
+    chooseTimeZone: "Scegli un fuso orario",
+    retention: "Conserva l'attività per",
+    retentionHelp: "Le esecuzioni e i conflitti più vecchi vengono eliminati.",
+    days: (n: number) => `${n} giorni`,
+    dataTitle: "I tuoi dati",
+    dataHelp:
+      "Esporta profili e impostazioni in JSON. Eliminare i dati dell'installazione non elimina mai eventi dai tuoi calendari.",
+    export: "Esporta",
+    exportFailed: "Esportazione non riuscita. Riprova.",
+    deleteAll: "Elimina tutti i dati",
+    deleteExplain:
+      "Scollega i tuoi account (revocando l'accesso di Google) ed elimina profili, attività, conflitti e impostazioni. Gli eventi già nei calendari restano. Metodi di accesso e registrazioni delle app restano.",
+    typeDelete: "Scrivi DELETE per confermare",
+    deleteConfirm: "Elimina tutto",
+    deleteFailed: "Eliminazione non riuscita, in tutto o in parte. Riprova.",
     language: "Lingua",
     timeZone: "Fuso orario",
     timeZoneHelp:

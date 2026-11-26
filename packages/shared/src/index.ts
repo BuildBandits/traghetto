@@ -192,9 +192,27 @@ export interface SyncJobMessage {
   trigger: "schedule" | "manual" | "continuation";
 }
 
+export const ACTIVITY_RETENTION_DAYS = [7, 30, 90] as const;
+
 export interface UserSettings {
   /** IANA time zone, e.g. Europe/Rome. Null until set. */
   timeZone: string | null;
+  /** How long sync runs and conflicts are kept. */
+  activityRetentionDays: (typeof ACTIVITY_RETENTION_DAYS)[number];
+}
+
+/** Everything a user configured, without secrets or tokens (Settings → Your data). */
+export interface DataExport {
+  exportedAt: string;
+  version: string;
+  settings: UserSettings;
+  connections: {
+    provider: ProviderId;
+    email: string | null;
+    displayName: string | null;
+    access: string;
+  }[];
+  profiles: unknown[];
 }
 
 /** A CalendarBridge copy and a pre-existing destination event that look identical. */

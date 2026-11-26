@@ -468,6 +468,7 @@ describe("time zone setting", () => {
     const { app, cookie } = await seedConnections();
     expect(await (await app.request("/api/v1/settings", { cookie })).json()).toEqual({
       timeZone: null,
+      activityRetentionDays: 30,
     });
     const bad = await app.request("/api/v1/settings", {
       method: "PATCH",

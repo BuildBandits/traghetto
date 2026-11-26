@@ -14,7 +14,9 @@ export function useSettings(): UserSettings | null {
   const [settings, setSettings] = useState<UserSettings | null>(null);
   useEffect(() => {
     cached ??= api<UserSettings>("/settings");
-    cached.then(setSettings).catch(() => setSettings({ timeZone: null }));
+    cached
+      .then(setSettings)
+      .catch(() => setSettings({ timeZone: null, activityRetentionDays: 30 }));
     listeners.add(setSettings);
     return () => {
       listeners.delete(setSettings);
@@ -23,8 +25,8 @@ export function useSettings(): UserSettings | null {
   return settings;
 }
 
-export async function saveTimeZone(timeZone: string): Promise<void> {
-  const next = await api<UserSettings>("/settings", { method: "PATCH", json: { timeZone } });
+export async function saveSettings(patch: Partial<UserSettings>): Promise<void> {
+  const next = await api<UserSettings>("/settings", { method: "PATCH", json: patch });
   cached = Promise.resolve(next);
   for (const l of listeners) l(next);
 }

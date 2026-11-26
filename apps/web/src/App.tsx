@@ -1,3 +1,4 @@
+import { type Theme, useTheme } from "./theme";
 import type { InstanceStatus } from "@calendarbridge/shared";
 import { useEffect, useRef, useState } from "react";
 import { Accounts } from "./Accounts";
@@ -20,8 +21,6 @@ const PAGES = [
   { path: "/settings", key: "settings" },
 ] as const;
 
-export type Theme = "system" | "light" | "dark";
-
 function usePath(): [string, (to: string) => void] {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => {
@@ -34,35 +33,6 @@ function usePath(): [string, (to: string) => void] {
     setPath(to);
   };
   return [path, navigate];
-}
-
-export function useTheme(): [Theme, (t: Theme) => void] {
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      const saved = localStorage.getItem("theme");
-      return saved === "light" || saved === "dark" ? saved : "system";
-    } catch {
-      return "system";
-    }
-  });
-  useEffect(() => {
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    const apply = () =>
-      document.documentElement.classList.toggle(
-        "dark",
-        theme === "dark" || (theme === "system" && media.matches),
-      );
-    apply();
-    try {
-      if (theme === "system") localStorage.removeItem("theme");
-      else localStorage.setItem("theme", theme);
-    } catch {
-      // Storage unavailable: the theme still applies for this page view.
-    }
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, [theme]);
-  return [theme, setTheme];
 }
 
 export function App() {
