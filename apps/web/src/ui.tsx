@@ -1,11 +1,11 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export const inputClass =
-  "mt-1 block w-full rounded border border-slate-300 bg-transparent px-2 py-1.5 font-mono text-sm dark:border-slate-700";
+  "mt-1 block w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-ink";
 
-export function Card({ children }: { children: ReactNode }) {
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+    <section className={`rounded-xl border border-line bg-surface p-4 sm:p-5 ${className}`}>
       {children}
     </section>
   );
@@ -15,27 +15,53 @@ export function Button({
   variant = "primary",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "danger" | "next";
+}) {
   const styles = {
-    primary: "bg-blue-700 text-white hover:bg-blue-800",
-    secondary:
-      "border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800",
-    danger:
-      "border border-red-300 text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950",
+    primary: "border border-brand bg-brand text-white hover:opacity-90",
+    secondary: "border border-line bg-surface text-ink hover:border-brand",
+    danger: "border border-line bg-surface text-bad hover:border-bad",
+    // The step the user should take next (e.g. Preview before Start).
+    next: "border border-brand bg-surface text-brand ring-4 ring-brand-soft hover:bg-brand-soft",
   }[variant];
   return (
     <button
       type="button"
       {...props}
-      className={`rounded px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50 ${styles} ${className}`}
+      className={`rounded-lg px-3.5 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${styles} ${className}`}
     />
   );
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+    <p role="alert" className="mt-2 text-sm text-bad">
       {children}
     </p>
+  );
+}
+
+/** Status chip with a dot: state encoded in color and text. */
+export function Pill({
+  tone,
+  children,
+}: {
+  tone: "ok" | "warn" | "bad" | "idle";
+  children: ReactNode;
+}) {
+  const styles = {
+    ok: "bg-ok-soft text-ok",
+    warn: "bg-warn-soft text-warn",
+    bad: "bg-bad-soft text-bad",
+    idle: "bg-brand-soft text-muted",
+  }[tone];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${styles}`}
+    >
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+      {children}
+    </span>
   );
 }

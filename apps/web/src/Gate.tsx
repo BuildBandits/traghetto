@@ -5,7 +5,11 @@ import { strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
 /** Shows setup instructions or the sign-in form until the owner is signed in. */
-export function Gate({ children }: { children: (logout: () => void) => ReactNode }) {
+export function Gate({
+  children,
+}: {
+  children: (logout: () => void, status: InstanceStatus) => ReactNode;
+}) {
   const [status, setStatus] = useState<InstanceStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +38,7 @@ export function Gate({ children }: { children: (logout: () => void) => ReactNode
   if (!status.signedIn) return <SignIn onSignedIn={refresh} />;
   return children(() => {
     void api("/auth/logout", { method: "POST" }).finally(refresh);
-  });
+  }, status);
 }
 
 function Centered({ children }: { children: ReactNode }) {
@@ -60,7 +64,7 @@ function MissingSecrets({ status }: { status: InstanceStatus }) {
           ))}
         </ul>
         <p className="text-sm">{strings.setup.secretsHow}</p>
-        <pre className="mt-2 overflow-x-auto rounded bg-slate-100 p-2 text-xs dark:bg-slate-800">
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-page p-2 text-xs">
           {missing.map((m) => `npx wrangler secret put ${m}`).join("\n")}
         </pre>
       </Card>

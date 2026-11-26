@@ -12,6 +12,12 @@ export const en = {
   },
   theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
   signOut: "Sign out",
+  account: {
+    owner: "Owner",
+    preferences: "Theme and language",
+    language: "Language",
+    menu: "Menu",
+  },
   notImplemented: "Not implemented yet. Synchronization arrives in a later milestone.",
   overviewIntro:
     "Start in Accounts: set up Microsoft 365 and Google once, then connect both accounts.",

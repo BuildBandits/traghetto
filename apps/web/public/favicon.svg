@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- CalendarBridge favicon: a plain calendar page, readable at 16 px. -->
+  <rect x="3" y="5" width="26" height="24" rx="5" fill="#ffffff" stroke="#1f5bd6" stroke-width="2"/>
+  <path d="M3 10a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v3H3z" fill="#1f5bd6"/>
+  <rect x="9" y="2" width="3" height="7" rx="1.5" fill="#1f5bd6"/>
+  <rect x="20" y="2" width="3" height="7" rx="1.5" fill="#1f5bd6"/>
+  <rect x="8" y="17" width="4" height="4" rx="1" fill="#1f5bd6"/>
+  <rect x="14" y="17" width="4" height="4" rx="1" fill="#2a9d4b"/>
+  <rect x="20" y="17" width="4" height="4" rx="1" fill="#c9d6ee"/>
+  <rect x="8" y="23" width="4" height="3" rx="1" fill="#c9d6ee"/>
+  <rect x="14" y="23" width="4" height="3" rx="1" fill="#c9d6ee"/>
+</svg>

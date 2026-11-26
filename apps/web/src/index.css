@@ -1,3 +1,80 @@
 @import "tailwindcss";
+/* Fonts are bundled with the app: the CSP allows no external hosts. */
+@import "@fontsource-variable/inter";
+@import "@fontsource/space-grotesk/600.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens (0.5.0 prototype). Utilities read the CSS variables, so the dark theme only
+   redefines the variables. Blue = actions and focus, green = "linked / in sync". */
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-page: var(--cb-page);
+  --color-surface: var(--cb-surface);
+  --color-line: var(--cb-line);
+  --color-ink: var(--cb-ink);
+  --color-muted: var(--cb-muted);
+  --color-brand: var(--cb-brand);
+  --color-brand-soft: var(--cb-brand-soft);
+  --color-ok: var(--cb-ok);
+  --color-ok-soft: var(--cb-ok-soft);
+  --color-warn: var(--cb-warn);
+  --color-warn-soft: var(--cb-warn-soft);
+  --color-bad: var(--cb-bad);
+  --color-bad-soft: var(--cb-bad-soft);
+  --color-ms: #1f5bd6;
+  --color-gg: #2a9d4b;
+}
+
+:root {
+  --cb-page: #f6f8fb;
+  --cb-surface: #ffffff;
+  --cb-line: #dfe5ee;
+  --cb-ink: #142033;
+  --cb-muted: #5b6b82;
+  --cb-brand: #1f5bd6;
+  --cb-brand-soft: #e7eefc;
+  --cb-ok: #2a9d4b;
+  --cb-ok-soft: #e5f5ea;
+  --cb-warn: #b26a00;
+  --cb-warn-soft: #fff3dc;
+  --cb-bad: #c2362f;
+  --cb-bad-soft: #fde9e7;
+  color-scheme: light;
+}
+
+.dark {
+  --cb-page: #0f1520;
+  --cb-surface: #161e2c;
+  --cb-line: #263246;
+  --cb-ink: #e6ecf5;
+  --cb-muted: #93a3bb;
+  --cb-brand: #6b9cff;
+  --cb-brand-soft: #1b2a47;
+  --cb-ok: #4cc777;
+  --cb-ok-soft: #15301f;
+  --cb-warn: #f0b04d;
+  --cb-warn-soft: #33270f;
+  --cb-bad: #ff7b72;
+  --cb-bad-soft: #3a1a18;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--cb-page);
+  color: var(--cb-ink);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cb-brand);
+  outline-offset: 2px;
+}

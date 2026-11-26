@@ -14,6 +14,12 @@ export const it: Strings = {
   },
   theme: { label: "Tema", system: "Sistema", light: "Chiaro", dark: "Scuro" },
   signOut: "Esci",
+  account: {
+    owner: "Proprietario",
+    preferences: "Tema e lingua",
+    language: "Lingua",
+    menu: "Menu",
+  },
   notImplemented: "Non ancora disponibile.",
   overviewIntro:
     "Inizia da Account: configura Microsoft 365 e Google una volta sola, poi collega entrambi gli account.",
