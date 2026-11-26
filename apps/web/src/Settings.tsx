@@ -64,11 +64,11 @@ export function Settings() {
             ))}
           </select>
         </label>
-        <p className="text-xs text-slate-600 dark:text-slate-400">{t.timeZoneHelp}</p>
+        <p className="text-xs text-muted">{t.timeZoneHelp}</p>
         {!settings.timeZone && <p className="text-xs">{t.suggested(browserTimeZone())}</p>}
         {error && <ErrorText>{error}</ErrorText>}
         {saved && (
-          <p role="status" className="text-sm text-green-700 dark:text-green-400">
+          <p role="status" className="text-sm text-ok">
             {t.saved}
           </p>
         )}
@@ -83,7 +83,7 @@ export function TimeZoneNotice({ onOpenSettings }: { onOpenSettings: () => void 
   const settings = useSettings();
   if (!settings || settings.timeZone) return null;
   return (
-    <p role="status" className="mb-4 rounded border border-amber-400 p-3 text-sm">
+    <p role="status" className="rounded-xl border border-warn bg-warn-soft p-3 text-sm">
       {t.notice}{" "}
       <button type="button" className="underline" onClick={onOpenSettings}>
         {t.openSettings}

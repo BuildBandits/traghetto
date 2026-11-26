@@ -390,14 +390,15 @@ export const syncRunRoutes = new Hono<AppEnv>().use(requireUser).get("/", async 
 
 export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT k.id, k.field, k.origin_value, k.other_value, k.resolution, k.created_at,
+    `SELECT k.id, k.a_event_id, k.field, k.origin_value, k.other_value, k.resolution, k.created_at,
             p.name AS profile_name
        FROM sync_conflicts k JOIN sync_profiles p ON p.id = k.profile_id
-      WHERE k.user_id = ? ORDER BY k.created_at DESC LIMIT 100`,
+      WHERE k.user_id = ? ORDER BY k.created_at DESC, k.a_event_id LIMIT 100`,
   )
     .bind(c.var.userId)
     .all<{
       id: string;
+      a_event_id: string;
       field: ConflictSummary["field"];
       origin_value: string | null;
       other_value: string | null;
@@ -410,6 +411,7 @@ export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async
     results.map((r) => ({
       id: r.id,
       profileName: r.profile_name,
+      eventKey: r.a_event_id,
       field: r.field,
       originValue: parse(r.origin_value),
       otherValue: parse(r.other_value),

@@ -28,7 +28,7 @@ test("pages are served with a CSP and render without violations", async ({ page 
 
 test("dashboard shell shows navigation and API status", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByTestId("api-status")).toHaveText(/^ok \(v\d+\.\d+\.\d+\)$/);
+  await expect(page.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Sync Profiles" }).click();
   await expect(page).toHaveURL(/\/profiles$/);

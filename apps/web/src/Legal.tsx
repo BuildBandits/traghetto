@@ -11,7 +11,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
     <main className="mx-auto max-w-2xl px-4 py-10 text-sm leading-6 [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3">
       <h1 className="mb-4 text-2xl font-semibold">{title}</h1>
       {children}
-      <p className="mt-8 text-xs text-slate-600 dark:text-slate-400">
+      <p className="mt-8 text-xs text-muted">
         <a href="/" className="underline">
           CalendarBridge
         </a>{" "}

@@ -1,9 +1,10 @@
-import type { HealthResponse, InstanceStatus } from "@calendarbridge/shared";
+import type { InstanceStatus } from "@calendarbridge/shared";
 import { useEffect, useRef, useState } from "react";
 import { Accounts } from "./Accounts";
 import { Activity } from "./Activity";
 import { Conflicts } from "./Conflicts";
 import { Gate } from "./Gate";
+import { Overview } from "./Overview";
 import { icons } from "./icons";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
 import { Profiles } from "./Profiles";
@@ -62,21 +63,6 @@ export function useTheme(): [Theme, (t: Theme) => void] {
     return () => media.removeEventListener("change", apply);
   }, [theme]);
   return [theme, setTheme];
-}
-
-function ApiStatus() {
-  const [status, setStatus] = useState<string>(strings.apiChecking);
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => (r.ok ? (r.json() as Promise<HealthResponse>) : Promise.reject(new Error())))
-      .then((h) => setStatus(`${h.status} (v${h.version})`))
-      .catch(() => setStatus(strings.apiUnreachable));
-  }, []);
-  return (
-    <p className="text-sm">
-      {strings.apiStatus}: <span data-testid="api-status">{status}</span>
-    </p>
-  );
 }
 
 export function App() {
@@ -286,12 +272,7 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
         <div className="mx-auto flex max-w-5xl flex-col gap-5">
           <h1 className="text-2xl font-semibold">{strings.nav[page.key]}</h1>
           {page.key !== "settings" && <TimeZoneNotice onOpenSettings={() => go("/settings")} />}
-          {page.key === "overview" && (
-            <>
-              <ApiStatus />
-              <p className="text-sm">{strings.overviewIntro}</p>
-            </>
-          )}
+          {page.key === "overview" && <Overview onNavigate={go} />}
           {page.key === "accounts" && <Accounts />}
           {page.key === "profiles" && <Profiles />}
           {page.key === "activity" && <Activity />}

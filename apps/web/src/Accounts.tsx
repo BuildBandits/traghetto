@@ -41,7 +41,7 @@ export function Accounts() {
   return (
     <div className="space-y-6">
       {connected && (
-        <p role="status" className="text-sm text-green-700 dark:text-green-400">
+        <p role="status" className="text-sm text-ok">
           {strings.accounts.connected(guides()[connected as ProviderId]?.title ?? connected)}
         </p>
       )}
@@ -128,7 +128,7 @@ function ProviderCard({
             )}
           </div>
           {error && <ErrorText>{error}</ErrorText>}
-          <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+          <p className="mt-3 text-xs text-muted">
             {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
           </p>
         </>
@@ -204,7 +204,7 @@ function SetupWizard({
                 href={step.link.href}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-blue-700 underline dark:text-blue-400"
+                className="text-brand underline"
               >
                 {step.link.label}
               </a>
@@ -214,7 +214,7 @@ function SetupWizard({
               <span className="mt-1 flex flex-wrap items-center gap-2">
                 <code
                   data-testid={`redirect-uri-${provider}`}
-                  className="rounded bg-slate-100 px-2 py-1 text-xs break-all dark:bg-slate-800"
+                  className="rounded-md bg-page px-2 py-1 text-xs break-all"
                 >
                   {status.redirectUri}
                 </code>
@@ -270,7 +270,7 @@ function SetupWizard({
           )}
         </div>
       </form>
-      <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400">
+      <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-muted">
         {guide.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}
@@ -287,7 +287,7 @@ function ConnectionList({
   onChange: () => void;
 }) {
   if (connections.length === 0) {
-    return <p className="text-sm text-slate-600 dark:text-slate-400">{strings.accounts.none}</p>;
+    return <p className="text-sm text-muted">{strings.accounts.none}</p>;
   }
   return (
     <section>
@@ -331,18 +331,16 @@ function ConnectionItem({
   };
 
   return (
-    <li className="rounded border border-slate-200 p-3 text-sm dark:border-slate-800">
+    <li className="rounded-xl border border-line bg-surface p-3.5 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-medium">{guides()[c.provider].title}</span>{" "}
           {c.email ?? c.displayName}
-          <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">
+          <span className="ml-2 text-xs text-muted">
             {c.access === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
           </span>
           {c.status === "reauth_required" && (
-            <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
-              {strings.accounts.reauthBadge}
-            </span>
+            <span className="ml-2 text-xs text-warn">{strings.accounts.reauthBadge}</span>
           )}
         </div>
         <div className="flex gap-2">
@@ -384,7 +382,7 @@ function PublicUrls({ redirectUri }: { redirectUri: string }) {
     <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
-          <dt className="text-slate-600 dark:text-slate-400">{label}</dt>
+          <dt className="text-muted">{label}</dt>
           <dd>
             <code className="break-all">{value}</code>
           </dd>

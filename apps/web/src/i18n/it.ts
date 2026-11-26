@@ -87,6 +87,44 @@ export const it: Strings = {
       default: "Collegamento dell'account non riuscito. Riprova.",
     },
   },
+  overview: {
+    loadFailed: "Impossibile caricare la panoramica.",
+    welcomeTitle: "Benvenuto in CalendarBridge",
+    goToAccounts: "Configura gli account",
+    open: "Apri",
+    attention: {
+      needs_preview: (name: string) => `«${name}» richiede un'anteprima prima di poter partire.`,
+      confirm_deletes: (name: string) =>
+        `«${name}» si è fermato prima di cancellare molte copie: conferma o mettilo in pausa.`,
+      reconnect: (name: string) => `«${name}» aspetta che un account venga ricollegato.`,
+      problem: (name: string) => `«${name}» ha avuto un problema nell'ultima sync.`,
+      stale: (name: string) => `«${name}» non viene eseguito da un po'.`,
+    },
+    reconnect: (account: string) => `Ricollega ${account}: l'accesso è scaduto o è stato revocato.`,
+    statProfiles: "Profili di sync",
+    statProfilesDetail: (running: number, other: number) =>
+      `${running} in sync · ${other} da controllare o in pausa`,
+    statAccounts: "Account",
+    statAccountsOk: "Tutti collegati",
+    statAccountsReconnect: (n: number) => `${n} da ricollegare`,
+    statDay: "Ultime 24 ore",
+    statDayDetail: (failures: number) => `modifiche copiate · ${failures} sync non riuscite`,
+    allProfiles: "Tutti i profili",
+    recentActivity: "Attività recente",
+    allActivity: "Tutta l'attività",
+    lastRun: (when: string) => `ultima sync ${when}`,
+    changes: (c: number, u: number, d: number) =>
+      c + u + d === 0 ? "Nessuna modifica" : `${c} creati · ${u} aggiornati · ${d} cancellati`,
+    state: {
+      needs_preview: "Anteprima richiesta",
+      confirm_deletes: "Conferma cancellazioni",
+      reconnect: "Ricollega account",
+      problem: "Problema",
+      stale: "Ferma",
+      paused: "In pausa",
+      in_sync: "In sync",
+    },
+  },
   profiles: {
     loadFailed: "Impossibile caricare i profili di sync.",
     none: "Ancora nessun profilo di sync.",
@@ -166,6 +204,21 @@ export const it: Strings = {
     },
     previewBulk: "Applicando ora verrebbero cancellate molte copie: ti verrà chiesta conferma.",
     findDuplicates: "Trova doppioni",
+    findDuplicatesHelp:
+      "Per calendari che contengono già copie fatte da un altro strumento. Abbina oggetto e orari uguali; nulla cambia finché non confermi.",
+    tools: "Strumenti",
+    wizardSteps: "Passi",
+    wizard: ["Calendari", "Cosa copiare", "Privacy", "Frequenza", "Crea"],
+    back: "Indietro",
+    next: (step: string) => `Avanti: ${step}`,
+    wizardAfter:
+      "Dopo averlo creato, mostra una volta l'anteprima e poi avvia la sincronizzazione.",
+    deleteKeepsCopies: "Le copie già fatte restano nel calendario di destinazione.",
+    stepPreviewTitle: "Passo 1 di 2: mostra l'anteprima",
+    stepPreviewText:
+      "L'anteprima mostra cosa verrà creato, modificato o rimosso prima di scrivere qualsiasi cosa. Poi avvia il profilo.",
+    startHint:
+      "Mostra prima l'anteprima. Avvia diventa disponibile dopo che hai visto cosa cambierà.",
     recurrence: "Eventi ricorrenti",
     recurrenceSeries: "Copia come serie",
     recurrenceOccurrences: "Copia ogni occorrenza",
@@ -217,6 +270,7 @@ export const it: Strings = {
       "Compare quando lo stesso campo cambia su entrambi i lati tra due sync. Vince il lato dove l'evento è stato creato; l'altra modifica è riportata qui.",
     kept: "Tenuto",
     discarded: "Scartato",
+    time: "Orario",
     free: "libero",
     busy: "occupato",
     fields: {

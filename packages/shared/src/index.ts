@@ -191,6 +191,8 @@ export interface TwoWayPreview {
 export interface ConflictSummary {
   id: string;
   profileName: string;
+  /** Opaque key of the event pair, to group conflicts of the same event. */
+  eventKey: string;
   field: "subject" | "start" | "end" | "free" | "location";
   /** Values as stored: strings, booleans, or time keys "d:YYYY-MM-DD" / "t:<epoch ms>". */
   originValue: unknown;

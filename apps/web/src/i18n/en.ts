@@ -85,6 +85,44 @@ export const en = {
       default: "Connecting the account failed. Try again.",
     },
   },
+  overview: {
+    loadFailed: "Could not load the overview.",
+    welcomeTitle: "Welcome to CalendarBridge",
+    goToAccounts: "Set up accounts",
+    open: "Open",
+    attention: {
+      needs_preview: (name: string) => `“${name}” needs a preview before it can start.`,
+      confirm_deletes: (name: string) =>
+        `“${name}” stopped before deleting many copies: confirm or pause it.`,
+      reconnect: (name: string) => `“${name}” is waiting for an account to be reconnected.`,
+      problem: (name: string) => `“${name}” had a problem in its last run.`,
+      stale: (name: string) => `“${name}” has not run for a while.`,
+    },
+    reconnect: (account: string) => `Reconnect ${account}: access expired or was revoked.`,
+    statProfiles: "Sync profiles",
+    statProfilesDetail: (running: number, other: number) =>
+      `${running} in sync · ${other} need attention or paused`,
+    statAccounts: "Accounts",
+    statAccountsOk: "All connected",
+    statAccountsReconnect: (n: number) => `${n} to reconnect`,
+    statDay: "Last 24 hours",
+    statDayDetail: (failures: number) => `changes copied · ${failures} failed runs`,
+    allProfiles: "All profiles",
+    recentActivity: "Recent activity",
+    allActivity: "All activity",
+    lastRun: (when: string) => `last run ${when}`,
+    changes: (c: number, u: number, d: number) =>
+      c + u + d === 0 ? "No changes" : `${c} created · ${u} updated · ${d} deleted`,
+    state: {
+      needs_preview: "Preview needed",
+      confirm_deletes: "Confirm deletions",
+      reconnect: "Reconnect account",
+      problem: "Problem",
+      stale: "Not running",
+      paused: "Paused",
+      in_sync: "In sync",
+    },
+  },
   profiles: {
     loadFailed: "Could not load sync profiles.",
     none: "No sync profiles yet.",
@@ -164,6 +202,20 @@ export const en = {
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",
+    findDuplicatesHelp:
+      "For calendars that already contain copies made by another tool. Matches the same subject and times; nothing changes until you confirm.",
+    tools: "Tools",
+    wizardSteps: "Steps",
+    wizard: ["Calendars", "What to copy", "Privacy", "Schedule", "Create"],
+    back: "Back",
+    next: (step: string) => `Next: ${step}`,
+    wizardAfter: "After creating it, show the preview once, then start synchronizing.",
+    deleteKeepsCopies: "Copies already made stay in the destination calendar.",
+    stepPreviewTitle: "Step 1 of 2: show the preview",
+    stepPreviewText:
+      "The preview shows what will be created, changed or removed before anything is written. Then start the profile.",
+    startHint:
+      "Show the preview first. Start becomes available after you have seen what will change.",
     recurrence: "Recurring events",
     recurrenceSeries: "Copy as series",
     recurrenceOccurrences: "Copy each occurrence",
@@ -213,6 +265,7 @@ export const en = {
       "Shown when the same field changed on both sides between two runs. The side where the event was created wins; the other change is listed here.",
     kept: "Kept",
     discarded: "Discarded",
+    time: "Time",
     free: "free",
     busy: "busy",
     fields: {
