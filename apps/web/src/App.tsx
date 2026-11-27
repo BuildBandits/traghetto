@@ -256,7 +256,11 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
       </aside>
       <main className="min-w-0 px-4 pt-7 pb-12 md:px-8">
         <div className="mx-auto flex max-w-5xl flex-col gap-5">
-          <h1 className="text-2xl font-semibold">{strings.nav[page.key]}</h1>
+          {/* Pages put their main actions in #page-actions, on the title's line. */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold">{strings.nav[page.key]}</h1>
+            <div id="page-actions" className="flex flex-wrap items-center gap-2 empty:hidden" />
+          </div>
           {page.key !== "settings" && <TimeZoneNotice onOpenSettings={() => go("/settings")} />}
           {page.key === "overview" && <Overview onNavigate={go} />}
           {page.key === "accounts" && <Accounts />}

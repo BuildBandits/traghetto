@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   type CalendarSummary,
   type DuplicateScan,
@@ -22,6 +23,9 @@ const t = section("profiles");
 export function Profiles() {
   const [profiles, setProfiles] = useState<SyncProfileSummary[] | null>(null);
   const [creating, setCreating] = useState(false);
+  // Slot next to the page title, rendered by the shell.
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  useEffect(() => setActions(document.getElementById("page-actions")), []);
   const [error, setError] = useState<string | null>(null);
 
   // Manual runs requested from this page: the last run at the time of the click, and when.
@@ -89,17 +93,23 @@ export function Profiles() {
 
   return (
     <div className="space-y-4">
-      {runnable.length > 1 && (
-        <div className="flex justify-end">
-          <Button
-            variant="secondary"
-            disabled={runnable.every((p) => runState(p, requested.get(p.id)))}
-            onClick={runAll}
-          >
-            {t.runAll(runnable.length)}
-          </Button>
-        </div>
-      )}
+      {!creating &&
+        actions &&
+        createPortal(
+          <>
+            {runnable.length > 1 && (
+              <Button
+                variant="secondary"
+                disabled={runnable.every((p) => runState(p, requested.get(p.id)))}
+                onClick={runAll}
+              >
+                {t.runAll(runnable.length)}
+              </Button>
+            )}
+            <Button onClick={() => setCreating(true)}>{t.create}</Button>
+          </>,
+          actions,
+        )}
       {profiles.map((p) => (
         <ProfileCard
           key={p.id}
@@ -112,7 +122,7 @@ export function Profiles() {
         />
       ))}
       {profiles.length === 0 && !creating && <p className="text-sm">{t.none}</p>}
-      {creating ? (
+      {creating && (
         <CreateProfile
           onCancel={() => setCreating(false)}
           onCreated={() => {
@@ -120,8 +130,6 @@ export function Profiles() {
             load();
           }}
         />
-      ) : (
-        <Button onClick={() => setCreating(true)}>{t.create}</Button>
       )}
     </div>
   );
