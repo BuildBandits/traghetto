@@ -195,6 +195,7 @@ export const en = {
     lastSuccess: "Last complete run",
     preview: "Preview",
     runNow: "Run now",
+    runAll: (n: number) => `Run all (${n})`,
     running: "Running…",
     queued: "Queued…",
     runProgress: (status: "queued" | "running", seconds: number, typical: number | null) =>

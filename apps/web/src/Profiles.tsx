@@ -64,8 +64,42 @@ export function Profiles() {
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!profiles) return <p>{strings.loading}</p>;
 
+  // Enabled profiles that can start a manual run now.
+  const runnable = profiles.filter((p) => p.enabled);
+  const runAll = async () => {
+    const idle = runnable.filter((p) => {
+      const s = runState(p, requested.get(p.id));
+      return !s || s.status === "stalled";
+    });
+    const started = await Promise.all(
+      idle.map((p) =>
+        api(`/sync-profiles/${p.id}/run`, { method: "POST" }).then(
+          () => p,
+          () => null,
+        ),
+      ),
+    );
+    setRequested((r) => {
+      const next = new Map(r);
+      for (const p of started) if (p) next.set(p.id, { since: p.lastRunAt, at: Date.now() });
+      return next;
+    });
+    load();
+  };
+
   return (
     <div className="space-y-4">
+      {runnable.length > 1 && (
+        <div className="flex justify-end">
+          <Button
+            variant="secondary"
+            disabled={runnable.every((p) => runState(p, requested.get(p.id)))}
+            onClick={runAll}
+          >
+            {t.runAll(runnable.length)}
+          </Button>
+        </div>
+      )}
       {profiles.map((p) => (
         <ProfileCard
           key={p.id}

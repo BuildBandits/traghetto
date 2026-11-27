@@ -197,6 +197,7 @@ export const it: Strings = {
     lastSuccess: "Ultima sync completa",
     preview: "Anteprima",
     runNow: "Esegui ora",
+    runAll: (n: number) => `Esegui tutti (${n})`,
     running: "In esecuzione…",
     queued: "In coda…",
     runProgress: (status: "queued" | "running", seconds: number, typical: number | null) =>
