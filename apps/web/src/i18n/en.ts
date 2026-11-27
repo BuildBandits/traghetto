@@ -195,6 +195,13 @@ export const en = {
     lastSuccess: "Last complete run",
     preview: "Preview",
     runNow: "Run now",
+    running: "Running…",
+    queued: "Queued…",
+    runProgress: (status: "queued" | "running", seconds: number, typical: number | null) =>
+      `${status === "queued" ? "Waiting to start" : "Running"} · ${seconds} s` +
+      (typical ? ` (usually about ${typical} s)` : ""),
+    runFinished: "Run finished.",
+    runStalled: "The run has not started yet. Try Run now again in a moment.",
     pause: "Pause",
     enable: "Start synchronizing",
     delete: "Delete profile",

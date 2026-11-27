@@ -461,6 +461,33 @@ describe("scheduler", () => {
   });
 });
 
+describe("live run state", () => {
+  it("reports a run in progress, then idle with a typical duration", async () => {
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    const list = async () =>
+      (
+        (await (await app.request("/api/v1/sync-profiles", { cookie })).json()) as {
+          activeRun: { status: string } | null;
+          typicalSeconds: number | null;
+        }[]
+      )[0]!;
+    expect((await list()).activeRun).toBeNull();
+    // A job held by a run in progress is reported as running.
+    await env.DB.prepare(
+      `INSERT INTO sync_jobs (id, profile_id, user_id, status, lease_owner, created_at, updated_at)
+       SELECT 'j1', id, user_id, 'running', 'x', 1, 1 FROM sync_profiles`,
+    ).run();
+    expect((await list()).activeRun).toMatchObject({ status: "running" });
+    await env.DB.prepare("DELETE FROM sync_jobs WHERE id = 'j1'").run();
+    await run(profile.id);
+    const after = await list();
+    expect(after.activeRun).toBeNull();
+    expect(after.typicalSeconds).toBe(1);
+  });
+});
+
 describe("time zone setting", () => {
   it("validates the zone and writes copies with it", async () => {
     const fake = currentFake!;

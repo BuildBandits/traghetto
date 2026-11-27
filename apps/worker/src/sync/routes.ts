@@ -76,9 +76,19 @@ type Row = ProfileRow & {
   last_run_at: number | null;
   last_success_at: number | null;
   next_run_at: number | null;
+  job_status: "queued" | "running" | "deferred" | null;
+  job_since: number | null;
+  typical_ms: number | null;
 };
 
-const SELECT_PROFILE = `SELECT p.*, a.provider AS a_provider, b.provider AS b_provider
+// The active job (at most one per profile) and how long the last finished run took.
+const ACTIVE_JOB = `FROM sync_jobs j WHERE j.profile_id = p.id AND j.status IN ('queued', 'running', 'deferred')`;
+const SELECT_PROFILE = `SELECT p.*, a.provider AS a_provider, b.provider AS b_provider,
+    (SELECT j.status ${ACTIVE_JOB}) AS job_status,
+    (SELECT j.created_at ${ACTIVE_JOB}) AS job_since,
+    (SELECT r.finished_at - r.started_at FROM sync_runs r
+      WHERE r.profile_id = p.id AND r.finished_at IS NOT NULL
+      ORDER BY r.started_at DESC LIMIT 1) AS typical_ms
   FROM sync_profiles p
   JOIN connections a ON a.id = p.a_connection_id
   JOIN connections b ON b.id = p.b_connection_id`;
@@ -109,7 +119,16 @@ function summary(r: Row): SyncProfileSummary {
     nextRunAt: iso(r.next_run_at),
     health: r.health_status as SyncProfileSummary["health"],
     healthReason: r.health_reason,
+    // A deferred job is a run continuing in its next slice: still running for the user.
+    activeRun: r.job_status
+      ? { status: r.job_status === "queued" ? "queued" : "running", since: iso(r.job_since)! }
+      : null,
+    typicalSeconds: r.typical_ms === null ? null : Math.max(1, Math.round(r.typical_ms / 1000)),
   };
+}
+
+async function queueManualRun(c: AppContext, row: Row): Promise<void> {
+  await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
 }
 
 async function ownedProfile(c: AppContext): Promise<Row | null> {
@@ -279,7 +298,7 @@ export const profileRoutes = new Hono<AppEnv>()
     )
       .bind(c.var.deps.now(), row.id)
       .run();
-    await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
+    await queueManualRun(c, row);
     return c.json(summary((await ownedProfile(c))!));
   })
   .post("/:id/pause", async (c) => {
@@ -294,7 +313,7 @@ export const profileRoutes = new Hono<AppEnv>()
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
     if (!row.enabled) return apiError(c, 409, "invalid_request", "Enable the profile first");
-    await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
+    await queueManualRun(c, row);
     return c.body(null, 202);
   })
   .post("/:id/duplicates", async (c) => {
@@ -342,7 +361,7 @@ export const profileRoutes = new Hono<AppEnv>()
     )
       .bind(c.var.deps.now(), row.id)
       .run();
-    await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
+    await queueManualRun(c, row);
     return c.json(summary((await ownedProfile(c))!));
   });
 

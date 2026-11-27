@@ -9,7 +9,7 @@ import {
   DEFAULT_SYNC_INTERVAL,
   SYNC_INTERVAL_PRESETS,
 } from "@calendarbridge/shared";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { isStale, profileState, staleMinutes, stateTone } from "./profileState";
 import { ProfileRoute } from "./ProfileRoute";
@@ -24,6 +24,11 @@ export function Profiles() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Manual runs requested from this page: the last run at the time of the click, and when.
+  const [requested, setRequested] = useState(
+    new Map<string, { since: string | null; at: number }>(),
+  );
+
   const load = useCallback(() => {
     api<SyncProfileSummary[]>("/sync-profiles")
       .then(setProfiles)
@@ -31,13 +36,46 @@ export function Profiles() {
   }, []);
   useEffect(load, [load]);
 
+  const busy =
+    !!profiles?.some((p) => p.activeRun) ||
+    [...requested.values()].some((r) => Date.now() - r.at < QUEUE_WAIT_MS);
+  // Every 3 s while something runs or was just requested, otherwise every minute; only visible.
+  useEffect(() => {
+    const id = setInterval(
+      () => document.visibilityState === "visible" && load(),
+      busy ? 3000 : 60_000,
+    );
+    return () => clearInterval(id);
+  }, [load, busy]);
+
+  // A requested run is over once the worker records a newer last run.
+  useEffect(() => {
+    setRequested((r) => {
+      const next = new Map(
+        [...r].filter(([id, { since }]) => {
+          const p = profiles?.find((x) => x.id === id);
+          return p && p.lastRunAt === since;
+        }),
+      );
+      return next.size === r.size ? r : next;
+    });
+  }, [profiles]);
+
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!profiles) return <p>{strings.loading}</p>;
 
   return (
     <div className="space-y-4">
       {profiles.map((p) => (
-        <ProfileCard key={p.id} profile={p} onChange={load} />
+        <ProfileCard
+          key={p.id}
+          profile={p}
+          onChange={load}
+          run={runState(p, requested.get(p.id))}
+          onRun={() =>
+            setRequested((r) => new Map(r).set(p.id, { since: p.lastRunAt, at: Date.now() }))
+          }
+        />
       ))}
       {profiles.length === 0 && !creating && <p className="text-sm">{t.none}</p>}
       {creating ? (
@@ -53,6 +91,27 @@ export function Profiles() {
       )}
     </div>
   );
+}
+
+export type RunState =
+  { status: "queued" | "running"; since: number } | { status: "stalled" } | null;
+
+/** How long a requested run may wait for the queue before the page stops waiting. */
+const QUEUE_WAIT_MS = 2 * 60_000;
+
+/**
+ * What the Run now button shows: the worker's live job state first; until the worker has picked
+ * up the request, "queued" from the click; "stalled" if it never started.
+ */
+function runState(
+  p: SyncProfileSummary,
+  req: { since: string | null; at: number } | undefined,
+): RunState {
+  if (p.activeRun) return { status: p.activeRun.status, since: Date.parse(p.activeRun.since) };
+  if (!req) return null;
+  return Date.now() - req.at < QUEUE_WAIT_MS
+    ? { status: "queued", since: req.at }
+    : { status: "stalled" };
 }
 
 function useCalendars(connectionId: string) {
@@ -379,10 +438,36 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
 function ProfileCard({
   profile: p,
   onChange,
+  run,
+  onRun,
 }: {
   profile: SyncProfileSummary;
   onChange: () => void;
+  run: RunState;
+  onRun: () => void;
 }) {
+  const running = run?.status === "queued" || run?.status === "running";
+  // Ticks the elapsed time while a run is in progress.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  // Brief confirmation after a run ends; the last-run line updates at the same time.
+  const [finished, setFinished] = useState(false);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !running) {
+      wasRunning.current = false;
+      if (run?.status === "stalled") return;
+      setFinished(true);
+      const id = setTimeout(() => setFinished(false), 5000);
+      return () => clearTimeout(id);
+    }
+    wasRunning.current = running;
+  }, [running, run?.status]);
+  const elapsed = running ? Math.max(0, Math.round((Date.now() - run.since) / 1000)) : 0;
   const [preview, setPreview] = useState<SyncPreview | TwoWayPreview | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
   const [editing, setEditing] = useState(false);
@@ -394,6 +479,7 @@ function ProfileCard({
     setError(null);
     try {
       await api(`/sync-profiles/${p.id}${path}`, { method });
+      if (path === "/run") onRun();
       onChange();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
@@ -499,8 +585,8 @@ function ProfileCard({
         </Button>
         {p.enabled ? (
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => act("/run")}>
-              {t.runNow}
+            <Button variant="secondary" disabled={busy || running} onClick={() => act("/run")}>
+              {run?.status === "queued" ? t.queued : running ? t.running : t.runNow}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => act("/pause")}>
               {t.pause}
@@ -529,6 +615,20 @@ function ProfileCard({
           {t.edit}
         </Button>
       </div>
+      {(running || finished || run?.status === "stalled") && (
+        <p
+          role="status"
+          className={`mt-2 text-sm tabular-nums ${
+            running ? "text-muted" : run?.status === "stalled" ? "text-warn" : "text-ok"
+          }`}
+        >
+          {running
+            ? t.runProgress(run.status, elapsed, p.typicalSeconds)
+            : run?.status === "stalled"
+              ? t.runStalled
+              : t.runFinished}
+        </p>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       {preview &&
         ("createOnA" in preview ? (

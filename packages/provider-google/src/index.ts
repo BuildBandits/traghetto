@@ -330,6 +330,13 @@ interface GoogleEventResource {
   recurrence?: string[];
 }
 
+// Exactly the fields of GoogleEventResource: smaller responses, less JSON to parse (Free plan CPU).
+const EVENT_FIELDS =
+  "id,status,summary,start,end,recurringEventId,extendedProperties/private,transparency,visibility," +
+  "location,eventType,iCalUID,updated,etag,attendees(self,responseStatus),organizer/self," +
+  "originalStartTime,recurrence";
+const EVENT_LIST_FIELDS = `items(${EVENT_FIELDS}),nextPageToken`;
+
 function fromGoogleTime(t: GoogleEventResource["start"]): EventTime | null {
   if (t?.date) return { kind: "date", date: t.date };
   if (t?.dateTime) return { kind: "dateTime", dateTime: t.dateTime, timeZone: t.timeZone ?? "UTC" };
@@ -423,7 +430,7 @@ export async function getGoogleSourceEvent(
   eventId: string,
 ): Promise<CalendarEvent | null> {
   const res = await ctx.fetch(
-    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?fields=${encodeURIComponent(EVENT_FIELDS)}`,
     { headers: { Authorization: `Bearer ${ctx.accessToken}` } },
   );
   if (res.status === 404 || res.status === 410) return null;
@@ -443,6 +450,7 @@ async function fetchEventsPage(
   url.searchParams.set("timeMax", window.timeMax);
   url.searchParams.set("singleEvents", "true");
   url.searchParams.set("maxResults", "250");
+  url.searchParams.set("fields", EVENT_LIST_FIELDS);
   if (pageToken) url.searchParams.set("pageToken", pageToken);
   const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
   if (!res.ok) throw await googleError(res, "Google event list");
@@ -572,6 +580,7 @@ export async function listGoogleInstances(
     url.searchParams.set("timeMin", window.timeMin);
     url.searchParams.set("timeMax", window.timeMax);
     url.searchParams.set("maxResults", "250");
+    url.searchParams.set("fields", EVENT_LIST_FIELDS);
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${ctx.accessToken}` } });
     if (res.status === 404 || res.status === 410) return out;

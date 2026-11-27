@@ -214,6 +214,10 @@ export interface SyncProfileSummary {
   nextRunAt: string | null;
   health: "unknown" | "healthy" | "degraded" | "reauth_required" | "paused";
   healthReason: string | null;
+  /** The run in progress, live from the job table; null when idle. */
+  activeRun: { status: "queued" | "running"; since: string } | null;
+  /** Duration of the last finished run, for "usually ~N s". */
+  typicalSeconds: number | null;
 }
 
 export interface SyncPreview {

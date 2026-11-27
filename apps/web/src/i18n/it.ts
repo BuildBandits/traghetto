@@ -197,6 +197,13 @@ export const it: Strings = {
     lastSuccess: "Ultima sync completa",
     preview: "Anteprima",
     runNow: "Esegui ora",
+    running: "In esecuzione…",
+    queued: "In coda…",
+    runProgress: (status: "queued" | "running", seconds: number, typical: number | null) =>
+      `${status === "queued" ? "In attesa di partire" : "In esecuzione"} · ${seconds} s` +
+      (typical ? ` (di solito circa ${typical} s)` : ""),
+    runFinished: "Esecuzione completata.",
+    runStalled: "L'esecuzione non è ancora partita. Riprova Esegui ora tra poco.",
     pause: "Metti in pausa",
     enable: "Avvia la sincronizzazione",
     delete: "Elimina profilo",
