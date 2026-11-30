@@ -16,9 +16,10 @@ The owner asked for MFA and passwordless sign-in.
 - **Passkeys (WebAuthn)**: the recommended method, passwordless and phishing-resistant. Relying
   party id = host of `PUBLIC_URL` (or the request host). `userVerification: "required"`, so a
   passkey sign-in counts as two factors. Attestation `none`. Verified with `@simplewebauthn/server`,
-  pre-bundled into a separate Worker module (`apps/worker/scripts/vendor-webauthn.mjs`) and loaded
-  with a dynamic import only on passkey routes. A dynamic import alone was not enough: esbuild
-  inlined the library (~340 KB) into the main bundle, so every cold start still parsed it.
+  loaded through a dynamic import only on passkey routes, so it is never executed during sync
+  runs. esbuild still inlines it (~340 KB) into the main bundle. Shipping it as a separate Worker
+  module was tried on 2026-11-30 and reverted: main bundle 535 -> 182 KB, but measured CPU time
+  of sync runs did not drop (13–30 ms against 6–22 ms before).
 - **Authenticator app (TOTP)**: RFC 6238, SHA-1, 6 digits, 30-second step, one step of drift either
   way. The secret is stored sealed (ADR 0007, purpose `mfa`). The last accepted step is stored so a
   code cannot be reused.

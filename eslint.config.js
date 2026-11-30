@@ -7,7 +7,6 @@ export default tseslint.config(
       "**/dist/**",
       "apps/web/public/**",
       "dist-worker/**",
-      "apps/worker/src/vendor/**",
       "**/.wrangler/**",
       "**/worker-configuration.d.ts",
       "docs/private/**",

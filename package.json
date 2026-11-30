@@ -10,7 +10,6 @@
     "node": ">=22"
   },
   "scripts": {
-    "postinstall": "node apps/worker/scripts/vendor-webauthn.mjs",
     "dev": "pnpm --filter @calendarbridge/web build && pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm -r build",
     "deploy": "node scripts/deploy.mjs",
