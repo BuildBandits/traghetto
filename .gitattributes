@@ -1,0 +1,4 @@
+# Keep LF everywhere, also on Windows checkouts with core.autocrlf=true (Prettier expects LF).
+* text=auto eol=lf
+*.png binary
+*.ico binary
