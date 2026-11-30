@@ -1,4 +1,4 @@
-import { type CopyOptions, toCopy } from "./copy";
+import { type CopyEvent, type CopyOptions, toCopy } from "./copy";
 import type { CalendarEvent, EventTime } from "./model";
 
 /**
@@ -104,7 +104,9 @@ export function copySubjectFor(
   canonical: SyncedFields,
   options: CopyOptions,
 ) {
-  const r = toCopy({ ...origin, subject: canonical.subject }, options);
+  // shortcut: a series master is skipped by toCopy (occurrences mode), but its subject still maps
+  // through the prefix/suffix, so it is treated as an occurrence here.
+  const r = toCopy({ ...origin, kind: "occurrence", subject: canonical.subject }, options);
   return "copy" in r ? r.copy.subject : canonical.subject;
 }
 
@@ -238,4 +240,31 @@ export function changedSinceBaseline(
 ): boolean {
   const c = canonicalFields(mapping, side, event, options);
   return FIELDS.some((f) => c[f] !== mapping.baseline[f]);
+}
+
+/** A time key back to an EventTime; timed keys are written as UTC instants in the given zone. */
+export function fromKey(key: string, timeZone: string | undefined): EventTime {
+  return key.startsWith("d:")
+    ? { kind: "date", date: key.slice(2) }
+    : {
+        kind: "dateTime",
+        dateTime: new Date(Number(key.slice(2))).toISOString().replace(".000Z", "Z"),
+        timeZone: timeZone ?? "UTC",
+      };
+}
+
+/** Fields to write on one side, in that side's view. */
+export function sideFields(
+  merged: SyncedFields,
+  isOriginSide: boolean,
+  originEvent: CalendarEvent,
+  options: CopyOptions,
+): Partial<CopyEvent> {
+  return {
+    subject: isOriginSide ? merged.subject : copySubjectFor(originEvent, merged, options),
+    start: fromKey(merged.start, options.timeZone),
+    end: fromKey(merged.end, options.timeZone),
+    free: merged.free,
+    ...(merged.location !== undefined && { location: merged.location }),
+  };
 }

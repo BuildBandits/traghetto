@@ -4,15 +4,14 @@ import {
   canonicalFields,
   changedSinceBaseline,
   type CopyOptions,
-  copySubjectFor,
   exceedsDeleteThreshold,
-  type EventTime,
   planTwoWay,
   type ProviderContext,
   ProviderError,
   type ProviderId,
   type SideEvent,
   type SyncedFields,
+  sideFields,
   syncedFields,
   toCopy,
   type TwoWayMapping,
@@ -158,32 +157,6 @@ async function load(env: Env, deps: Deps, profile: ProfileRow, budget: Budget): 
     if (!r.baseline) converted.push(m);
   }
   return { options, window, a, b, aEvents, bEvents, mappings, converted };
-}
-
-function fromKey(key: string, timeZone: string | undefined): EventTime {
-  return key.startsWith("d:")
-    ? { kind: "date", date: key.slice(2) }
-    : {
-        kind: "dateTime",
-        dateTime: new Date(Number(key.slice(2))).toISOString().replace(".000Z", "Z"),
-        timeZone: timeZone ?? "UTC",
-      };
-}
-
-/** Fields to write on one side, in that side's view. */
-function sideFields(
-  merged: SyncedFields,
-  isOriginSide: boolean,
-  originEvent: CalendarEvent,
-  options: CopyOptions,
-): Partial<CopyEvent> {
-  return {
-    subject: isOriginSide ? merged.subject : copySubjectFor(originEvent, merged, options),
-    start: fromKey(merged.start, options.timeZone),
-    end: fromKey(merged.end, options.timeZone),
-    free: merged.free,
-    ...(merged.location !== undefined && { location: merged.location }),
-  };
 }
 
 const sample = (events: CalendarEvent[]) =>
