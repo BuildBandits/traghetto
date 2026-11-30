@@ -1,6 +1,6 @@
 # Two-way recurring series (design)
 
-Status: approved by the owner on 2026-11-30. Extends ADR 0009 (bidirectional sync) and ADR 0010
+Status: approved 2026-11-30, implemented (0.6.0). Extends ADR 0009 (bidirectional sync) and ADR 0010
 (recurring series), which so far applied series mode to one-way profiles only.
 
 ## Goal

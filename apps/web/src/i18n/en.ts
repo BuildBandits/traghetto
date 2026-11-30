@@ -437,6 +437,7 @@ export const en = {
     time: "Time",
     free: "free",
     busy: "busy",
+    cancelledValue: "cancelled",
     fields: {
       subject: "Subject",
       start: "Start",
@@ -444,7 +445,7 @@ export const en = {
       free: "Free/busy",
       location: "Location",
       rule: "Recurrence",
-      cancelled: "Cancelled occurrence",
+      cancelled: "Occurrence",
     },
     resolution: { origin_wins: "resolved automatically", pending: "needs your decision" },
   },

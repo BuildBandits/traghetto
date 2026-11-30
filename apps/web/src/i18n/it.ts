@@ -445,6 +445,7 @@ export const it: Strings = {
     time: "Orario",
     free: "libero",
     busy: "occupato",
+    cancelledValue: "annullata",
     fields: {
       subject: "Oggetto",
       start: "Inizio",
@@ -452,7 +453,7 @@ export const it: Strings = {
       free: "Libero/occupato",
       location: "Luogo",
       rule: "Ricorrenza",
-      cancelled: "Occorrenza annullata",
+      cancelled: "Occorrenza",
     },
     resolution: { origin_wins: "risolto automaticamente", pending: "richiede una tua decisione" },
   },

@@ -15,6 +15,7 @@ function show(field: ConflictSummary["field"], value: unknown, timeZone: string 
   if (typeof value === "string" && value.startsWith("d:"))
     return formatWhen(value.slice(2), timeZone);
   if (field === "free") return value ? t.free : t.busy;
+  if (value === "cancelled") return t.cancelledValue;
   return String(value ?? "");
 }
 

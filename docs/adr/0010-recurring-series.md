@@ -37,8 +37,7 @@ recurrence differently:
 
 ## Implementation notes (0.4.0)
 
-- Series mode applies to one-way profiles. Two-way profiles keep copying occurrences until the
-  two-way series design is implemented: see `docs/architecture/two-way-series.md` (approved
+- Series mode applies to one-way and two-way profiles. Two-way series follow `docs/architecture/two-way-series.md` (approved
   2026-11-30; rule changes flow both ways, origin wins same-field conflicts).
 - A fingerprint of each series' instances in the window decides whether the master is read;
   unchanged series cost no calls. A rule change that alters no instance inside the window is

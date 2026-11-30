@@ -1029,6 +1029,9 @@ function TwoWayPreviewView({
         })}
       </p>
       {preview.toVerify > 0 && <p className="mt-1">{t.toVerify(preview.toVerify)}</p>}
+      {preview.series && preview.series.create + preview.series.update > 0 && (
+        <p className="mt-1">{t.seriesSummary(preview.series.create, preview.series.update)}</p>
+      )}
       {preview.sampleOnB.length > 0 && (
         <>
           <p className="mt-2 font-medium">{t.newIn(profile.destination.calendarName)}</p>
