@@ -527,7 +527,8 @@ export async function patchMicrosoftFields(
 
 /** Graph recurrence for a series master copy; its range starts on the first occurrence's local date. */
 function graphSeriesRecurrence(copy: CopyEvent, ianaZone: string | undefined) {
-  const zone = ianaZone ?? "UTC";
+  const zone =
+    ianaZone ?? (copy.start.kind === "dateTime" ? copy.start.timeZone : undefined) ?? "UTC";
   const startDate =
     copy.start.kind === "date"
       ? copy.start.date

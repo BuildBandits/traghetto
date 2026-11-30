@@ -148,6 +148,27 @@ describe("two-way support", () => {
     });
   });
 
+  it("takes the range date in the start's zone when no user zone is set", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "m1" })]);
+    await patchMicrosoftFields(
+      { accessToken: "at", fetch: fetchFn },
+      "cal",
+      "m1",
+      {
+        start: { kind: "dateTime", dateTime: "2026-12-01T23:30:00Z", timeZone: "Europe/Rome" },
+        end: { kind: "dateTime", dateTime: "2026-12-02T00:30:00Z", timeZone: "Europe/Rome" },
+        recurrence: { frequency: "daily", interval: 1, count: 2 },
+      },
+      undefined,
+    );
+    const body = (await fetchFn.calls[0]!.json()) as {
+      start: { dateTime: string };
+      recurrence: { range: { startDate: string } };
+    };
+    expect(body.start.dateTime).toMatch(/^2026-12-02T00:30/);
+    expect(body.recurrence.range.startDate).toBe("2026-12-02");
+  });
+
   it("refuses a rule without a start", async () => {
     const fetchFn = queuedFetch([]);
     await expect(
