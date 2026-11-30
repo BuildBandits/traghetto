@@ -310,8 +310,11 @@ export interface TwoWayPreview {
   unchanged: number;
   sampleOnA: { subject: string; start: string; allDay: boolean }[];
   sampleOnB: { subject: string; start: string; allDay: boolean }[];
-  /** Series mode only: recurring series to create on the other side and to update. */
-  series?: { create: number; update: number };
+  /**
+   * Series mode only: recurring series to create on the other side and to update; `unchecked`
+   * series did not fit the preview's call budget and are checked during the sync.
+   */
+  series?: { create: number; update: number; unchecked: number };
 }
 
 /** A same-field conflict resolved by the two-way engine (ADR 0009). */

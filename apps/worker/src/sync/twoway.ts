@@ -206,7 +206,9 @@ export async function previewTwoWay(
   deps: Deps,
   profile: ProfileRow,
 ): Promise<TwoWayPreview> {
-  const loaded = await load(env, deps, profile, new Budget(Number.MAX_SAFE_INTEGER));
+  // Same subrequest budget as a run: series masters beyond it are reported as unchecked.
+  const budget = new Budget(CALL_BUDGET);
+  const loaded = await load(env, deps, profile, budget);
   const ctx: SeriesContext = {
     env,
     profileId: profile.id,
@@ -215,7 +217,7 @@ export async function previewTwoWay(
     window: loaded.window,
     a: loaded.a,
     b: loaded.b,
-    budget: new Budget(Number.MAX_SAFE_INTEGER),
+    budget,
     now: () => deps.now(),
   };
   const sPlan = await planSeries(
@@ -225,6 +227,7 @@ export async function previewTwoWay(
     await loadSeriesPairs(env, profile.id),
     loaded.mappings,
     loaded.options.recurrence === "series",
+    true,
   );
   const mappings = loaded.mappings.filter(
     (m) => !sPlan.seriesInstanceIds.has(m.aId) && !sPlan.seriesInstanceIds.has(m.bId),
@@ -243,7 +246,11 @@ export async function previewTwoWay(
     sampleOnA: sample(plan.createOnA),
     sampleOnB: sample(plan.createOnB),
     ...(loaded.options.recurrence === "series" && {
-      series: { create: sPlan.create.length, update: sPlan.sync.length },
+      series: {
+        create: sPlan.create.length,
+        update: sPlan.sync.length,
+        unchecked: sPlan.pending,
+      },
     }),
   };
 }

@@ -80,7 +80,8 @@ function differs(dest: CalendarEvent, want: CopyEvent): boolean {
 
 /**
  * Creates or updates the destination series for a changed group and reconciles its occurrences
- * in the window. Returns what the mapping should become.
+ * in the window. Returns what the mapping should become. `recreate` (two-way only): bring back a
+ * deleted copy, `oldId` directly, or when a create lands on a deleted copy's id.
  */
 export async function syncSeries(
   group: SeriesGroup,
@@ -90,6 +91,7 @@ export async function syncSeries(
   window: { timeMin: string; timeMax: string },
   options: CopyOptions,
   budget?: { left: number },
+  recreate?: { oldId?: string; attempt: string },
 ): Promise<SeriesOutcome> {
   const series = await source.getSeries(group.masterId);
   if (!series) return { kind: "gone" };
@@ -118,10 +120,15 @@ export async function syncSeries(
       if (created.status === "dest_deleted") return { kind: "gone" };
       destId = created.id;
     } else destId = existing.destId;
+  } else if (recreate?.oldId) {
+    destId = await dest.recreate(recreate.oldId, group.masterId, copy, recreate.attempt);
   } else {
     const created = await dest.create(group.masterId, copy);
     if (created.status === "dest_deleted") return { kind: "gone" };
     destId = created.id;
+    if (recreate && created.status === "exists" && (await dest.status(destId)) !== "active") {
+      destId = await dest.recreate(destId, group.masterId, copy, recreate.attempt);
+    }
   }
 
   // Occurrences: patch the ones that differ, cancel the ones the source no longer has.

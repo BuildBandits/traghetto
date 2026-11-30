@@ -22,6 +22,7 @@ interface Series {
   count: number;
   marker?: string | undefined; // CalendarBridge marker value (`profileId:sourceId`) when it is a copy
   organizer?: boolean; // Graph: false = organized by someone else (protected when attendees)
+  rrule?: string[]; // Google: recurrence lines returned instead of the generated rule
   overrides: Map<number, Override>; // by occurrence index
 }
 
@@ -31,9 +32,22 @@ function fakes() {
   const writes: { host: "graph" | "google"; method: string; id: string }[] = [];
   const hidden = new Set<string>(); // series left out of the window scans (not of /instances)
   const reads: string[] = []; // GET master paths, to prove idle series are not re-read
+  // Google keeps a deleted event as "cancelled": its id stays taken (POST 409) until it is restored.
+  const tombstones = new Map<string, Series>();
+  const cancelGoogle = (id: string) => {
+    tombstones.set(id, google.get(id)!);
+    google.delete(id);
+  };
+  const state = {
+    calls: 0,
+    // Runs before a write is applied; a Response replaces the fake's own answer.
+    hook: undefined as
+      | ((w: { host: "graph" | "google"; method: string; id: string }) => Response | undefined)
+      | undefined,
+  };
   let n = 1;
 
-  const instances = (s: Series) =>
+  const instancesAll = (s: Series) =>
     Array.from({ length: s.count }, (_, i) => {
       const o = s.overrides.get(i) ?? {};
       const originalMs = s.firstMs + i * DAY;
@@ -45,7 +59,8 @@ function fakes() {
         subject: o.subject ?? s.subject,
         cancelled: o.cancelled === true,
       };
-    }).filter((x) => !x.cancelled);
+    });
+  const instances = (s: Series) => instancesAll(s).filter((x) => !x.cancelled);
 
   // Graph shapes. The marker property is returned with its real id filter shape: the provider
   // reads singleValueExtendedProperties[0].value as `profileId:sourceEventId`.
@@ -108,7 +123,7 @@ function fakes() {
     summary: s.subject,
     start: { dateTime: iso(s.firstMs), timeZone: "UTC" },
     end: { dateTime: iso(s.firstMs + 3_600_000), timeZone: "UTC" },
-    recurrence: [`RRULE:FREQ=DAILY;COUNT=${s.count}`],
+    recurrence: s.rrule ?? [`RRULE:FREQ=DAILY;COUNT=${s.count}`],
     ...ggMarker(s),
   });
   const ggInstance = (s: Series, x: ReturnType<typeof instances>[number]) => ({
@@ -144,8 +159,14 @@ function fakes() {
   };
 
   const fetchFn = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    state.calls++;
     const req = new Request(input, init);
     const url = new URL(req.url);
+    // List and instance requests return what overlaps the requested window, as both APIs do.
+    const min = url.searchParams.get("timeMin") ?? url.searchParams.get("startDateTime");
+    const max = url.searchParams.get("timeMax") ?? url.searchParams.get("endDateTime");
+    const inRange = (x: { startMs: number }) =>
+      (!min || x.startMs + 3_600_000 > Date.parse(min)) && (!max || x.startMs < Date.parse(max));
     const body =
       req.method === "POST" || req.method === "PATCH"
         ? ((await req.json()) as Record<string, unknown>)
@@ -158,21 +179,33 @@ function fakes() {
         return Response.json({
           value: [...graph.values()]
             .filter((s) => !hidden.has(s.id))
-            .flatMap((s) => instances(s).map((x) => graphInstance(s, x))),
+            .flatMap((s) =>
+              instances(s)
+                .filter(inRange)
+                .map((x) => graphInstance(s, x)),
+            ),
         });
       }
       if (!isGraph && /\/events$/.test(url.pathname)) {
         return Response.json({
           items: [...google.values()]
             .filter((s) => !hidden.has(s.id))
-            .flatMap((s) => instances(s).map((x) => ggInstance(s, x))),
+            .flatMap((s) =>
+              instances(s)
+                .filter(inRange)
+                .map((x) => ggInstance(s, x)),
+            ),
         });
       }
       const inst = /\/events\/([^/]+)\/instances$/.exec(url.pathname);
       if (inst) {
-        const s = map.get(decodeURIComponent(inst[1]!));
+        const masterId = decodeURIComponent(inst[1]!);
+        if (!isGraph && tombstones.has(masterId)) return Response.json({ items: [] });
+        const s = map.get(masterId);
         if (!s) return new Response("", { status: 404 });
-        const list = instances(s).map((x) => (isGraph ? graphInstance(s, x) : ggInstance(s, x)));
+        const list = instances(s)
+          .filter(inRange)
+          .map((x) => (isGraph ? graphInstance(s, x) : ggInstance(s, x)));
         return Response.json(isGraph ? { value: list } : { items: list });
       }
       const one = /\/events\/([^/]+)$/.exec(url.pathname);
@@ -180,16 +213,41 @@ function fakes() {
       reads.push(id);
       const s = map.get(id);
       if (s) return Response.json(isGraph ? graphMaster(s) : ggMaster(s));
-      return new Response("", { status: 404 });
+      const dead = isGraph ? undefined : tombstones.get(id);
+      if (dead) return Response.json({ ...ggMaster(dead), status: "cancelled" });
+      // One instance: Graph no longer finds a cancelled occurrence; Google returns it cancelled.
+      const hit = findInstance(map, id, !isGraph);
+      const x = hit ? instancesAll(hit.s)[hit.i] : undefined;
+      if (!hit || !x || (isGraph && x.cancelled)) return new Response("", { status: 404 });
+      return Response.json(
+        isGraph
+          ? graphInstance(hit.s, x)
+          : { ...ggInstance(hit.s, x), status: x.cancelled ? "cancelled" : "confirmed" },
+      );
     }
 
     const m = /\/events(?:\/([^/]+))?$/.exec(url.pathname)!;
     const id = m[1] ? decodeURIComponent(m[1]) : undefined;
-    writes.push({
-      host: isGraph ? "graph" : "google",
+    const write = {
+      host: isGraph ? ("graph" as const) : ("google" as const),
       method: req.method,
       id: id ?? (body?.id as string) ?? "new",
-    });
+    };
+    writes.push(write);
+    const hooked = state.hook?.(write);
+    if (hooked) return hooked;
+
+    if (!isGraph && req.method === "POST" && (google.has(write.id) || tombstones.has(write.id))) {
+      return new Response("", { status: 409 });
+    }
+    const dead = !isGraph && id ? tombstones.get(id) : undefined;
+    if (dead && req.method === "DELETE") return new Response("", { status: 410 });
+    if (dead && req.method === "PATCH") {
+      // Patching a deleted event leaves it cancelled unless the body confirms it again.
+      if (body!.status !== "confirmed") return Response.json({ id, status: "cancelled" });
+      tombstones.delete(id!);
+      google.set(id!, dead);
+    }
 
     if (req.method === "POST") {
       const newId = isGraph ? `ms-${n++}` : (body!.id as string);
@@ -213,7 +271,8 @@ function fakes() {
     const s = id ? map.get(id) : undefined;
     if (s) {
       if (req.method === "DELETE") {
-        map.delete(id!);
+        if (isGraph) map.delete(id!);
+        else cancelGoogle(id!);
         return isGraph
           ? new Response(null, { status: 204 })
           : Response.json({ id, status: "cancelled" });
@@ -242,7 +301,18 @@ function fakes() {
       ? new Response(null, { status: 204 })
       : Response.json({ id, status: "confirmed" });
   };
-  return { graph, google, writes, reads, hidden, instances, fetch: fetchFn as typeof fetch };
+  return {
+    graph,
+    google,
+    tombstones,
+    cancelGoogle,
+    state,
+    writes,
+    reads,
+    hidden,
+    instances,
+    fetch: fetchFn as typeof fetch,
+  };
 }
 
 let fake: ReturnType<typeof fakes>;
@@ -338,7 +408,7 @@ describe("two-way recurring series", () => {
   it("copies a Microsoft series to Google as one series, and a rerun writes nothing", async () => {
     fake.graph.set("m1", series("m1"));
     const { profileId, preview } = await setup();
-    expect(preview.series).toEqual({ create: 1, update: 0 });
+    expect(preview.series).toEqual({ create: 1, update: 0, unchecked: 0 });
     await run(profileId);
     const copies = [...fake.google.values()];
     expect(copies).toHaveLength(1);
@@ -516,7 +586,7 @@ describe("two-way recurring series", () => {
 
     await patch("series");
     const p = (await (await preview()).json()) as TwoWayPreview;
-    expect(p.series).toEqual({ create: 1, update: 0 });
+    expect(p.series).toEqual({ create: 1, update: 0, unchecked: 0 });
     await enable();
     await run(profileId);
     const left = [...fake.google.values()];
@@ -595,5 +665,144 @@ describe("two-way recurring series", () => {
     fake.writes.length = 0;
     await run(profileId);
     expect(fake.writes).toEqual([]);
+  });
+
+  const occurrenceRows = (aMasterId: string) =>
+    env.DB.prepare(
+      "SELECT original_start AS k, cancelled FROM series_occurrences WHERE a_master_id = ? ORDER BY original_start",
+    )
+      .bind(aMasterId)
+      .all<{ k: string; cancelled: number }>();
+  const graphDeletes = () => fake.writes.filter((w) => w.host === "graph" && w.method === "DELETE");
+
+  it("an occurrence moved out of the window on one side is not cancelled, and merges when it comes back", async () => {
+    const { profileId, copy, original } = await synced();
+    copy.overrides.set(1, { startMs: NOW + 100 * DAY }); // beyond the window end
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(graphDeletes()).toEqual([]);
+    expect(original.overrides.get(1)).toBeUndefined();
+    const rows = (await occurrenceRows("m1")).results;
+    expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.cancelled === 0)).toBe(true);
+
+    copy.overrides.set(1, { startMs: copy.firstMs + DAY + 2 * 3_600_000 });
+    await run(profileId);
+    expect(graphDeletes()).toEqual([]);
+    expect(original.overrides.get(1)?.startMs).toBe(original.firstMs + DAY + 2 * 3_600_000);
+  });
+
+  it("a transient error on a master write leaves the pair intact for the retry", async () => {
+    const { profileId, copy } = await synced();
+    copy.subject = "[W] Daily";
+    fake.state.hook = (w) =>
+      w.host === "graph" && w.method === "PATCH" && w.id === "m1"
+        ? new Response("", { status: 503 })
+        : undefined;
+    await run(profileId).catch(() => undefined);
+    expect(fake.google.get(copy.id)).toBeDefined();
+    const kinds = await env.DB.prepare(
+      "SELECT source_event_id AS a, kind FROM event_mappings WHERE kind LIKE 'series%'",
+    ).all<{ a: string; kind: string }>();
+    expect(kinds.results).toEqual([{ a: "m1", kind: "series" }]);
+  });
+
+  it("switching series, occurrences, series again restores the deleted copy series", async () => {
+    fake.graph.set("m1", series("m1"));
+    const { app, cookie, profileId } = await setup();
+    const switchTo = async (recurrence: string) => {
+      await app.request(`/api/v1/sync-profiles/${profileId}`, {
+        method: "PATCH",
+        cookie,
+        json: { options: { subjectPrefix: "[W] ", recurrence } },
+      });
+      await app.request(`/api/v1/sync-profiles/${profileId}/preview`, { method: "POST", cookie });
+      await app.request(`/api/v1/sync-profiles/${profileId}/enable`, { method: "POST", cookie });
+    };
+    await run(profileId);
+    expect(fake.google.size).toBe(1);
+    await switchTo("occurrences");
+    await run(profileId);
+    expect(fake.google.size).toBe(3); // the series copy is cancelled, three single copies exist
+    await switchTo("series");
+    for (let i = 0; i < 3; i++) await run(profileId);
+    const left = [...fake.google.values()];
+    expect(left).toHaveLength(1);
+    expect(left[0]!.count).toBe(3);
+    expect((await pairRows()).results.filter((r) => r.a === "m1")).toHaveLength(1);
+  });
+
+  it("an edited original whose copy series was deleted gets exactly one copy series again", async () => {
+    const { profileId, copy, original } = await synced();
+    fake.cancelGoogle(copy.id);
+    original.subject = "Daily";
+    for (let i = 0; i < 3; i++) await run(profileId);
+    const left = [...fake.google.values()];
+    expect(left).toHaveLength(1);
+    expect(left[0]!.subject).toBe("[W] Daily");
+    expect((await pairRows()).results).toEqual([{ a: "m1", b: left[0]!.id }]);
+  });
+
+  it("a copy series deleted between the scan and the write never cancels the original's occurrences", async () => {
+    const { profileId, copy, original } = await synced();
+    original.subject = "Daily";
+    fake.state.hook = (w) => {
+      if (w.host === "google" && w.method === "PATCH" && w.id === copy.id) {
+        fake.cancelGoogle(copy.id);
+      }
+      return undefined;
+    };
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(graphDeletes()).toEqual([]);
+    expect([...original.overrides.values()].some((o) => o.cancelled)).toBe(false);
+  });
+
+  it("a series that leaves the window on one side only still gets its rule merged", async () => {
+    // Day -20 to day +4: the window (15 days back) holds the last 20 occurrences.
+    fake.graph.set("m1", series("m1", { firstMs: NOW - 20 * DAY - 3_600_000, count: 25 }));
+    const { profileId, copy, original } = await synced(false);
+    expect(copy.count).toBe(25);
+    original.count = 3; // "end series": every remaining occurrence is before the window
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(copy.count).toBe(3);
+    expect(graphDeletes()).toEqual([]);
+  });
+
+  it("the preview stays within the subrequest limit and reports the series it did not check", async () => {
+    for (let i = 1; i <= 60; i++) fake.graph.set(`m${i}`, series(`m${i}`, { subject: `S${i}` }));
+    const { app, cookie, profileId } = await setup();
+    fake.state.calls = 0;
+    const res = await app.request(`/api/v1/sync-profiles/${profileId}/preview`, {
+      method: "POST",
+      cookie,
+    });
+    expect(res.status).toBe(200);
+    const p = (await res.json()) as TwoWayPreview;
+    expect(fake.state.calls).toBeLessThanOrEqual(50);
+    expect(p.series!.unchecked).toBeGreaterThan(0);
+    expect(p.series!.create + p.series!.unchecked).toBe(60);
+  });
+
+  it("a rule that reads back unsupported after the write is not re-applied on later runs", async () => {
+    const { profileId, copy, original } = await synced();
+    original.count = 5;
+    fake.state.hook = (w) => {
+      if (w.host === "google" && w.method === "PATCH" && w.id === copy.id) {
+        copy.rrule = ["RRULE:FREQ=DAILY;COUNT=5", "RDATE:20261201T090000Z"];
+      }
+      return undefined;
+    };
+    await run(profileId);
+    expect(copy.count).toBe(5);
+    fake.state.hook = undefined;
+    original.overrides.set(0, { subject: "Moved" }); // any instance change triggers the next sync
+    fake.writes.length = 0;
+    await run(profileId);
+    await run(profileId);
+    expect(fake.writes.filter((w) => w.host === "google" && w.id === copy.id)).toEqual([]);
+    const conflicts = await env.DB.prepare("SELECT field FROM sync_conflicts").all();
+    expect(conflicts.results).toEqual([]);
   });
 });
