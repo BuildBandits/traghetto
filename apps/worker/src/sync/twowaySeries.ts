@@ -84,6 +84,8 @@ export type ConflictWriter = (
 
 /** Row key of a series first seen on B whose rule cannot be converted (no A master exists). */
 const unsupportedBKey = (bMasterId: string) => `unsupported:b:${bMasterId}`;
+/** Calls to create one pair: create + list + getSeries + list + margin. */
+const CREATE_COST = 9;
 const other = (s: Side): Side => (s === "a" ? "b" : "a");
 const io = (ctx: SeriesContext, s: Side) => (s === "a" ? ctx.a : ctx.b);
 
@@ -297,7 +299,8 @@ export async function planSeries(
         continue;
       }
       claim(instances);
-      if (ctx.budget.left < 6) {
+      // Reserve budget for creating what was already read, or reads starve every create.
+      if (ctx.budget.left < 6 + CREATE_COST * (plan.create.length + 1)) {
         plan.pending++;
         continue;
       }
