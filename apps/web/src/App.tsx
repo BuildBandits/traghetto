@@ -13,6 +13,7 @@ import { PrivacyPolicy, TermsOfService } from "./Legal";
 import { Profiles } from "./Profiles";
 import { Settings, TimeZoneNotice } from "./Settings";
 import { type Language, language, LANGUAGES, setLanguage, strings } from "./strings";
+import { Wordmark } from "./ui";
 
 const PAGES = [
   { path: "/", key: "overview" },
@@ -198,7 +199,7 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 font-display text-lg font-semibold">
             <img src="/icon-192.png" alt="" width={28} height={28} className="md:hidden" />
-            {strings.appName}
+            <Wordmark />
           </p>
           <button
             type="button"
@@ -241,7 +242,9 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
               height={88}
               className="opacity-45 transition-opacity hover:opacity-75 motion-reduce:transition-none"
             />
-            <span className="font-display font-semibold text-ink/80">{strings.appName}</span>
+            <span className="font-display font-semibold opacity-80">
+              <Wordmark />
+            </span>
             <span className="flex gap-3 text-xs text-muted">
               <a className="hover:text-ink hover:underline" href="/privacy">
                 {strings.landing.privacy}

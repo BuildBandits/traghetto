@@ -23,6 +23,8 @@
   --color-warn-soft: var(--cb-warn-soft);
   --color-bad: var(--cb-bad);
   --color-bad-soft: var(--cb-bad-soft);
+  --color-logo-blue: var(--cb-logo-blue);
+  --color-logo-green: var(--cb-logo-green);
   --color-ms: #1f5bd6;
   --color-gg: #2a9d4b;
 }
@@ -41,6 +43,9 @@
   --cb-warn-soft: #fff3dc;
   --cb-bad: #c2362f;
   --cb-bad-soft: #fde9e7;
+  /* Icon colors, for the wordmark. */
+  --cb-logo-blue: #064bc5;
+  --cb-logo-green: #2db509;
   color-scheme: light;
 }
 
@@ -58,6 +63,9 @@
   --cb-warn-soft: #33270f;
   --cb-bad: #ff7b72;
   --cb-bad-soft: #3a1a18;
+  /* The icon blue is too dark to read on dark surfaces (~2.2:1); same hue, lighter. */
+  --cb-logo-blue: #4d84f0;
+  --cb-logo-green: #2db509;
   color-scheme: dark;
 }
 

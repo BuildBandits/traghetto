@@ -5,7 +5,7 @@ import { api, ApiRequestError } from "./api";
 import { passkeysSupported, signInWithPasskey } from "./passkey";
 import { Security } from "./Security";
 import { strings } from "./strings";
-import { Button, Card, ErrorText, inputClass } from "./ui";
+import { Button, Card, ErrorText, inputClass, Wordmark } from "./ui";
 
 /** Shows setup instructions or the sign-in form until the owner is signed in. */
 export function Gate({
@@ -227,7 +227,9 @@ export function Landing({ children }: { children: ReactNode }) {
       <section className="min-w-0">
         <div className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" width={56} height={56} />
-          <span className="font-display text-2xl font-semibold">{strings.appName}</span>
+          <span className="font-display text-2xl font-semibold">
+            <Wordmark />
+          </span>
         </div>
         <h1 className="mt-6 text-3xl font-semibold text-balance md:text-4xl">{l.headline}</h1>
         <p className="mt-3 text-muted">{l.intro}</p>
