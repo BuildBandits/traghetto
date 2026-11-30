@@ -60,6 +60,7 @@ export async function resetDb() {
       "user_settings",
       "sync_conflicts",
       "sync_runs",
+      "series_occurrences",
       "event_mappings",
       "sync_jobs",
       "sync_profiles",

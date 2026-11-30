@@ -65,7 +65,8 @@ export async function groupSeries(
 export type SeriesOutcome =
   | { kind: "series"; destId: string }
   | { kind: "series_unsupported"; reason: string }
-  | { kind: "gone" };
+  | { kind: "gone" }
+  | { kind: "pending" };
 
 /** Same fields as the occurrence copy would have. */
 function differs(dest: CalendarEvent, want: CopyEvent): boolean {
@@ -88,6 +89,7 @@ export async function syncSeries(
   dest: DestAdapter,
   window: { timeMin: string; timeMax: string },
   options: CopyOptions,
+  budget?: { left: number },
 ): Promise<SeriesOutcome> {
   const series = await source.getSeries(group.masterId);
   if (!series) return { kind: "gone" };
@@ -135,6 +137,7 @@ export async function syncSeries(
   }
   for (const inst of await dest.listInstances(destId, window)) {
     const want = wanted.get(occurrenceKey(inst));
+    if (budget && budget.left < 2 && (!want || differs(inst, want))) return { kind: "pending" };
     if (!want) {
       await dest.delete(inst.id);
     } else if (differs(inst, want)) {

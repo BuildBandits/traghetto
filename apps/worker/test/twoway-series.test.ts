@@ -29,6 +29,8 @@ function fakes() {
   const graph = new Map<string, Series>();
   const google = new Map<string, Series>();
   const writes: { host: "graph" | "google"; method: string; id: string }[] = [];
+  const hidden = new Set<string>(); // series left out of the window scans (not of /instances)
+  const reads: string[] = []; // GET master paths, to prove idle series are not re-read
   let n = 1;
 
   const instances = (s: Series) =>
@@ -154,12 +156,16 @@ function fakes() {
     if (req.method === "GET") {
       if (isGraph && url.pathname.endsWith("/calendarView")) {
         return Response.json({
-          value: [...graph.values()].flatMap((s) => instances(s).map((x) => graphInstance(s, x))),
+          value: [...graph.values()]
+            .filter((s) => !hidden.has(s.id))
+            .flatMap((s) => instances(s).map((x) => graphInstance(s, x))),
         });
       }
       if (!isGraph && /\/events$/.test(url.pathname)) {
         return Response.json({
-          items: [...google.values()].flatMap((s) => instances(s).map((x) => ggInstance(s, x))),
+          items: [...google.values()]
+            .filter((s) => !hidden.has(s.id))
+            .flatMap((s) => instances(s).map((x) => ggInstance(s, x))),
         });
       }
       const inst = /\/events\/([^/]+)\/instances$/.exec(url.pathname);
@@ -171,6 +177,7 @@ function fakes() {
       }
       const one = /\/events\/([^/]+)$/.exec(url.pathname);
       const id = decodeURIComponent(one![1]!);
+      reads.push(id);
       const s = map.get(id);
       if (s) return Response.json(isGraph ? graphMaster(s) : ggMaster(s));
       return new Response("", { status: 404 });
@@ -235,12 +242,12 @@ function fakes() {
       ? new Response(null, { status: 204 })
       : Response.json({ id, status: "confirmed" });
   };
-  return { graph, google, writes, instances, fetch: fetchFn as typeof fetch };
+  return { graph, google, writes, reads, hidden, instances, fetch: fetchFn as typeof fetch };
 }
 
 let fake: ReturnType<typeof fakes>;
 
-async function setup() {
+async function setup(opts: { oneWayRun?: boolean } = {}) {
   const app = testApp(fake.fetch, () => NOW);
   const cookie = await login(app);
   const userId = (
@@ -281,6 +288,12 @@ async function setup() {
       },
     })
   ).json()) as SyncProfileSummary;
+  if (opts.oneWayRun) {
+    // One-way creates the copy series first.
+    await app.request(`/api/v1/sync-profiles/${created.id}/preview`, { method: "POST", cookie });
+    await app.request(`/api/v1/sync-profiles/${created.id}/enable`, { method: "POST", cookie });
+    await run(created.id);
+  }
   const res = await app.request(`/api/v1/sync-profiles/${created.id}`, {
     method: "PATCH",
     cookie,
@@ -331,8 +344,9 @@ describe("two-way recurring series", () => {
     expect(copies).toHaveLength(1);
     expect(copies[0]).toMatchObject({ subject: "[W] Stand-up", count: 3 });
 
-    await run(profileId); // stores the fingerprint after the first sync
     fake.writes.length = 0;
+    await run(profileId); // stores the fingerprint after the first sync
+    expect(fake.writes).toEqual([]);
     await run(profileId);
     expect(fake.writes).toEqual([]);
   });
@@ -344,5 +358,49 @@ describe("two-way recurring series", () => {
     const copies = [...fake.graph.values()];
     expect(copies).toHaveLength(1);
     expect(copies[0]).toMatchObject({ subject: "[W] Piano", count: 3 });
+    await run(profileId);
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(fake.writes).toEqual([]);
+  });
+
+  it("adopts a series pair left by one-way mode and syncs a moved occurrence back", async () => {
+    fake.graph.set("m1", series("m1"));
+    const { profileId } = await setup({ oneWayRun: true });
+    expect(fake.google.size).toBe(1);
+    await run(profileId);
+    await run(profileId);
+    expect(fake.google.size).toBe(1);
+    const copy = [...fake.google.values()][0]!;
+    copy.overrides.set(1, { startMs: copy.firstMs + DAY + 3_600_000 });
+    await run(profileId);
+    expect(fake.google.size).toBe(1);
+    expect(fake.graph.get("m1")!.overrides.get(1)?.startMs).toBe(copy.firstMs + DAY + 3_600_000);
+  });
+
+  it("does not re-read a series that is out of the window on both sides", async () => {
+    fake.graph.set("m1", series("m1"));
+    const { profileId } = await setup();
+    await run(profileId);
+    await run(profileId);
+    fake.hidden.add("m1");
+    fake.hidden.add([...fake.google.keys()][0]!);
+    fake.reads.length = 0;
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(fake.reads).toEqual([]);
+    expect(fake.writes).toEqual([]);
+  });
+
+  it("recreates a deleted original from the copy without doubling the subject prefix", async () => {
+    fake.graph.set("m1", series("m1"));
+    const { profileId } = await setup();
+    await run(profileId);
+    await run(profileId);
+    [...fake.google.values()][0]!.subject = "[W] Renamed";
+    fake.graph.delete("m1");
+    await run(profileId);
+    expect([...fake.graph.values()]).toHaveLength(1);
+    expect([...fake.graph.values()][0]!.subject).toBe("Renamed");
   });
 });

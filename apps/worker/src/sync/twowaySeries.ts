@@ -2,6 +2,7 @@ import {
   type CalendarEvent,
   type CopyEvent,
   type CopyOptions,
+  canonicalSubject,
   changedSinceBaseline,
   type EventTime,
   initialSeriesBaseline,
@@ -60,6 +61,8 @@ export interface SeriesPlan {
   /** Instance ids handled by the series path: their per-event mappings stay out of planTwoWay. */
   seriesInstanceIds: Set<string>;
   sync: { pair: SeriesPair; aInst: SideEvent[]; bInst: SideEvent[] }[];
+  /** Rows left by one-way mode (no baseline): baselined from the original, origin a. */
+  adopt: { pair: SeriesPair; aInst: SideEvent[]; bInst: SideEvent[] }[];
   create: { from: Side; series: SeriesMaster; instances: SideEvent[]; replaces: TwoWayMapping[] }[];
   missing: SeriesPair[];
   unsupported: { from: Side; masterId: string; reason: string }[];
@@ -231,6 +234,7 @@ export async function planSeries(
     singlesB: [],
     seriesInstanceIds: new Set(),
     sync: [],
+    adopt: [],
     create: [],
     missing: [],
     unsupported: [],
@@ -269,8 +273,13 @@ export async function planSeries(
     const bInst = gB.groups.get(p.bId);
     if (aInst) claim(aInst);
     if (bInst) claim(bInst);
+    if (!aInst && !bInst) continue; // out of the window on both sides: nothing to look at
     if (!aInst || !bInst) {
       plan.missing.push(p);
+      continue;
+    }
+    if (!p.baseline) {
+      plan.adopt.push({ pair: p, aInst, bInst });
       continue;
     }
     const hash = `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`;
@@ -333,7 +342,16 @@ export async function decideMissing(
     if (sA && sB) continue; // both exist: out of the window for now
     const survivor: Side = sA ? "a" : "b";
     const s = (sA ?? sB)!;
-    const base = pair.baseline!;
+    if (!pair.baseline) {
+      // Left by one-way mode: original kept, copy gone -> recreate; original gone -> delete the copy.
+      decisions.push(
+        survivor === "a"
+          ? { kind: "recreate", pair, survivor, series: s }
+          : { kind: "delete", pair, side: survivor, id: s.master.id },
+      );
+      continue;
+    }
+    const base = pair.baseline;
     const mapping: TwoWayMapping = {
       aId: pair.aId,
       bId: pair.bId,
@@ -497,24 +515,79 @@ async function syncPair(
   return { status: "done", updated, deleted };
 }
 
-/** Creates the copy series on the other side, then baselines the pair and its occurrences. */
+/** Rows left by one-way mode have no baseline: start from the original (a) as it is now. */
+async function adoptPair(
+  ctx: SeriesContext,
+  item: SeriesPlan["adopt"][number],
+): Promise<{ status: "done" | "pending" | "skip"; updated: number }> {
+  if (ctx.budget.left < 4) return { status: "pending", updated: 0 };
+  const { pair, aInst, bInst } = item;
+  const sA = await ctx.a.read.getSeries(pair.aId);
+  const sB = await ctx.b.read.getSeries(pair.bId);
+  if (!sA || !sB) return { status: "skip", updated: 0 }; // the next run's missing check decides
+  if (isUnsupported(sA.rule)) {
+    await markUnsupported(ctx, { ...pair, origin: "a" }, sA.rule.unsupported);
+    return { status: "done", updated: 0 };
+  }
+  const baseline = initialSeriesBaseline("a", toSide(sA), toSide(sB), ctx.options);
+  const occ = planOccurrences(
+    "a",
+    [],
+    aInst,
+    bInst,
+    ctx.options,
+    sA.master.protectedMeeting === true,
+  );
+  const writes = occ.actions.filter((x) => x.kind === "patch").length;
+  if (ctx.budget.left < writes + 1) return { status: "pending", updated: 0 };
+  // The origin is the truth for rows nobody has agreed on yet, so patches only write the copy side.
+  for (const act of occ.actions) {
+    if (act.kind !== "patch") continue;
+    await io(ctx, act.side).write.patchFields(
+      act.id,
+      sideFields(act.merged, act.side === "a", act.originEvent, ctx.options),
+    );
+  }
+  await saveOccurrences(ctx, pair.aId, occ.rows);
+  await savePair(ctx, { ...pair, origin: "a", baseline, hash: "" });
+  return { status: "done", updated: writes > 0 ? 1 : 0 };
+}
+
+/**
+ * Creates the copy series on the other side, then baselines the pair and its occurrences.
+ * `origin` differs from `from` when the survivor is our copy: the rebuilt side is the pair's
+ * origin again, so it gets the canonical subject (no prefix) and the pair keeps its view.
+ */
 async function createPair(
   ctx: SeriesContext,
   from: Side,
   series: SeriesMaster,
   instances: SideEvent[],
-): Promise<"done" | "pending"> {
+  origin: Side = from,
+  fallbackSubject?: string,
+): Promise<"created" | "skipped" | "pending"> {
   if (ctx.budget.left < 8) return "pending";
   const src = io(ctx, from);
   const dst = io(ctx, other(from));
+  const plain = origin !== from;
+  const canon = (e: CalendarEvent): CalendarEvent =>
+    plain
+      ? { ...e, subject: canonicalSubject(e.subject, ctx.options) ?? fallbackSubject ?? e.subject }
+      : e;
+  const writeOptions: CopyOptions = plain
+    ? { ...ctx.options, subjectPrefix: "", subjectSuffix: "" }
+    : ctx.options;
+  const canonSeries: SeriesMaster = { ...series, master: canon(series.master) };
   const out = await syncSeries(
-    { masterId: series.master.id, instances: instances.map((e) => e.event), hash: "" },
+    { masterId: series.master.id, instances: instances.map((e) => canon(e.event)), hash: "" },
     undefined,
-    { ...src.read, getSeries: async () => series },
+    { ...src.read, getSeries: async () => canonSeries },
     dst.write,
     ctx.window,
-    ctx.options,
+    writeOptions,
+    ctx.budget,
   );
+  if (out.kind === "pending") return "pending";
   if (out.kind !== "series") {
     if (out.kind === "series_unsupported") {
       await savePair(ctx, {
@@ -526,28 +599,29 @@ async function createPair(
         hash: "",
       });
     }
-    return "done";
+    return "skipped";
   }
+  if (ctx.budget.left < 4) return "pending";
   const copy = await dst.read.getSeries(out.destId);
-  if (!copy) return "done";
+  if (!copy) return "skipped";
   const copyInst = (await dst.write.listInstances(out.destId, ctx.window)).map((e) =>
     asSideEvent(e, ctx.profileId),
   );
   const [aS, bS] = from === "a" ? [series, copy] : [copy, series];
   const [aInst, bInst] = from === "a" ? [instances, copyInst] : [copyInst, instances];
-  const baseline = initialSeriesBaseline(from, toSide(aS), toSide(bS), ctx.options);
+  const baseline = initialSeriesBaseline(origin, toSide(aS), toSide(bS), ctx.options);
   const occ = planOccurrences(
-    from,
+    origin,
     [],
     aInst,
     bInst,
     ctx.options,
-    series.master.protectedMeeting === true,
+    (origin === from ? series : copy).master.protectedMeeting === true,
   );
   const pair: SeriesPair = {
     aId: aS.master.id,
     bId: bS.master.id,
-    origin: from,
+    origin,
     kind: "series",
     baseline,
     hash: "",
@@ -557,7 +631,7 @@ async function createPair(
     hash: `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`,
   });
   await saveOccurrences(ctx, pair.aId, occ.rows);
-  return "done";
+  return "created";
 }
 
 /** Executes the series part of a run, after the bulk-delete guard passed. */
@@ -591,13 +665,30 @@ export async function applySeries(
       r.deleted++;
     } else {
       // Edit beats delete (whole series): rebuild the deleted side from the survivor.
+      if (ctx.budget.left < 9) {
+        r.pending++; // 1 list + 8 for createPair; the pair stays untouched
+        continue;
+      }
       await dropPair(ctx, d.pair.aId);
       const instances = (
         await io(ctx, d.survivor).write.listInstances(d.series.master.id, ctx.window)
       ).map((e) => asSideEvent(e, ctx.profileId));
-      if ((await createPair(ctx, d.survivor, d.series, instances)) === "pending") r.pending++;
-      else r.created++;
+      const made = await createPair(
+        ctx,
+        d.survivor,
+        d.series,
+        instances,
+        d.pair.origin,
+        d.pair.baseline?.master.subject,
+      );
+      if (made === "pending") r.pending++;
+      else if (made === "created") r.created++;
     }
+  }
+  for (const item of plan.adopt) {
+    const s = await adoptPair(ctx, item);
+    if (s.status === "pending") r.pending++;
+    r.updated += s.updated;
   }
   for (const item of plan.sync) {
     const s = await syncPair(ctx, item, recordConflict);
@@ -620,8 +711,9 @@ export async function applySeries(
         .run();
       r.deleted++;
     }
-    if ((await createPair(ctx, c.from, c.series, c.instances)) === "pending") r.pending++;
-    else r.created++;
+    const made = await createPair(ctx, c.from, c.series, c.instances);
+    if (made === "pending") r.pending++;
+    else if (made === "created") r.created++;
   }
   for (const u of plan.unsupported) {
     await savePair(ctx, {
