@@ -94,8 +94,10 @@ export function occurrenceKey(e: CalendarEvent): string {
   return t.kind === "date" ? `d:${t.date}` : `t:${Date.parse(t.dateTime)}`;
 }
 
-const seenKey = (s: SeriesSide, fallback: string) =>
-  isUnsupported(s.rule) ? fallback : ruleKey(s.rule);
+/** A side's rule as last read; an unsupported read gets a token, so re-reading it is no change. */
+export function seenKey(rule: Converted<RuleWithWeekStart>): string {
+  return isUnsupported(rule) ? `unsupported:${rule.unsupported}` : ruleKey(rule);
+}
 
 /** Baseline of a freshly created pair: the origin is the truth, each side's rule as read. */
 export function initialSeriesBaseline(
@@ -105,11 +107,19 @@ export function initialSeriesBaseline(
   options: CopyOptions,
 ): SeriesBaseline {
   const o = origin === "a" ? a : b;
+  const c = origin === "a" ? b : a;
   if (isUnsupported(o.rule)) throw new Error(`Origin rule unsupported: ${o.rule.unsupported}`);
+  // Seeded from the copy, like new occurrences: a provider-shifted copy is never a user change.
+  const mapping: TwoWayMapping = {
+    aId: a.master.id,
+    bId: b.master.id,
+    origin,
+    baseline: syncedFields(o.master, options),
+  };
   return {
-    master: syncedFields(o.master, options),
+    master: canonicalFields(mapping, origin === "a" ? "b" : "a", c.master, options),
     rule: o.rule,
-    seen: { a: seenKey(a, ""), b: seenKey(b, "") },
+    seen: { a: seenKey(a.rule), b: seenKey(b.rule) },
     timeZone: o.timeZone ?? null,
   };
 }
@@ -131,7 +141,7 @@ export function mergeSeries(
   const conflicts: SeriesConflict[] = [];
 
   const oChanged = ruleKey(oRule) !== base.seen[origin];
-  const cChanged = cRule === null || ruleKey(cRule) !== base.seen[copySide];
+  const cChanged = seenKey(c.rule) !== base.seen[copySide];
   const sameNow = cRule !== null && ruleKey(cRule) === ruleKey(oRule);
   let rule = base.rule;
   let writeOriginRule = false;
@@ -180,7 +190,7 @@ export function mergeSeries(
     baseline: {
       master: upd?.merged ?? base.master,
       rule,
-      seen: { a: seenKey(a, base.seen.a), b: seenKey(b, base.seen.b) },
+      seen: { a: seenKey(a.rule), b: seenKey(b.rule) },
       timeZone: o.timeZone ?? base.timeZone,
     },
     writeA: origin === "a" ? writeOrigin : writeCopy,
@@ -200,13 +210,16 @@ export interface OccurrenceRow {
 
 export type OccurrenceAction =
   | { kind: "patch"; side: Side; id: string; merged: SyncedFields; originEvent: CalendarEvent }
-  | { kind: "cancel"; side: Side; id: string }
+  /** Propagate only once `verifyId` is confirmed gone on `verifySide` (null: nothing to check). */
+  | { kind: "cancel"; side: Side; id: string; verifySide: Side; verifyId: string | null }
   | { kind: "conflict"; aId: string; bId: string; conflict: SeriesConflict };
 
 /**
  * Occurrence decisions for one series pair, after master writes and re-listing.
  * Present on both: field merge. Missing on one side after agreement: a cancellation, which wins
- * over an edit on the other side (logged). Never agreed on, or gone from both: no writes.
+ * over an edit on the other side (logged), once the caller verified it gone. Never agreed on, or
+ * gone from both: no writes. `noCancels` (a master start or rule was written, keys may have shifted):
+ * rows missing on one side stay unchanged.
  */
 export function planOccurrences(
   origin: Side,
@@ -215,6 +228,7 @@ export function planOccurrences(
   bInstances: SideEvent[],
   options: CopyOptions,
   protectedSeries: boolean,
+  noCancels = false,
 ): { rows: OccurrenceRow[]; actions: OccurrenceAction[] } {
   const copySide: Side = origin === "a" ? "b" : "a";
   const byKey = (list: SideEvent[]) => new Map(list.map((e) => [occurrenceKey(e.event), e]));
@@ -284,7 +298,7 @@ export function planOccurrences(
     const present = a ?? b;
     if (!present) continue; // gone from both sides: forget the row
     if (!row) continue; // never agreed on: wait until both sides show it
-    if (row.cancelled) {
+    if (row.cancelled || noCancels) {
       out.push(row);
       continue;
     }
@@ -321,7 +335,13 @@ export function planOccurrences(
         },
       });
     }
-    actions.push({ kind: "cancel", side: presentSide, id: present.event.id });
+    actions.push({
+      kind: "cancel",
+      side: presentSide,
+      id: present.event.id,
+      verifySide: missingSide,
+      verifyId: missingSide === "a" ? row.aId : row.bId,
+    });
     out.push({ ...row, aId: null, bId: null, cancelled: true });
   }
   return { rows: out, actions };

@@ -115,6 +115,33 @@ describe("mergeSeries", () => {
     );
   });
 
+  it("re-applies a protected origin's rule over a copy-side rule change and logs it", () => {
+    const pa = side(ev("ma", { protectedMeeting: true }));
+    const pBase = initialSeriesBaseline("a", pa, b, options);
+    const d = mergeSeries("a", pBase, pa, side(b.master, { ...daily, count: 2 }), options);
+    expect(d).toMatchObject({ kind: "merge", writeA: { rule: false }, writeB: { rule: true } });
+    if (d.kind === "merge") {
+      expect(d.baseline.rule.count).toBe(3);
+      expect(d.conflicts.map((c) => c.field)).toEqual(["rule"]);
+    }
+  });
+
+  it("does not re-apply the rule again once an unsupported copy rule was seen after the write", () => {
+    const unsupported = side(b.master, { unsupported: "RDATE" });
+    const first = mergeSeries("a", base, a, unsupported, options);
+    if (first.kind !== "merge") throw new Error("expected a merge");
+    const again = mergeSeries("a", first.baseline, a, unsupported, options);
+    expect(again).toMatchObject({ kind: "merge", writeB: { rule: false }, conflicts: [] });
+  });
+
+  it("seeds the master baseline from the copy, so a shifted copy master is never written back", () => {
+    const shifted = side(ev("mb", { subject: "[W] Stand-up", start: at(10), end: at(11) }));
+    const seeded = initialSeriesBaseline("a", a, shifted, options);
+    expect(seeded.master.subject).toBe("Stand-up");
+    const d = mergeSeries("a", seeded, a, shifted, options);
+    expect(d).toMatchObject({ kind: "merge", writeA: { master: false }, writeB: { master: true } });
+  });
+
   it("flows a master subject edit on the copy back, without the prefix", () => {
     const d = mergeSeries("a", base, a, side(ev("mb", { subject: "[W] Daily" })), options);
     expect(d).toMatchObject({ kind: "merge", writeA: { master: true }, writeB: { master: false } });
@@ -166,7 +193,7 @@ describe("planOccurrences", () => {
     expect(r.actions).toMatchObject([{ kind: "patch", side: "a", id: "a1" }]);
   });
 
-  it("propagates a cancellation and forgets the row", () => {
+  it("cancels the copy occurrence when the origin's is gone and keeps the row as cancelled", () => {
     const r = planOccurrences(
       "a",
       rows,
@@ -175,12 +202,42 @@ describe("planOccurrences", () => {
       options,
       false,
     );
-    expect(r.actions).toEqual([{ kind: "cancel", side: "b", id: "b1" }]);
+    expect(r.actions).toEqual([
+      { kind: "cancel", side: "b", id: "b1", verifySide: "a", verifyId: "a1" },
+    ]);
     expect(
       r.rows.find((x) => x.originalStart === occurrenceKey(inst("a1", 1).event)),
     ).toMatchObject({
       cancelled: true,
     });
+  });
+
+  it("cancels the origin occurrence when the copy's is gone, to be verified on the copy side", () => {
+    const r = planOccurrences(
+      "a",
+      rows,
+      [inst("a1", 1), inst("a2", 2)],
+      [copyInst("b2", 2)],
+      options,
+      false,
+    );
+    expect(r.actions).toEqual([
+      { kind: "cancel", side: "a", id: "a1", verifySide: "b", verifyId: "b1" },
+    ]);
+  });
+
+  it("with noCancels keeps a row missing on one side unchanged and plans nothing for it", () => {
+    const r = planOccurrences(
+      "a",
+      rows,
+      [inst("a2", 2)],
+      [copyInst("b1", 1, { start: at(11, 1), end: at(12, 1) }), copyInst("b2", 2)],
+      options,
+      false,
+      true,
+    );
+    expect(r.actions).toEqual([]);
+    expect(r.rows).toContainEqual(rows[0]);
   });
 
   it("cancellation beats an edit on the other side and logs the lost edit", () => {
