@@ -155,13 +155,19 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
           <p className="text-sm text-muted">{section("activity").none}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm tabular-nums">
-              <tbody>
+            <table className="w-full text-left text-sm tabular-nums max-sm:block">
+              <tbody className="max-sm:block">
                 {data.runs.slice(0, 5).map((r) => (
-                  <tr key={r.id} className="border-t border-line first:border-t-0">
-                    <td className="py-2 pr-3 whitespace-nowrap">{formatWhen(r.startedAt, tz)}</td>
-                    <td className="py-2 pr-3">{r.profileName}</td>
-                    <td className="py-2 pr-3">
+                  // Below sm a row wraps: when, profile, result on one line, changes under them.
+                  <tr
+                    key={r.id}
+                    className="border-t border-line first:border-t-0 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:py-1"
+                  >
+                    <td className="py-2 pr-3 whitespace-nowrap max-sm:py-1">
+                      {formatWhen(r.startedAt, tz)}
+                    </td>
+                    <td className="py-2 pr-3 max-sm:py-1">{r.profileName}</td>
+                    <td className="py-2 pr-3 max-sm:py-1">
                       <Pill
                         tone={
                           r.outcome === "failed" ? "bad" : r.outcome === "succeeded" ? "ok" : "idle"
@@ -170,7 +176,7 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
                         {section("activity").outcome[r.outcome ?? "running"]}
                       </Pill>
                     </td>
-                    <td className="py-2 text-muted">
+                    <td className="py-2 text-muted max-sm:basis-full max-sm:pt-0">
                       {t.changes(r.created, r.updated, r.deleted)}
                     </td>
                   </tr>

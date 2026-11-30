@@ -131,7 +131,7 @@ function ProviderCard({
             )}
           </div>
           {error && <ErrorText>{error}</ErrorText>}
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-3 text-xs wrap-anywhere text-muted">
             {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
           </p>
         </>
