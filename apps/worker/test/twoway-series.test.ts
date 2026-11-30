@@ -351,6 +351,23 @@ describe("two-way recurring series", () => {
     expect(fake.writes).toEqual([]);
   });
 
+  it("an initial sync of many series makes progress every run and completes", async () => {
+    for (let i = 1; i <= 40; i++)
+      fake.graph.set(`m${i}`, series(`m${i}`, { subject: `Series ${i}` }));
+    const { profileId } = await setup();
+    const sizes: number[] = [];
+    for (let i = 0; i < 20 && fake.google.size < 40; i++) {
+      await run(profileId);
+      sizes.push(fake.google.size);
+    }
+    expect(sizes.at(-1)).toBe(40);
+    sizes.forEach((n, i) => expect(n).toBeGreaterThan(i ? sizes[i - 1]! : 0));
+
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(fake.writes).toEqual([]);
+  });
+
   it("copies a Google series to Microsoft as one series", async () => {
     fake.google.set("g1", series("g1", { subject: "Piano" }));
     const { profileId } = await setup();
@@ -402,5 +419,181 @@ describe("two-way recurring series", () => {
     await run(profileId);
     expect([...fake.graph.values()]).toHaveLength(1);
     expect([...fake.graph.values()][0]!.subject).toBe("Renamed");
+  });
+
+  async function synced(seriesOnA = true) {
+    if (seriesOnA) fake.graph.set("m1", series("m1"));
+    const ctx = await setup();
+    await run(ctx.profileId);
+    await run(ctx.profileId); // stores fingerprints
+    const copy = [...fake.google.values()][0]!;
+    return { ...ctx, copy, original: fake.graph.get("m1")! };
+  }
+
+  it("an occurrence moved on the copy moves the original occurrence", async () => {
+    const { profileId, copy, original } = await synced();
+    copy.overrides.set(1, { startMs: copy.firstMs + DAY + 2 * 3_600_000 });
+    await run(profileId);
+    expect(original.overrides.get(1)?.startMs).toBe(original.firstMs + DAY + 2 * 3_600_000);
+  });
+
+  it("a rule change on the copy changes the original series", async () => {
+    const { profileId, copy, original } = await synced();
+    copy.count = 2;
+    await run(profileId);
+    expect(original.count).toBe(2);
+  });
+
+  it("when both sides change the rule the origin wins and the conflict is logged", async () => {
+    const { profileId, copy, original } = await synced();
+    copy.count = 2;
+    original.count = 5;
+    await run(profileId);
+    expect(copy.count).toBe(5);
+    const row = await env.DB.prepare("SELECT field, resolution FROM sync_conflicts").first<{
+      field: string;
+      resolution: string;
+    }>();
+    expect(row).toEqual({ field: "rule", resolution: "origin_wins" });
+  });
+
+  it("an occurrence cancelled on one side is cancelled on the other", async () => {
+    const { profileId, copy, original } = await synced();
+    original.overrides.set(2, { cancelled: true });
+    await run(profileId);
+    expect(copy.overrides.get(2)?.cancelled).toBe(true);
+  });
+
+  it("a cancellation beats an edit of the same occurrence and the edit is logged", async () => {
+    const { profileId, copy, original } = await synced();
+    original.overrides.set(1, { cancelled: true });
+    copy.overrides.set(1, { subject: "[W] Moved stand-up" });
+    await run(profileId);
+    expect(copy.overrides.get(1)?.cancelled).toBe(true);
+    const row = await env.DB.prepare("SELECT field FROM sync_conflicts").first<{
+      field: string;
+    }>();
+    expect(row?.field).toBe("cancelled");
+  });
+
+  it("never cancels an occurrence of a meeting organized by someone else", async () => {
+    fake.graph.set("m1", series("m1", { organizer: false }));
+    const { profileId, copy, original } = await synced(false);
+    copy.overrides.set(0, { cancelled: true });
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(original.overrides.get(0)?.cancelled).toBeUndefined();
+    expect(fake.writes.filter((w) => w.host === "graph")).toEqual([]);
+    const row = await env.DB.prepare("SELECT field FROM sync_conflicts").first<{ field: string }>();
+    expect(row?.field).toBe("cancelled");
+  });
+
+  it("deleting the original series deletes the copy", async () => {
+    const { profileId } = await synced();
+    fake.graph.delete("m1");
+    await run(profileId);
+    expect(fake.google.size).toBe(0);
+  });
+
+  it("switching an occurrences profile to series replaces the single copies with one series", async () => {
+    fake.graph.set("m1", series("m1"));
+    const { app, cookie, profileId } = await setup();
+    const patch = (recurrence: string) =>
+      app.request(`/api/v1/sync-profiles/${profileId}`, {
+        method: "PATCH",
+        cookie,
+        json: { options: { subjectPrefix: "[W] ", recurrence } },
+      });
+    const preview = () =>
+      app.request(`/api/v1/sync-profiles/${profileId}/preview`, { method: "POST", cookie });
+    const enable = () =>
+      app.request(`/api/v1/sync-profiles/${profileId}/enable`, { method: "POST", cookie });
+    await patch("occurrences");
+    await preview();
+    await enable();
+    await run(profileId);
+    expect(fake.google.size).toBe(3); // three single copies (each a 1-count series in the fake)
+
+    await patch("series");
+    const p = (await (await preview()).json()) as TwoWayPreview;
+    expect(p.series).toEqual({ create: 1, update: 0 });
+    await enable();
+    await run(profileId);
+    const left = [...fake.google.values()];
+    expect(left).toHaveLength(1);
+    expect(left[0]!.count).toBe(3);
+  });
+
+  it("a run that runs out of budget continues in the next run", async () => {
+    for (let i = 1; i <= 9; i++) fake.graph.set(`m${i}`, series(`m${i}`, { subject: `S${i}` }));
+    const { profileId } = await setup();
+    const sent = await run(profileId);
+    expect(sent.map((m) => m.trigger)).toContain("continuation");
+    await run(profileId);
+    await run(profileId);
+    expect(fake.google.size).toBe(9);
+  });
+
+  const pairRows = () =>
+    env.DB.prepare(
+      "SELECT source_event_id AS a, dest_event_id AS b FROM event_mappings WHERE kind = 'series' ORDER BY source_event_id",
+    ).all<{ a: string; b: string }>();
+
+  it("a recreate without enough budget leaves the pair untouched and a later run completes it", async () => {
+    // Several pairs whose originals are gone but whose copies were edited: each needs a recreate.
+    for (let i = 1; i <= 5; i++) fake.graph.set(`m${i}`, series(`m${i}`, { subject: `S${i}` }));
+    const { profileId } = await setup();
+    await run(profileId);
+    await run(profileId); // stores fingerprints
+    const copies = [...fake.google.values()];
+    expect(copies).toHaveLength(5);
+    for (const c of copies) c.subject = "[W] Renamed";
+    for (let i = 1; i <= 5; i++) fake.graph.delete(`m${i}`);
+    const before = (await pairRows()).results;
+    expect(before).toHaveLength(5);
+
+    // Each recreate spends the budget, so a later decision reaches the `< 9` guard with 8 calls
+    // left: enough to pass the `< 8` guard, not the recreate guard. That pair must stay untouched.
+    const sent = await run(profileId);
+    expect(sent.map((m) => m.trigger)).toContain("continuation");
+    const after = (await pairRows()).results;
+    const untouched = before.filter((r) => after.some((x) => x.a === r.a && x.b === r.b));
+    expect(untouched.length).toBeGreaterThan(0);
+    expect(untouched.length).toBeLessThan(5);
+    for (const r of untouched) expect(fake.google.get(r.b)).toBeDefined();
+
+    for (let i = 0; i < 8; i++) await run(profileId);
+    expect([...fake.graph.values()].filter((s) => s.subject === "Renamed")).toHaveLength(5);
+    expect([...fake.graph.values()].some((s) => s.subject.startsWith("[W] Renamed"))).toBe(false);
+    expect(fake.google.size).toBe(5); // the stale copies are replaced, never duplicated
+  });
+
+  it("a createPair cut short by the budget saves nothing and reruns converge to one copy each", async () => {
+    const exceptions = new Map<number, Override>();
+    for (let i = 0; i < 12; i++) exceptions.set(i, { subject: `Moved ${i}` });
+    // Two heavy series created first spend the budget, so m1 starts createPair (>= 8 calls left) but
+    // create + list + 12 patches cannot fit: syncSeries stops mid-patching after the copy exists.
+    const heavy = new Map<number, Override>();
+    for (let i = 0; i < 9; i++) heavy.set(i, { subject: `Heavy ${i}` });
+    for (let i = 2; i <= 3; i++)
+      fake.graph.set(`m${i}`, series(`m${i}`, { subject: `S${i}`, count: 12, overrides: heavy }));
+    fake.graph.set("m1", series("m1", { count: 12, overrides: exceptions }));
+    const { profileId } = await setup();
+    expect((await run(profileId)).map((m) => m.trigger)).toContain("continuation");
+    expect((await pairRows()).results.some((r) => r.a === "m1")).toBe(false);
+    const half = [...fake.google.values()].find((s) => s.marker?.endsWith(":m1"))!;
+    // 11 of the 12 occurrences differ from a fresh copy; unguarded, all 11 would be patched
+    expect(half.overrides.size).toBeLessThan(11);
+    expect([...fake.google.values()].filter((s) => s.marker?.endsWith(":m1"))).toHaveLength(1);
+
+    // With the filler gone the next run has the budget to finish m1: still one copy, now paired.
+    for (let i = 2; i <= 3; i++) fake.graph.delete(`m${i}`);
+    for (let i = 0; i < 3; i++) await run(profileId);
+    expect([...fake.google.values()].filter((s) => s.marker?.endsWith(":m1"))).toHaveLength(1);
+    expect((await pairRows()).results.filter((r) => r.a === "m1")).toHaveLength(1);
+    expect(fake.google.size).toBe(1);
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(fake.writes).toEqual([]);
   });
 });
