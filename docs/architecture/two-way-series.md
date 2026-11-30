@@ -26,16 +26,11 @@ Existing two-way profiles stay in occurrences mode until the user switches (ADR 
 
   ```ts
   interface SeriesBaseline {
-    master: {
-      subject: string;
-      free: boolean;
-      location?: string; // only when the profile copies locations
-      // Master start and end (its first occurrence) as time keys, same format as SyncedFields:
-      // "d:YYYY-MM-DD" for all-day, "t:<epoch ms>" otherwise.
-      start: string;
-      end: string;
-    };
-    rule: RecurrenceRule; // normalized rule from packages/core/src/recurrence.ts
+    // Master fields in the origin's view, exactly the two-way SyncedFields (subject, start, end,
+    // free, location when copied); start/end are the master's (first occurrence) time keys.
+    master: SyncedFields;
+    rule: RuleWithWeekStart; // the agreed rule (packages/core/src/recurrence.ts)
+    seen: { a: string; b: string }; // each side's rule as last read, canonical JSON
     timeZone: string | null; // the series' own zone
   }
   ```
@@ -89,8 +84,11 @@ Order inside a run: deletion decisions, series, single events, creations. Budget
      `mergePair`:
      - present on both sides: field merge, patch the side(s) that differ;
      - missing on one side only, present in the baseline: a cancellation; propagate it (delete the
-       other side's instance), except a protected meeting, whose copy is recreated, and except
-       when the surviving side changed since the baseline (edit beats delete);
+       other side's instance). If the other side edited that occurrence since the baseline, the
+       cancellation still wins and the lost edit is logged in `sync_conflicts` (owner decision
+       2026-11-30: a cancelled occurrence cannot be restored reliably, see Edge cases). A copy-side
+       cancellation of a protected series is not propagated; the copy stays cancelled and a note
+       is logged;
      - missing on both sides, or new on both sides after a rule change: update the table only, no
        provider writes.
    - Store the new series baseline and `content_hash` only after the whole pair is reconciled.
@@ -107,10 +105,26 @@ Order inside a run: deletion decisions, series, single events, creations. Budget
 
 ## Edge cases
 
-- **Provider behavior on rule changes.** How Graph and Google treat existing exceptions when a
-  series' rule changes must be checked in the official docs before implementation. The run does
-  not depend on it: it always re-lists instances after writing a master and reconciles what the
-  provider actually produced.
+- **Provider behavior on rule changes.** Checked 2026-11-30: neither the Graph nor the Google
+  Calendar docs say what happens to existing exceptions and cancelled occurrences when a series'
+  rule or start changes. The run does not depend on it: it always re-lists instances after writing
+  a master and reconciles what the provider actually produced. Behavior must still be checked
+  against real calendars before release.
+- **Rule write rejected.** Graph documents `ErrorOccurrenceCrossingBoundary` (400) for occurrences
+  that would cross adjacent ones. When a provider rejects a master write, the pair becomes
+  `series_unsupported` with the provider's message as reason (visible warning, occurrences mode
+  for that series) instead of failing every run.
+- **Cancelled occurrences are not restored.** The Graph docs describe no way to restore a cancelled
+  occurrence, so "edit beats delete" and "recreate protected meetings" apply to whole series and
+  single events only. At occurrence level the cancellation wins (logged), and a copy-side
+  cancellation of a protected series is not propagated (logged).
+- **Rule comparison.** Providers may normalize the same rule differently (for example the week
+  start). The baseline keeps, per side, the rule as last read (`seen.a`, `seen.b`); a side's rule
+  changed only if it differs from its own last-seen value. After writing a rule, that side's
+  master is read again to refresh its last-seen value.
+- **Existing profiles.** Two-way profiles ignored the `recurrence` option until now. Migration 0015
+  sets it to `occurrences` on every bidirectional profile, so shipping this never converts a
+  profile without the user switching and previewing.
 - **Rule becomes unsupported after an edit.**
   - On the origin side: the pair becomes `series_unsupported` with a warning; its instances are
     synchronized per occurrence (as in one-way).
