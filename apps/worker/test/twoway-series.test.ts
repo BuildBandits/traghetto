@@ -34,6 +34,7 @@ function fakes() {
   const reads: string[] = []; // GET master paths, to prove idle series are not re-read
   // Google keeps a deleted event as "cancelled": its id stays taken (POST 409) until it is restored.
   const tombstones = new Map<string, Series>();
+  const transactions = new Map<string, string>();
   const cancelGoogle = (id: string) => {
     tombstones.set(id, google.get(id)!);
     google.delete(id);
@@ -250,7 +251,13 @@ function fakes() {
     }
 
     if (req.method === "POST") {
+      // Graph discards a repeated transactionId and answers with the event it already made.
+      const tx = isGraph ? (body!.transactionId as string | undefined) : undefined;
+      if (tx && transactions.has(tx) && map.has(transactions.get(tx)!)) {
+        return Response.json({ id: transactions.get(tx) }, { status: 201 });
+      }
       const newId = isGraph ? `ms-${n++}` : (body!.id as string);
+      if (tx) transactions.set(tx, newId);
       const start = msOf(body!.start as { dateTime?: string })!;
       const props = body!.extendedProperties as { private?: Record<string, string> } | undefined;
       const sv = body!.singleValueExtendedProperties as { value: string }[] | undefined;
@@ -690,6 +697,59 @@ describe("two-way recurring series", () => {
     await run(profileId);
     expect(graphDeletes()).toEqual([]);
     expect(original.overrides.get(1)?.startMs).toBe(original.firstMs + DAY + 2 * 3_600_000);
+  });
+
+  it("a protected series occurrence moved out of the window on the copy gets no note until it is really cancelled", async () => {
+    fake.graph.set("m1", series("m1", { organizer: false }));
+    const { profileId, copy, original } = await synced(false);
+    const notes = () =>
+      env.DB.prepare("SELECT field FROM sync_conflicts WHERE field = 'cancelled'").all();
+    copy.overrides.set(1, { startMs: NOW + 100 * DAY }); // beyond the window end
+    fake.writes.length = 0;
+    await run(profileId);
+    expect((await notes()).results).toHaveLength(0);
+    expect((await occurrenceRows("m1")).results).toHaveLength(3);
+    expect((await occurrenceRows("m1")).results.every((r) => r.cancelled === 0)).toBe(true);
+
+    // Idle pairs are skipped by fingerprint: another edit makes this run look at the pair.
+    copy.overrides.set(1, { cancelled: true });
+    copy.overrides.set(2, { subject: "[W] Renamed stand-up" });
+    await run(profileId);
+    expect((await notes()).results).toHaveLength(1);
+    expect(fake.writes.filter((w) => w.host === "graph")).toEqual([]);
+    expect(original.overrides.get(1)).toBeUndefined();
+  });
+
+  it("a recreate cut short after the copy was created keeps the old pair, and later runs converge", async () => {
+    const ids = ["m1", "m9"]; // the filler spends the budget, so m9 (last) runs out mid-create
+    const heavy = new Map<number, Override>();
+    for (let i = 0; i < 9; i++) heavy.set(i, { subject: `Heavy ${i}` });
+    const exceptions = new Map<number, Override>();
+    for (let i = 0; i < 12; i++) exceptions.set(i, { subject: `[W] Moved ${i}` });
+    for (const id of ids)
+      fake.graph.set(id, series(id, { subject: id === "m9" ? "Target" : id, count: 12 }));
+    const { profileId } = await setup();
+    await run(profileId);
+    await run(profileId);
+    await run(profileId);
+    expect(fake.google.size).toBe(ids.length);
+    for (const c of fake.google.values()) {
+      c.subject = c.subject.replace("[W] ", "[W] Edited ");
+      c.overrides = new Map(c.marker?.endsWith(":m9") ? exceptions : heavy);
+    }
+    for (const id of ids) fake.graph.delete(id);
+    const oldRows = (await pairRows()).results;
+    expect((await run(profileId)).map((m) => m.trigger)).toContain("continuation");
+    const target = oldRows.find((r) => r.a === "m9")!;
+    expect((await pairRows()).results).toContainEqual(target);
+
+    for (let i = 0; i < 8; i++) await run(profileId);
+    expect([...fake.graph.values()].filter((s) => s.subject === "Edited Target")).toHaveLength(1);
+    expect(fake.google.size).toBe(ids.length);
+    expect((await pairRows()).results).toHaveLength(ids.length);
+    fake.writes.length = 0;
+    await run(profileId);
+    expect(fake.writes).toEqual([]);
   });
 
   it("a transient error on a master write leaves the pair intact for the retry", async () => {

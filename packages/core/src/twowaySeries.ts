@@ -212,6 +212,15 @@ export type OccurrenceAction =
   | { kind: "patch"; side: Side; id: string; merged: SyncedFields; originEvent: CalendarEvent }
   /** Propagate only once `verifyId` is confirmed gone on `verifySide` (null: nothing to check). */
   | { kind: "cancel"; side: Side; id: string; verifySide: Side; verifyId: string | null }
+  /** Record a cancellation note, no write, once `verifyId` is confirmed gone on `verifySide`. */
+  | {
+      kind: "settle";
+      aId: string;
+      bId: string;
+      conflict: SeriesConflict;
+      verifySide: Side;
+      verifyId: string | null;
+    }
   | { kind: "conflict"; aId: string; bId: string; conflict: SeriesConflict };
 
 /**
@@ -315,9 +324,11 @@ export function planOccurrences(
     if (missingSide === copySide && protectedSeries) {
       // The organizer's occurrence is never written; the copy stays cancelled.
       actions.push({
-        kind: "conflict",
+        kind: "settle",
         ...ids,
         conflict: { field: "cancelled", originValue: stateOf(present), otherValue: "cancelled" },
+        verifySide: missingSide,
+        verifyId: missingSide === "a" ? row.aId : row.bId,
       });
       out.push(keepPresent(row));
       continue;

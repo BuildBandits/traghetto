@@ -535,8 +535,10 @@ async function syncPair(
       shifted,
     );
   let occ = plan(new Set());
-  const cancels = occ.actions.flatMap((x) => (x.kind === "cancel" && x.verifyId ? [x] : []));
-  const writes = occ.actions.filter((x) => x.kind !== "conflict").length;
+  const cancels = occ.actions.flatMap((x) =>
+    (x.kind === "cancel" || x.kind === "settle") && x.verifyId ? [x] : [],
+  );
+  const writes = occ.actions.filter((x) => x.kind === "patch" || x.kind === "cancel").length;
   if (ctx.budget.left < writes + cancels.length + 1) {
     return { status: "pending", updated, deleted: 0 };
   }
@@ -569,7 +571,7 @@ async function syncPair(
   }
   await saveOccurrences(ctx, pair.aId, occ.rows);
   // After occurrence writes the fingerprints are stale: leave the hash empty, the next run stores it.
-  const hash = occ.actions.some((x) => x.kind !== "conflict")
+  const hash = occ.actions.some((x) => x.kind === "patch" || x.kind === "cancel")
     ? ""
     : `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`;
   await savePair(ctx, { ...pair, baseline: d.baseline, hash });
@@ -628,6 +630,7 @@ async function createPair(
   origin: Side = from,
   fallbackSubject?: string,
   recreateOf?: string,
+  saved?: { aId?: string },
 ): Promise<"created" | "skipped" | "pending"> {
   if (ctx.budget.left < CREATE_MIN) return "pending";
   const src = io(ctx, from);
@@ -651,7 +654,7 @@ async function createPair(
       ctx.window,
       writeOptions,
       ctx.budget,
-      { ...(oldId && { oldId }), attempt: String(ctx.now()) },
+      { ...(oldId && { oldId }), attempt: oldId ?? String(ctx.now()) },
     );
   let out = await copySeries(recreateOf);
   if (out.kind === "pending") return "pending";
@@ -716,6 +719,7 @@ async function createPair(
       : `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`,
   });
   await saveOccurrences(ctx, pair.aId, occ.rows);
+  if (saved) saved.aId = pair.aId;
   return "created";
 }
 
@@ -754,10 +758,10 @@ export async function applySeries(
         r.pending++; // 1 list + createPair; the pair stays untouched
         continue;
       }
-      await dropPair(ctx, d.pair.aId);
       const instances = (
         await io(ctx, d.survivor).write.listInstances(d.series.master.id, ctx.window)
       ).map((e) => asSideEvent(e, ctx.profileId));
+      const saved: { aId?: string } = {};
       const made = await createPair(
         ctx,
         d.survivor,
@@ -766,9 +770,14 @@ export async function applySeries(
         d.pair.origin,
         d.pair.baseline?.master.subject,
         d.survivor === "a" ? d.pair.bId : d.pair.aId,
+        saved,
       );
       if (made === "pending") r.pending++;
-      else if (made === "created") r.created++;
+      else if (made === "created") {
+        r.created++;
+        // The rebuilt pair is saved already: drop the old row only when its key changed.
+        if (saved.aId && saved.aId !== d.pair.aId) await dropPair(ctx, d.pair.aId);
+      }
     }
   }
   for (const item of plan.adopt) {

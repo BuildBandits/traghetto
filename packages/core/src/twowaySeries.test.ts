@@ -240,6 +240,20 @@ describe("planOccurrences", () => {
     expect(r.rows).toContainEqual(rows[0]);
   });
 
+  it("with noCancels a protected series row missing on the copy stays unchanged, no note", () => {
+    const r = planOccurrences(
+      "a",
+      rows,
+      [inst("a1", 1), inst("a2", 2)],
+      [copyInst("b2", 2)],
+      options,
+      true,
+      true,
+    );
+    expect(r.actions).toEqual([]);
+    expect(r.rows).toContainEqual(rows[0]);
+  });
+
   it("cancellation beats an edit on the other side and logs the lost edit", () => {
     const r = planOccurrences(
       "a",
@@ -261,7 +275,7 @@ describe("planOccurrences", () => {
       options,
       true,
     );
-    expect(r.actions.map((x) => x.kind)).toEqual(["conflict"]);
+    expect(r.actions).toMatchObject([{ kind: "settle", verifySide: "b", verifyId: "b1" }]);
     const again = planOccurrences(
       "a",
       r.rows,
