@@ -1,0 +1,638 @@
+import {
+  type CalendarEvent,
+  type CopyEvent,
+  type CopyOptions,
+  changedSinceBaseline,
+  type EventTime,
+  initialSeriesBaseline,
+  isUnsupported,
+  mergeSeries,
+  occurrenceKey,
+  type OccurrenceRow,
+  planOccurrences,
+  ProviderError,
+  ruleKey,
+  type SeriesBaseline,
+  type SeriesConflict,
+  type SeriesSide,
+  type Side,
+  type SideEvent,
+  sideFields,
+  syncedFields,
+  type TwoWayMapping,
+} from "@calendarbridge/core";
+import { sha256Hex } from "@calendarbridge/security";
+import type { DestAdapter, SeriesMaster, SourceAdapter } from "./adapters";
+import type { Budget } from "./engine";
+import { syncSeries } from "./series";
+
+/** Two-way recurring series: I/O around the pure planning in core (docs/architecture/two-way-series.md). */
+
+export interface SideIO {
+  read: SourceAdapter;
+  write: DestAdapter;
+}
+
+export interface SeriesContext {
+  env: Env;
+  profileId: string;
+  userId: string;
+  options: CopyOptions;
+  window: { timeMin: string; timeMax: string };
+  a: SideIO;
+  b: SideIO;
+  budget: Budget;
+  now: () => number;
+}
+
+export interface SeriesPair {
+  aId: string;
+  bId: string;
+  origin: Side;
+  kind: "series" | "series_unsupported";
+  baseline: SeriesBaseline | null;
+  hash: string;
+}
+
+export interface SeriesPlan {
+  singlesA: SideEvent[];
+  singlesB: SideEvent[];
+  /** Instance ids handled by the series path: their per-event mappings stay out of planTwoWay. */
+  seriesInstanceIds: Set<string>;
+  sync: { pair: SeriesPair; aInst: SideEvent[]; bInst: SideEvent[] }[];
+  create: { from: Side; series: SeriesMaster; instances: SideEvent[]; replaces: TwoWayMapping[] }[];
+  missing: SeriesPair[];
+  unsupported: { from: Side; masterId: string; reason: string }[];
+  obsolete: SeriesPair[];
+  pending: number;
+}
+
+export type MissingDecision =
+  | { kind: "drop"; pair: SeriesPair }
+  | { kind: "delete"; pair: SeriesPair; side: Side; id: string }
+  | { kind: "recreate"; pair: SeriesPair; survivor: Side; series: SeriesMaster };
+
+export type ConflictWriter = (
+  aId: string,
+  bId: string,
+  origin: Side,
+  c: SeriesConflict,
+) => Promise<void>;
+
+/** Row key of a series first seen on B whose rule cannot be converted (no A master exists). */
+const unsupportedBKey = (bMasterId: string) => `unsupported:b:${bMasterId}`;
+const other = (s: Side): Side => (s === "a" ? "b" : "a");
+const io = (ctx: SeriesContext, s: Side) => (s === "a" ? ctx.a : ctx.b);
+
+const toSide = (s: SeriesMaster): SeriesSide => ({
+  master: s.master,
+  rule: s.rule,
+  ...(s.timeZone && { timeZone: s.timeZone }),
+  protectedMeeting: s.master.protectedMeeting === true,
+});
+
+const asSideEvent = (e: CalendarEvent, profileId: string): SideEvent => ({
+  event: e,
+  protectedMeeting: e.protectedMeeting === true,
+  isCopy: e.copyOf === profileId,
+});
+
+async function fingerprint(instances: SideEvent[], options: CopyOptions): Promise<string> {
+  const rows = instances
+    .map((e) => [occurrenceKey(e.event), syncedFields(e.event, options)] as const)
+    .sort((x, y) => x[0].localeCompare(y[0]));
+  return sha256Hex(JSON.stringify(rows));
+}
+
+function groupBySeries(events: SideEvent[]) {
+  const groups = new Map<string, SideEvent[]>();
+  const singles: SideEvent[] = [];
+  for (const e of events) {
+    const id = e.event.seriesId;
+    if (id) groups.set(id, [...(groups.get(id) ?? []), e]);
+    else singles.push(e);
+  }
+  return { groups, singles };
+}
+
+export async function loadSeriesPairs(env: Env, profileId: string): Promise<SeriesPair[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT source_event_id, dest_event_id, origin, baseline, content_hash, kind FROM event_mappings
+      WHERE profile_id = ? AND status = 'active' AND kind IN ('series', 'series_unsupported')`,
+  )
+    .bind(profileId)
+    .all<{
+      source_event_id: string;
+      dest_event_id: string;
+      origin: Side | null;
+      baseline: string | null;
+      content_hash: string;
+      kind: "series" | "series_unsupported";
+    }>();
+  return results.map((r) => ({
+    aId: r.source_event_id,
+    bId: r.dest_event_id,
+    origin: r.origin ?? "a",
+    kind: r.kind,
+    baseline: r.baseline ? (JSON.parse(r.baseline) as SeriesBaseline) : null,
+    hash: r.content_hash,
+  }));
+}
+
+async function savePair(ctx: SeriesContext, p: SeriesPair) {
+  await ctx.env.DB.prepare(
+    `INSERT INTO event_mappings (profile_id, source_event_id, dest_event_id, content_hash, source_start,
+       status, origin, baseline, kind, created_at, updated_at)
+     VALUES (?1, ?2, ?3, ?4, '', 'active', ?5, ?6, ?7, ?8, ?8)
+     ON CONFLICT (profile_id, source_event_id) DO UPDATE SET dest_event_id = excluded.dest_event_id,
+       content_hash = excluded.content_hash, origin = excluded.origin, baseline = excluded.baseline,
+       kind = excluded.kind, status = 'active', updated_at = excluded.updated_at`,
+  )
+    .bind(
+      ctx.profileId,
+      p.aId,
+      p.bId,
+      p.hash,
+      p.origin,
+      p.baseline ? JSON.stringify(p.baseline) : null,
+      p.kind,
+      ctx.now(),
+    )
+    .run();
+}
+
+async function dropPair(ctx: SeriesContext, aId: string) {
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare(
+      "DELETE FROM event_mappings WHERE profile_id = ? AND source_event_id = ?",
+    ).bind(ctx.profileId, aId),
+    ctx.env.DB.prepare(
+      "DELETE FROM series_occurrences WHERE profile_id = ? AND a_master_id = ?",
+    ).bind(ctx.profileId, aId),
+  ]);
+}
+
+async function loadOccurrences(ctx: SeriesContext, aMasterId: string): Promise<OccurrenceRow[]> {
+  const { results } = await ctx.env.DB.prepare(
+    `SELECT original_start, a_event_id, b_event_id, baseline, cancelled FROM series_occurrences
+      WHERE profile_id = ? AND a_master_id = ?`,
+  )
+    .bind(ctx.profileId, aMasterId)
+    .all<{
+      original_start: string;
+      a_event_id: string | null;
+      b_event_id: string | null;
+      baseline: string;
+      cancelled: number;
+    }>();
+  return results.map((r) => ({
+    originalStart: r.original_start,
+    aId: r.a_event_id,
+    bId: r.b_event_id,
+    baseline: JSON.parse(r.baseline),
+    cancelled: r.cancelled === 1,
+  }));
+}
+
+async function saveOccurrences(ctx: SeriesContext, aMasterId: string, rows: OccurrenceRow[]) {
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare(
+      "DELETE FROM series_occurrences WHERE profile_id = ? AND a_master_id = ?",
+    ).bind(ctx.profileId, aMasterId),
+    ...rows.map((r) =>
+      ctx.env.DB.prepare(
+        `INSERT INTO series_occurrences (profile_id, a_master_id, original_start, a_event_id, b_event_id, baseline, cancelled, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        ctx.profileId,
+        aMasterId,
+        r.originalStart,
+        r.aId,
+        r.bId,
+        JSON.stringify(r.baseline),
+        r.cancelled ? 1 : 0,
+        ctx.now(),
+      ),
+    ),
+  ]);
+}
+
+/** Read-only: which series to sync, create, check or dissolve. Reads masters of unpaired series. */
+export async function planSeries(
+  ctx: SeriesContext,
+  aEvents: SideEvent[],
+  bEvents: SideEvent[],
+  pairs: SeriesPair[],
+  eventMappings: TwoWayMapping[],
+  seriesMode: boolean,
+): Promise<SeriesPlan> {
+  const plan: SeriesPlan = {
+    singlesA: [],
+    singlesB: [],
+    seriesInstanceIds: new Set(),
+    sync: [],
+    create: [],
+    missing: [],
+    unsupported: [],
+    obsolete: [],
+    pending: 0,
+  };
+  if (!seriesMode) {
+    // Occurrences mode: dissolve series pairs; skip their copies' instances in this run.
+    plan.obsolete = pairs.filter((p) => p.kind === "series");
+    const copyMasters = new Set(plan.obsolete.map((p) => (p.origin === "a" ? p.bId : p.aId)));
+    const keep = (e: SideEvent) => !e.event.seriesId || !copyMasters.has(e.event.seriesId);
+    plan.singlesA = aEvents.filter(keep);
+    plan.singlesB = bEvents.filter(keep);
+    return plan;
+  }
+
+  const gA = groupBySeries(aEvents);
+  const gB = groupBySeries(bEvents);
+  const series = pairs.filter((p) => p.kind === "series");
+  const pairedA = new Set(series.map((p) => p.aId));
+  const pairedB = new Set(series.map((p) => p.bId));
+  const unsupportedA = new Set(
+    pairs.filter((p) => p.kind === "series_unsupported").map((p) => p.aId),
+  );
+  const unsupportedB = new Set(
+    pairs
+      .filter((p) => p.kind === "series_unsupported" && p.aId.startsWith("unsupported:b:"))
+      .map((p) => p.bId),
+  );
+  plan.singlesA = [...gA.singles];
+  plan.singlesB = [...gB.singles];
+  const claim = (list: SideEvent[]) => list.forEach((e) => plan.seriesInstanceIds.add(e.event.id));
+
+  for (const p of series) {
+    const aInst = gA.groups.get(p.aId);
+    const bInst = gB.groups.get(p.bId);
+    if (aInst) claim(aInst);
+    if (bInst) claim(bInst);
+    if (!aInst || !bInst) {
+      plan.missing.push(p);
+      continue;
+    }
+    const hash = `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`;
+    if (hash !== p.hash) plan.sync.push({ pair: p, aInst, bInst });
+  }
+
+  for (const [from, groups, paired, unsupported, singles] of [
+    ["a", gA.groups, pairedA, unsupportedA, plan.singlesA],
+    ["b", gB.groups, pairedB, unsupportedB, plan.singlesB],
+  ] as const) {
+    for (const [masterId, instances] of groups) {
+      if (paired.has(masterId)) continue;
+      if (unsupported.has(masterId)) {
+        singles.push(...instances);
+        continue;
+      }
+      claim(instances);
+      if (ctx.budget.left < 6) {
+        plan.pending++;
+        continue;
+      }
+      const s = await io(ctx, from).read.getSeries(masterId);
+      if (!s || s.master.copyOf === ctx.profileId) continue; // gone, or an orphan copy of ours
+      if (isUnsupported(s.rule)) {
+        plan.unsupported.push({ from, masterId, reason: s.rule.unsupported });
+        instances.forEach((e) => plan.seriesInstanceIds.delete(e.event.id));
+        singles.push(...instances);
+        continue;
+      }
+      const ids = new Set(instances.map((e) => e.event.id));
+      plan.create.push({
+        from,
+        series: s,
+        instances,
+        replaces: eventMappings.filter((m) => ids.has(from === "a" ? m.aId : m.bId)),
+      });
+    }
+  }
+  return plan;
+}
+
+/** Reads the masters of pairs missing from a scan and decides what happens to them. */
+export async function decideMissing(
+  ctx: SeriesContext,
+  plan: SeriesPlan,
+): Promise<{ decisions: MissingDecision[]; pending: number }> {
+  const decisions: MissingDecision[] = [];
+  let pending = 0;
+  for (const pair of plan.missing) {
+    if (ctx.budget.left < 4) {
+      pending++;
+      continue;
+    }
+    const sA = await ctx.a.read.getSeries(pair.aId);
+    const sB = await ctx.b.read.getSeries(pair.bId);
+    if (!sA && !sB) {
+      decisions.push({ kind: "drop", pair });
+      continue;
+    }
+    if (sA && sB) continue; // both exist: out of the window for now
+    const survivor: Side = sA ? "a" : "b";
+    const s = (sA ?? sB)!;
+    const base = pair.baseline!;
+    const mapping: TwoWayMapping = {
+      aId: pair.aId,
+      bId: pair.bId,
+      origin: pair.origin,
+      baseline: base.master,
+    };
+    const ruleChanged = !isUnsupported(s.rule) && ruleKey(s.rule) !== base.seen[survivor];
+    if (
+      s.master.protectedMeeting ||
+      ruleChanged ||
+      changedSinceBaseline(mapping, survivor, s.master, ctx.options)
+    ) {
+      decisions.push({ kind: "recreate", pair, survivor, series: s });
+    } else {
+      decisions.push({ kind: "delete", pair, side: survivor, id: s.master.id });
+    }
+  }
+  return { decisions, pending };
+}
+
+/** Deletions this run would make through the series path, for the bulk-delete guard. */
+export function seriesDeleteCount(plan: SeriesPlan, decisions: MissingDecision[]): number {
+  return (
+    plan.obsolete.length +
+    decisions.filter((d) => d.kind === "delete").length +
+    plan.create.reduce((n, c) => n + c.replaces.length, 0)
+  );
+}
+
+function inZone(t: EventTime, zone: string | undefined): EventTime {
+  return t.kind === "dateTime" && zone ? { ...t, timeZone: zone } : t;
+}
+
+/** Master fields for one side; start/end only when they change or a rule is written. */
+function masterFields(
+  base: SeriesBaseline,
+  side: Side,
+  origin: Side,
+  current: CalendarEvent,
+  originMaster: CalendarEvent,
+  withRule: boolean,
+  options: CopyOptions,
+): Partial<CopyEvent> {
+  const f = sideFields(base.master, side === origin, originMaster, options);
+  const cur = syncedFields(current, options);
+  const zone = base.timeZone ?? options.timeZone;
+  const out: Partial<CopyEvent> = {
+    subject: f.subject!,
+    free: f.free!,
+    ...(f.location !== undefined && { location: f.location }),
+  };
+  if (withRule || cur.start !== base.master.start || cur.end !== base.master.end) {
+    out.start = inZone(f.start!, zone);
+    out.end = inZone(f.end!, zone);
+  }
+  if (withRule) out.recurrence = base.rule;
+  return out;
+}
+
+/** Turns a pair into series_unsupported: removes the copy series; instances go per occurrence. */
+async function markUnsupported(ctx: SeriesContext, pair: SeriesPair, reason: string) {
+  const copySide = other(pair.origin);
+  await io(ctx, copySide).write.delete(copySide === "a" ? pair.aId : pair.bId);
+  await dropPair(ctx, pair.aId);
+  const originId = pair.origin === "a" ? pair.aId : pair.bId;
+  await savePair(ctx, {
+    aId: pair.origin === "a" ? originId : unsupportedBKey(originId),
+    bId: pair.origin === "a" ? "" : originId,
+    origin: pair.origin,
+    kind: "series_unsupported",
+    baseline: null,
+    hash: "",
+  });
+  console.log(JSON.stringify({ event: "series_unsupported", reason }));
+}
+
+async function syncPair(
+  ctx: SeriesContext,
+  item: SeriesPlan["sync"][number],
+  recordConflict: ConflictWriter,
+): Promise<{ status: "done" | "pending" | "skip"; updated: number; deleted: number }> {
+  const none = { updated: 0, deleted: 0 };
+  if (ctx.budget.left < 8) return { status: "pending", ...none };
+  const { pair } = item;
+  const sA = await ctx.a.read.getSeries(pair.aId);
+  const sB = await ctx.b.read.getSeries(pair.bId);
+  if (!sA || !sB) return { status: "skip", ...none }; // the next run's missing check decides
+  const d = mergeSeries(pair.origin, pair.baseline!, toSide(sA), toSide(sB), ctx.options);
+  if (d.kind === "unsupported") {
+    await markUnsupported(ctx, pair, d.reason);
+    return { status: "done", ...none };
+  }
+  const originMaster = pair.origin === "a" ? sA.master : sB.master;
+  let updated = 0;
+  for (const [side, w, current] of [
+    ["a", d.writeA, sA.master],
+    ["b", d.writeB, sB.master],
+  ] as const) {
+    if (!w.master && !w.rule) continue;
+    const id = side === "a" ? pair.aId : pair.bId;
+    try {
+      await io(ctx, side).write.patchFields(
+        id,
+        masterFields(d.baseline, side, pair.origin, current, originMaster, w.rule, ctx.options),
+      );
+    } catch (err) {
+      if (!(err instanceof ProviderError)) throw err;
+      await markUnsupported(ctx, pair, `master write rejected: ${err.message}`);
+      return { status: "done", ...none };
+    }
+    if (w.rule) {
+      const fresh = await io(ctx, side).read.getSeries(id);
+      if (fresh && !isUnsupported(fresh.rule)) d.baseline.seen[side] = ruleKey(fresh.rule);
+    }
+    updated = 1;
+  }
+  for (const c of d.conflicts) await recordConflict(pair.aId, pair.bId, pair.origin, c);
+  // The new master baseline is stored now, so an interrupted run never re-merges the rule.
+  await savePair(ctx, { ...pair, baseline: d.baseline });
+
+  const relist = async (side: Side, id: string, scanned: SideEvent[], written: boolean) =>
+    written
+      ? (await io(ctx, side).write.listInstances(id, ctx.window)).map((e) =>
+          asSideEvent(e, ctx.profileId),
+        )
+      : scanned;
+  const aInst = await relist("a", pair.aId, item.aInst, d.writeA.master || d.writeA.rule);
+  const bInst = await relist("b", pair.bId, item.bInst, d.writeB.master || d.writeB.rule);
+  const occ = planOccurrences(
+    pair.origin,
+    await loadOccurrences(ctx, pair.aId),
+    aInst,
+    bInst,
+    ctx.options,
+    originMaster.protectedMeeting === true,
+  );
+  const writes = occ.actions.filter((x) => x.kind !== "conflict").length;
+  if (ctx.budget.left < writes + 1) return { status: "pending", updated, deleted: 0 };
+  let deleted = 0;
+  for (const act of occ.actions) {
+    if (act.kind === "patch") {
+      await io(ctx, act.side).write.patchFields(
+        act.id,
+        sideFields(act.merged, act.side === pair.origin, act.originEvent, ctx.options),
+      );
+      updated = 1;
+    } else if (act.kind === "cancel") {
+      await io(ctx, act.side).write.delete(act.id);
+      deleted++;
+    } else {
+      await recordConflict(act.aId, act.bId, pair.origin, act.conflict);
+    }
+  }
+  await saveOccurrences(ctx, pair.aId, occ.rows);
+  // After occurrence writes the fingerprints are stale: leave the hash empty, the next run stores it.
+  const hash =
+    writes > 0
+      ? ""
+      : `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`;
+  await savePair(ctx, { ...pair, baseline: d.baseline, hash });
+  return { status: "done", updated, deleted };
+}
+
+/** Creates the copy series on the other side, then baselines the pair and its occurrences. */
+async function createPair(
+  ctx: SeriesContext,
+  from: Side,
+  series: SeriesMaster,
+  instances: SideEvent[],
+): Promise<"done" | "pending"> {
+  if (ctx.budget.left < 8) return "pending";
+  const src = io(ctx, from);
+  const dst = io(ctx, other(from));
+  const out = await syncSeries(
+    { masterId: series.master.id, instances: instances.map((e) => e.event), hash: "" },
+    undefined,
+    { ...src.read, getSeries: async () => series },
+    dst.write,
+    ctx.window,
+    ctx.options,
+  );
+  if (out.kind !== "series") {
+    if (out.kind === "series_unsupported") {
+      await savePair(ctx, {
+        aId: from === "a" ? series.master.id : unsupportedBKey(series.master.id),
+        bId: from === "a" ? "" : series.master.id,
+        origin: from,
+        kind: "series_unsupported",
+        baseline: null,
+        hash: "",
+      });
+    }
+    return "done";
+  }
+  const copy = await dst.read.getSeries(out.destId);
+  if (!copy) return "done";
+  const copyInst = (await dst.write.listInstances(out.destId, ctx.window)).map((e) =>
+    asSideEvent(e, ctx.profileId),
+  );
+  const [aS, bS] = from === "a" ? [series, copy] : [copy, series];
+  const [aInst, bInst] = from === "a" ? [instances, copyInst] : [copyInst, instances];
+  const baseline = initialSeriesBaseline(from, toSide(aS), toSide(bS), ctx.options);
+  const occ = planOccurrences(
+    from,
+    [],
+    aInst,
+    bInst,
+    ctx.options,
+    series.master.protectedMeeting === true,
+  );
+  const pair: SeriesPair = {
+    aId: aS.master.id,
+    bId: bS.master.id,
+    origin: from,
+    kind: "series",
+    baseline,
+    hash: "",
+  };
+  await savePair(ctx, {
+    ...pair,
+    hash: `${await fingerprint(aInst, ctx.options)}|${await fingerprint(bInst, ctx.options)}`,
+  });
+  await saveOccurrences(ctx, pair.aId, occ.rows);
+  return "done";
+}
+
+/** Executes the series part of a run, after the bulk-delete guard passed. */
+export async function applySeries(
+  ctx: SeriesContext,
+  plan: SeriesPlan,
+  decisions: MissingDecision[],
+  recordConflict: ConflictWriter,
+): Promise<{ created: number; updated: number; deleted: number; pending: number }> {
+  const r = { created: 0, updated: 0, deleted: 0, pending: plan.pending };
+  for (const p of plan.obsolete) {
+    if (ctx.budget.left < 3) {
+      r.pending++;
+      continue;
+    }
+    const copySide = other(p.origin);
+    await io(ctx, copySide).write.delete(copySide === "a" ? p.aId : p.bId);
+    await dropPair(ctx, p.aId);
+    r.deleted++;
+  }
+  for (const d of decisions) {
+    if (ctx.budget.left < 8) {
+      r.pending++;
+      continue;
+    }
+    if (d.kind === "drop") {
+      await dropPair(ctx, d.pair.aId);
+    } else if (d.kind === "delete") {
+      await io(ctx, d.side).write.delete(d.id);
+      await dropPair(ctx, d.pair.aId);
+      r.deleted++;
+    } else {
+      // Edit beats delete (whole series): rebuild the deleted side from the survivor.
+      await dropPair(ctx, d.pair.aId);
+      const instances = (
+        await io(ctx, d.survivor).write.listInstances(d.series.master.id, ctx.window)
+      ).map((e) => asSideEvent(e, ctx.profileId));
+      if ((await createPair(ctx, d.survivor, d.series, instances)) === "pending") r.pending++;
+      else r.created++;
+    }
+  }
+  for (const item of plan.sync) {
+    const s = await syncPair(ctx, item, recordConflict);
+    if (s.status === "pending") r.pending++;
+    r.updated += s.updated;
+    r.deleted += s.deleted;
+  }
+  for (const c of plan.create) {
+    if (ctx.budget.left < 8 + c.replaces.length) {
+      r.pending++;
+      continue;
+    }
+    // Switching from occurrences: the per-occurrence copies are replaced by the series.
+    for (const m of c.replaces) {
+      await io(ctx, other(c.from)).write.delete(c.from === "a" ? m.bId : m.aId);
+      await ctx.env.DB.prepare(
+        "DELETE FROM event_mappings WHERE profile_id = ? AND source_event_id = ?",
+      )
+        .bind(ctx.profileId, m.aId)
+        .run();
+      r.deleted++;
+    }
+    if ((await createPair(ctx, c.from, c.series, c.instances)) === "pending") r.pending++;
+    else r.created++;
+  }
+  for (const u of plan.unsupported) {
+    await savePair(ctx, {
+      aId: u.from === "a" ? u.masterId : unsupportedBKey(u.masterId),
+      bId: u.from === "a" ? "" : u.masterId,
+      origin: u.from,
+      kind: "series_unsupported",
+      baseline: null,
+      hash: "",
+    });
+    console.log(JSON.stringify({ event: "series_unsupported", reason: u.reason }));
+  }
+  return r;
+}

@@ -443,6 +443,8 @@ export const en = {
       end: "End",
       free: "Free/busy",
       location: "Location",
+      rule: "Recurrence",
+      cancelled: "Cancelled occurrence",
     },
     resolution: { origin_wins: "resolved automatically", pending: "needs your decision" },
   },

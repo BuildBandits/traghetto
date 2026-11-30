@@ -451,6 +451,8 @@ export const it: Strings = {
       end: "Fine",
       free: "Libero/occupato",
       location: "Luogo",
+      rule: "Ricorrenza",
+      cancelled: "Occorrenza annullata",
     },
     resolution: { origin_wins: "risolto automaticamente", pending: "richiede una tua decisione" },
   },

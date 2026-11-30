@@ -19,7 +19,7 @@ import {
 import type { TwoWayPreview } from "@calendarbridge/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
-import { type DestAdapter, destAdapter, type SourceAdapter, sourceAdapter } from "./adapters";
+import { destAdapter, sourceAdapter } from "./adapters";
 import {
   Budget,
   CALL_BUDGET,
@@ -31,12 +31,16 @@ import {
   type RunResult,
   syncWindow,
 } from "./engine";
-
-/** One side of a two-way profile: read and write access to its calendar. */
-interface SideIO {
-  read: SourceAdapter;
-  write: DestAdapter;
-}
+import {
+  applySeries,
+  type ConflictWriter,
+  decideMissing,
+  loadSeriesPairs,
+  planSeries,
+  type SeriesContext,
+  seriesDeleteCount,
+  type SideIO,
+} from "./twowaySeries";
 
 interface Loaded {
   options: CopyOptions;
@@ -129,7 +133,7 @@ async function load(env: Env, deps: Deps, profile: ProfileRow, budget: Budget): 
 
   const { results } = await env.DB.prepare(
     `SELECT source_event_id, dest_event_id, origin, baseline FROM event_mappings
-      WHERE profile_id = ? AND status = 'active'`,
+      WHERE profile_id = ? AND status = 'active' AND kind = 'event'`,
   )
     .bind(profile.id)
     .all<{
@@ -159,6 +163,29 @@ async function load(env: Env, deps: Deps, profile: ProfileRow, budget: Budget): 
   return { options, window, a, b, aEvents, bEvents, mappings, converted };
 }
 
+function conflictWriter(env: Env, profile: ProfileRow, now: () => number): ConflictWriter {
+  return (aId, bId, origin, c) =>
+    env.DB.prepare(
+      `INSERT INTO sync_conflicts (id, profile_id, user_id, a_event_id, b_event_id, origin, field,
+         origin_value, other_value, resolution, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'origin_wins', ?)`,
+    )
+      .bind(
+        randomId(),
+        profile.id,
+        profile.user_id,
+        aId,
+        bId,
+        origin,
+        c.field,
+        JSON.stringify(c.originValue),
+        JSON.stringify(c.otherValue),
+        now(),
+      )
+      .run()
+      .then(() => undefined);
+}
+
 const sample = (events: CalendarEvent[]) =>
   events
     .slice()
@@ -180,7 +207,29 @@ export async function previewTwoWay(
   profile: ProfileRow,
 ): Promise<TwoWayPreview> {
   const loaded = await load(env, deps, profile, new Budget(Number.MAX_SAFE_INTEGER));
-  const plan = planTwoWay(loaded.aEvents, loaded.bEvents, loaded.mappings, loaded.options);
+  const ctx: SeriesContext = {
+    env,
+    profileId: profile.id,
+    userId: profile.user_id,
+    options: loaded.options,
+    window: loaded.window,
+    a: loaded.a,
+    b: loaded.b,
+    budget: new Budget(Number.MAX_SAFE_INTEGER),
+    now: () => deps.now(),
+  };
+  const sPlan = await planSeries(
+    ctx,
+    loaded.aEvents,
+    loaded.bEvents,
+    await loadSeriesPairs(env, profile.id),
+    loaded.mappings,
+    loaded.options.recurrence === "series",
+  );
+  const mappings = loaded.mappings.filter(
+    (m) => !sPlan.seriesInstanceIds.has(m.aId) && !sPlan.seriesInstanceIds.has(m.bId),
+  );
+  const plan = planTwoWay(sPlan.singlesA, sPlan.singlesB, mappings, loaded.options);
   await env.DB.prepare("UPDATE sync_profiles SET previewed_at = ?, updated_at = ? WHERE id = ?")
     .bind(deps.now(), deps.now(), profile.id)
     .run();
@@ -193,6 +242,9 @@ export async function previewTwoWay(
     unchanged: plan.unchanged,
     sampleOnA: sample(plan.createOnA),
     sampleOnB: sample(plan.createOnB),
+    ...(loaded.options.recurrence === "series" && {
+      series: { create: sPlan.create.length, update: sPlan.sync.length },
+    }),
   };
 }
 
@@ -209,10 +261,34 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
     calls: 0,
   };
   const loaded = await load(env, deps, profile, budget);
-  const { options, window, a, b, mappings } = loaded;
-  const plan = planTwoWay(loaded.aEvents, loaded.bEvents, mappings, options);
-  const aById = new Map(loaded.aEvents.map((e) => [e.event.id, e]));
-  const bById = new Map(loaded.bEvents.map((e) => [e.event.id, e]));
+  const { options, window, a, b } = loaded;
+  const recordConflict = conflictWriter(env, profile, now);
+  const ctx: SeriesContext = {
+    env,
+    profileId: profile.id,
+    userId: profile.user_id,
+    options,
+    window,
+    a,
+    b,
+    budget,
+    now,
+  };
+  const pairs = await loadSeriesPairs(env, profile.id);
+  const sPlan = await planSeries(
+    ctx,
+    loaded.aEvents,
+    loaded.bEvents,
+    pairs,
+    loaded.mappings,
+    options.recurrence === "series",
+  );
+  const mappings = loaded.mappings.filter(
+    (m) => !sPlan.seriesInstanceIds.has(m.aId) && !sPlan.seriesInstanceIds.has(m.bId),
+  );
+  const plan = planTwoWay(sPlan.singlesA, sPlan.singlesB, mappings, options);
+  const aById = new Map(sPlan.singlesA.map((e) => [e.event.id, e]));
+  const bById = new Map(sPlan.singlesB.map((e) => [e.event.id, e]));
 
   const saveMapping = (
     aId: string,
@@ -279,9 +355,15 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
     }
   }
 
+  const missing = await decideMissing(ctx, sPlan);
+  pending += missing.pending;
+
   const deletes = decisions.filter((d) => d.kind === "delete");
   if (
-    exceedsDeleteThreshold(deletes.length, mappings.length) &&
+    exceedsDeleteThreshold(
+      deletes.length + seriesDeleteCount(sPlan, missing.decisions),
+      mappings.length + pairs.length,
+    ) &&
     profile.health_reason !== "bulk_delete_confirmed"
   ) {
     await env.DB.prepare(
@@ -325,6 +407,12 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
     }
   }
 
+  const s = await applySeries(ctx, sPlan, missing.decisions, recordConflict);
+  result.created += s.created;
+  result.updated += s.updated;
+  result.deleted += s.deleted;
+  pending += s.pending;
+
   // 2. Field updates (three-way merge already decided in the planner).
   for (const u of plan.updates) {
     if (budget.left < 3) {
@@ -347,24 +435,7 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
       );
     }
     for (const c of u.conflicts) {
-      await env.DB.prepare(
-        `INSERT INTO sync_conflicts (id, profile_id, user_id, a_event_id, b_event_id, origin, field,
-           origin_value, other_value, resolution, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'origin_wins', ?)`,
-      )
-        .bind(
-          randomId(),
-          profile.id,
-          profile.user_id,
-          u.mapping.aId,
-          u.mapping.bId,
-          u.mapping.origin,
-          c.field,
-          JSON.stringify(c.originValue),
-          JSON.stringify(c.otherValue),
-          now(),
-        )
-        .run();
+      await recordConflict(u.mapping.aId, u.mapping.bId, u.mapping.origin, c);
     }
     await saveMapping(u.mapping.aId, u.mapping.bId, u.mapping.origin, u.merged, "");
     result.updated++;
