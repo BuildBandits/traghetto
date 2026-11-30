@@ -24,7 +24,8 @@ import { issueRecoveryCodes } from "./mfa";
 
 /** Holds only the random id of a passkey ceremony in progress. */
 const CEREMONY_COOKIE = "__Host-cb_webauthn";
-export const webauthn = () => import("@simplewebauthn/server");
+// A separate Worker module (see wrangler.jsonc), so cold starts that never use passkeys skip it.
+export const webauthn = () => import("./vendor/webauthn.js");
 
 export const rpId = (c: AppContext) => new URL(appOrigin(c)).hostname;
 

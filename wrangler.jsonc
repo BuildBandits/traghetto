@@ -8,6 +8,11 @@
   "compatibility_date": "2026-11-01",
   // Smaller bundle = less code to parse on every cold start (Free plan CPU budget).
   "minify": true,
+  // Passkey library ships as its own module, loaded only when a passkey route imports it, so the
+  // main bundle stays small. Built by apps/worker/scripts/vendor-webauthn.mjs on postinstall.
+  // "**/" lets one glob match both the discovered path (vendor/x.js) and the import (./vendor/x.js).
+  "find_additional_modules": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/vendor/*.js"] }],
   "observability": { "enabled": true },
   "assets": {
     "directory": "apps/web/dist",

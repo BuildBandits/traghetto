@@ -6,3 +6,4 @@ docs/private
 playwright-report
 test-results
 dist-worker
+apps/worker/src/vendor
