@@ -445,7 +445,7 @@ export const en = {
       free: "Free/busy",
       location: "Location",
       rule: "Recurrence",
-      cancelled: "Occurrence",
+      cancelled: "Cancelled occurrence",
     },
     resolution: { origin_wins: "resolved automatically", pending: "needs your decision" },
   },
