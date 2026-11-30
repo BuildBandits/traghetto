@@ -519,12 +519,18 @@ export async function patchGoogleFields(
   id: string,
   fields: Partial<CopyEvent>,
 ): Promise<CopyWriteResult> {
+  if (fields.recurrence && !fields.start) {
+    throw new ProviderError("unexpected_error", "A series rule needs the master's start");
+  }
   const body: Record<string, unknown> = {};
   if (fields.subject !== undefined) body.summary = fields.subject;
   if (fields.start) body.start = googleTime(fields.start);
   if (fields.end) body.end = googleTime(fields.end);
   if (fields.free !== undefined) body.transparency = fields.free ? "transparent" : "opaque";
   if (fields.location !== undefined) body.location = fields.location;
+  if (fields.recurrence) {
+    body.recurrence = toRRule(fields.recurrence, fields.start!.kind === "date");
+  }
   const res = await ctx.fetch(eventsUrl(calendarId, id), {
     method: "PATCH",
     headers: { Authorization: `Bearer ${ctx.accessToken}`, "Content-Type": "application/json" },

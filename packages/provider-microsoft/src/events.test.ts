@@ -127,6 +127,39 @@ describe("two-way support", () => {
     );
     expect(await fetchFn.calls[0]!.json()).toEqual({ subject: "New" });
   });
+
+  it("writes a series rule with a range starting on the master's date", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "m1" })]);
+    await patchMicrosoftFields(
+      { accessToken: "at", fetch: fetchFn },
+      "cal",
+      "m1",
+      {
+        start: { kind: "dateTime", dateTime: "2026-12-01T09:00:00Z", timeZone: "UTC" },
+        end: { kind: "dateTime", dateTime: "2026-12-01T10:00:00Z", timeZone: "UTC" },
+        recurrence: { frequency: "daily", interval: 1, count: 2 },
+      },
+      undefined,
+    );
+    const body = (await fetchFn.calls[0]!.json()) as { recurrence: Record<string, unknown> };
+    expect(body.recurrence).toMatchObject({
+      pattern: { type: "daily", interval: 1 },
+      range: { type: "numbered", startDate: "2026-12-01", numberOfOccurrences: 2 },
+    });
+  });
+
+  it("refuses a rule without a start", async () => {
+    const fetchFn = queuedFetch([]);
+    await expect(
+      patchMicrosoftFields(
+        { accessToken: "at", fetch: fetchFn },
+        "cal",
+        "m1",
+        { recurrence: { frequency: "daily", interval: 1 } },
+        undefined,
+      ),
+    ).rejects.toThrow(/start/);
+  });
 });
 
 describe("series (Microsoft)", () => {

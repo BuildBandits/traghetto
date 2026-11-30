@@ -165,6 +165,18 @@ describe("two-way support (Google)", () => {
     await patchGoogleFields({ accessToken: "at", fetch: fetchFn }, "fam", "g1", { free: true });
     expect(await fetchFn.calls[0]!.json()).toEqual({ transparency: "transparent" });
   });
+
+  it("writes a series rule as RRULE lines", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "g1", status: "confirmed" })]);
+    await patchGoogleFields({ accessToken: "at", fetch: fetchFn }, "fam", "g1", {
+      start: { kind: "dateTime", dateTime: "2026-12-01T09:00:00Z", timeZone: "UTC" },
+      end: { kind: "dateTime", dateTime: "2026-12-01T10:00:00Z", timeZone: "UTC" },
+      recurrence: { frequency: "daily", interval: 1, count: 2 },
+    });
+    expect(((await fetchFn.calls[0]!.json()) as { recurrence: string[] }).recurrence).toEqual([
+      "RRULE:FREQ=DAILY;COUNT=2",
+    ]);
+  });
 });
 
 describe("series (Google)", () => {

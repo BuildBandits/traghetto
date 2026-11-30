@@ -500,6 +500,9 @@ export async function patchMicrosoftFields(
   fields: Partial<CopyEvent>,
   ianaZone: string | undefined,
 ): Promise<CopyWriteResult> {
+  if (fields.recurrence && !fields.start) {
+    throw new ProviderError("unexpected_error", "A series rule needs the master's start");
+  }
   const zone =
     ianaZone ?? (fields.start?.kind === "dateTime" ? fields.start.timeZone : undefined) ?? "UTC";
   const body: Record<string, unknown> = {};
@@ -511,6 +514,7 @@ export async function patchMicrosoftFields(
   }
   if (fields.free !== undefined) body.showAs = fields.free ? "free" : "busy";
   if (fields.location !== undefined) body.location = { displayName: fields.location };
+  if (fields.recurrence) body.recurrence = graphSeriesRecurrence(fields as CopyEvent, ianaZone);
   const res = await ctx.fetch(calendarEventsUrl(calendarId, id), {
     method: "PATCH",
     headers: jsonHeaders(ctx.accessToken),
