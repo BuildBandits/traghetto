@@ -245,6 +245,8 @@ export const it: Strings = {
     recurrenceOccurrences: "Copia ogni occorrenza",
     seriesSummary: (create: number, update: number) =>
       `Serie ricorrenti: ${create} da creare, ${update} da aggiornare (gli schemi non convertibili vengono copiati come occorrenze).`,
+    seriesUnchecked: (n: number) =>
+      `Altre ${n} serie ricorrenti verranno controllate durante la sincronizzazione.`,
     edit: "Modifica",
     twoWay:
       "Bidirezionale: modifiche e cancellazioni su uno dei due calendari vengono applicate all'altro",

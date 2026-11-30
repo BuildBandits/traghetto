@@ -242,6 +242,7 @@ export const en = {
     recurrenceOccurrences: "Copy each occurrence",
     seriesSummary: (create: number, update: number) =>
       `Recurring series: ${create} to create, ${update} to update (patterns that cannot be converted are copied as occurrences).`,
+    seriesUnchecked: (n: number) => `${n} more recurring series will be checked during the sync.`,
     edit: "Edit",
     twoWay: "Two-way: changes and deletions on either calendar are applied to the other",
     twoWayNote:

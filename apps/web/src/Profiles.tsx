@@ -1032,6 +1032,9 @@ function TwoWayPreviewView({
       {preview.series && preview.series.create + preview.series.update > 0 && (
         <p className="mt-1">{t.seriesSummary(preview.series.create, preview.series.update)}</p>
       )}
+      {preview.series && preview.series.unchecked > 0 && (
+        <p className="mt-1">{t.seriesUnchecked(preview.series.unchecked)}</p>
+      )}
       {preview.sampleOnB.length > 0 && (
         <>
           <p className="mt-2 font-medium">{t.newIn(profile.destination.calendarName)}</p>
