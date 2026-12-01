@@ -17,8 +17,9 @@ import { Wordmark } from "./ui";
 
 const PAGES = [
   { path: "/", key: "overview" },
-  { path: "/profiles", key: "profiles" },
+  // Accounts first: profiles need connected accounts.
   { path: "/accounts", key: "accounts" },
+  { path: "/profiles", key: "profiles" },
   { path: "/activity", key: "activity" },
   { path: "/conflicts", key: "conflicts" },
   { path: "/settings", key: "settings" },
