@@ -16,16 +16,15 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as z from "zod/mini";
 import {
+  allowAttempt,
   clearFailures,
   clientHash,
   hasSecondFactor,
-  isLockedOut,
   isOwner,
   PASSWORD_SETTING,
   passwordSignInEnabled,
   PENDING_COOKIE,
   RECENT_SIGN_IN_MS,
-  recordFailure,
   requireRecentSignIn,
   requireUser,
   requireUserOrEnrolling,
@@ -39,6 +38,9 @@ import { secretBox } from "./instance";
 // Second factors (ADR 0011): authenticator app (TOTP) and one-time recovery codes.
 
 const aad = (userId: string) => `totp:${userId}`;
+
+/** Wrong codes after which a half-finished password sign-in must start again. */
+const MAX_CODE_FAILURES = 5;
 
 const CodeBody = z.object({ code: z.string().check(z.minLength(6), z.maxLength(32)) });
 
@@ -98,9 +100,6 @@ export const mfaRoutes = new Hono<AppEnv>()
   .post("/login/verify", async (c) => {
     const now = c.var.deps.now();
     const client = await clientHash(c);
-    if (await isLockedOut(c.env, client, now)) {
-      return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
-    }
     const pending = getCookie(c, PENDING_COOKIE);
     const idHash = pending ? await sha256Hex(pending) : "";
     const challenge = await c.env.DB.prepare(
@@ -112,9 +111,19 @@ export const mfaRoutes = new Hono<AppEnv>()
     if (!challenge) {
       return apiError(c, 401, "authentication_required", "Sign-in expired. Start again.");
     }
+    if (!(await allowAttempt(c.env, client, now))) {
+      return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
+    }
     const body = await parseBody(c, CodeBody);
     if (!body || !(await useSecondFactor(c.env, challenge.user_id, body.code, now))) {
-      await recordFailure(c.env, client, now);
+      // Per sign-in cap too, so many addresses cannot share one password step.
+      await c.env.DB.prepare(
+        `UPDATE auth_challenges SET failures = failures + 1,
+           consumed_at = CASE WHEN failures + 1 >= ?1 THEN ?2 END
+          WHERE id_hash = ?3 AND consumed_at IS NULL`,
+      )
+        .bind(MAX_CODE_FAILURES, now, idHash)
+        .run();
       return apiError(c, 401, "authentication_required", "Wrong code");
     }
     const consumed = await c.env.DB.prepare(
@@ -263,12 +272,11 @@ export const mfaRoutes = new Hono<AppEnv>()
   .post("/reauth/code", requireUser, async (c) => {
     const now = c.var.deps.now();
     const client = await clientHash(c);
-    if (await isLockedOut(c.env, client, now)) {
+    if (!(await allowAttempt(c.env, client, now))) {
       return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
     }
     const body = await parseBody(c, CodeBody);
     if (!body || !(await useSecondFactor(c.env, c.var.userId, body.code, now))) {
-      await recordFailure(c.env, client, now);
       return apiError(c, 401, "authentication_required", "Wrong code");
     }
     await clearFailures(c.env, client);

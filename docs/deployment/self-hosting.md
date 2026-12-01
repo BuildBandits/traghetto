@@ -107,6 +107,21 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | secrets  | Provide the Microsoft app registration instead of using the wizard           |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | secrets  | Provide the Google OAuth client instead of using the wizard                  |
 
+## Hardening
+
+- **Choose a long random `ADMIN_PASSWORD`** (for example `openssl rand -base64 24`) and set up a
+  passkey or an authenticator app right after the first deploy. Until a second step exists, the
+  password alone is enough to set one up and take over the installation.
+- **Rate-limit the public sign-in endpoints.** Sign-in, passkey and invitation endpoints answer
+  without a session, and some of them write a row to D1 for each request. The app limits failed
+  attempts per IP address, but requests from many addresses can still use up the D1 Free plan's
+  daily write limit, which stops synchronization until the limit resets. If you serve
+  CalendarBridge on a custom domain, add a Cloudflare WAF rate limiting rule for that zone
+  (Security → WAF → Rate limiting rules). The Free plan allows one rule, counted per IP over
+  10 seconds. For example: URI path starts with `/api/v1/auth/` or `/api/v1/invitations/`, more
+  than 20 requests in 10 seconds, block for 10 seconds. Rate limiting rules are configured per
+  zone, so they do not cover the `workers.dev` address.
+
 ## Sign-in security and recovery
 
 In **Settings → Sign-in security** you can add passkeys and an authenticator app (TOTP).

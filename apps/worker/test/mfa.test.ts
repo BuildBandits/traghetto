@@ -121,24 +121,51 @@ describe("second factor", () => {
     expect(res.status).toBe(401);
   });
 
-  it("counts wrong codes toward the lockout", async () => {
+  it("counts the password step and wrong codes toward one lockout", async () => {
     const now = 1_800_000_000_000;
     const app = testApp(undefined, () => now);
     await enroll(app, () => now);
     const pending = await passwordStep(app);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       await app.request("/api/v1/auth/login/verify", {
         method: "POST",
         cookie: pending,
         json: { code: "123456" },
       });
     }
-    const res = await app.request("/api/v1/auth/login/verify", {
+    // A correct password does not reset the count while the second step is unfinished.
+    const res = await app.request("/api/v1/auth/login", {
       method: "POST",
-      cookie: pending,
-      json: { code: "123456" },
+      json: { password: PASSWORD },
     });
     expect(res.status).toBe(429);
+  });
+
+  it("ends a password sign-in after five wrong codes", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { secret } = await enroll(app, () => now);
+    const pending = await passwordStep(app);
+    for (let i = 0; i < 4; i++) {
+      await app.request("/api/v1/auth/login/verify", {
+        method: "POST",
+        cookie: pending,
+        json: { code: "123456" },
+      });
+    }
+    // Another address (the per-client limit does not apply), same half-finished sign-in.
+    const verify = (code: string) =>
+      app.request("/api/v1/auth/login/verify", {
+        method: "POST",
+        cookie: pending,
+        headers: { "CF-Connecting-IP": "192.0.2.7" },
+        json: { code },
+      });
+    expect((await verify("123456")).status).toBe(401);
+    now += 60_000;
+    const res = await verify(await codeAt(secret, now));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: { message: "Sign-in expired. Start again." } });
   });
 
   it("needs a recent sign-in to change sign-in methods", async () => {

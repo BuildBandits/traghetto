@@ -313,7 +313,8 @@ export const profileRoutes = new Hono<AppEnv>()
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
     if (!row.enabled) return apiError(c, 409, "invalid_request", "Enable the profile first");
-    await queueManualRun(c, row);
+    // A run already queued or running covers this request: repeated clicks queue nothing.
+    if (!row.job_status) await queueManualRun(c, row);
     return c.body(null, 202);
   })
   .post("/:id/duplicates", async (c) => {

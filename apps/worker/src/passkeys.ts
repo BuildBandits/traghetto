@@ -4,12 +4,11 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import * as z from "zod/mini";
 import {
+  allowAttempt,
   clearFailures,
   clientHash,
-  isLockedOut,
   passwordSignInEnabled,
   PENDING_TTL_MS,
-  recordFailure,
   requireRecentSignIn,
   requireUser,
   requireUserOrEnrolling,
@@ -242,13 +241,13 @@ export async function verifiedPasskeyInsert(
 async function checkAssertion(c: AppContext, onlyUserId: string | null) {
   const now = c.var.deps.now();
   const client = await clientHash(c);
-  if (await isLockedOut(c.env, client, now)) {
-    return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
-  }
   const body = await parseBody(c, CredentialBody);
   const ceremony = await takeCeremony(c, "passkey_login");
   if (!body || !ceremony || ceremony.userId !== onlyUserId) {
     return apiError(c, 401, "authentication_required", "Sign-in expired. Start again.");
+  }
+  if (!(await allowAttempt(c.env, client, now))) {
+    return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
   }
   const passkey = await c.env.DB.prepare(
     `SELECT p.id, p.user_id, p.public_key, p.counter, p.transports
@@ -283,7 +282,6 @@ async function checkAssertion(c: AppContext, onlyUserId: string | null) {
         }).catch(() => null)
       : null;
   if (!passkey || !result?.verified) {
-    await recordFailure(c.env, client, now);
     return apiError(c, 401, "authentication_required", "Passkey not accepted");
   }
   await c.env.DB.prepare("UPDATE auth_passkeys SET counter = ?, last_used_at = ? WHERE id = ?")

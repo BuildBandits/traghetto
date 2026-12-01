@@ -79,6 +79,18 @@ describe("owner authentication", () => {
     expect(res.status).toBe(429);
   });
 
+  it("parallel wrong passwords cannot exceed the limit", async () => {
+    const app = testApp();
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        app.request("/api/v1/auth/login", { method: "POST", json: { password: "bad" } }),
+      ),
+    );
+    const checked = results.filter((r) => r.status === 401).length;
+    expect(checked).toBeLessThanOrEqual(5);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(12 - checked);
+  });
+
   it("lockout expires after the window", async () => {
     let now = 1_000_000;
     const app = testApp(undefined, () => now);

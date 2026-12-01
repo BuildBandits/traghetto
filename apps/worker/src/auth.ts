@@ -149,25 +149,21 @@ async function ownerUserId(env: Env, now: number): Promise<string> {
   return id;
 }
 
-/** Returns true when the client is currently locked out. */
-export async function isLockedOut(env: Env, clientHash: string, now: number): Promise<boolean> {
+/**
+ * Counts a sign-in attempt before it is checked, in one statement, so parallel requests cannot
+ * all slip under the limit. False when the client is over the limit. A success clears the count.
+ */
+export async function allowAttempt(env: Env, clientHash: string, now: number): Promise<boolean> {
   const row = await env.DB.prepare(
-    "SELECT window_start, failures FROM login_attempts WHERE client_hash = ?",
-  )
-    .bind(clientHash)
-    .first<{ window_start: number; failures: number }>();
-  return !!row && row.window_start > now - LOGIN_WINDOW_MS && row.failures >= LOGIN_MAX_FAILURES;
-}
-
-export async function recordFailure(env: Env, clientHash: string, now: number): Promise<void> {
-  await env.DB.prepare(
     `INSERT INTO login_attempts (client_hash, window_start, failures) VALUES (?1, ?2, 1)
      ON CONFLICT (client_hash) DO UPDATE SET
        failures = CASE WHEN window_start > ?3 THEN failures + 1 ELSE 1 END,
-       window_start = CASE WHEN window_start > ?3 THEN window_start ELSE ?2 END`,
+       window_start = CASE WHEN window_start > ?3 THEN window_start ELSE ?2 END
+     RETURNING failures`,
   )
     .bind(clientHash, now, now - LOGIN_WINDOW_MS)
-    .run();
+    .first<{ failures: number }>();
+  return (row?.failures ?? 1) <= LOGIN_MAX_FAILURES;
 }
 
 export async function clearFailures(env: Env, client: string): Promise<void> {
@@ -280,17 +276,15 @@ export const authRoutes = new Hono<AppEnv>()
     }
 
     const client = await clientHash(c);
-    if (await isLockedOut(c.env, client, now)) {
+    if (!(await allowAttempt(c.env, client, now))) {
       return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
     }
     if (!(await secretEquals(body.password, c.env.ADMIN_PASSWORD!))) {
-      await recordFailure(c.env, client, now);
       return apiError(c, 401, "authentication_required", "Wrong password");
     }
-    await clearFailures(c.env, client);
-
     const userId = await ownerUserId(c.env, now);
     const factors = await secondFactors(c.env, userId);
+    // The count is cleared only when sign-in completes, so the second step shares the same limit.
     if (factors.length) {
       const pending = randomToken(32);
       await c.env.DB.prepare(
@@ -309,6 +303,7 @@ export const authRoutes = new Hono<AppEnv>()
       return c.json<LoginResponse>({ secondFactor: factors });
     }
     // No second factor yet: the session can only set one up (ADR 0011).
+    await clearFailures(c.env, client);
     await startSession(c, userId, "enroll");
     return c.body(null, 204);
   })
