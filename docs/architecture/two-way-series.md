@@ -127,11 +127,26 @@ Order inside a run: deletion decisions, series, single events, creations. Budget
 
 ## Edge cases
 
-- **Provider behavior on rule changes.** Checked 2026-11-30: neither the Graph nor the Google
-  Calendar docs say what happens to existing exceptions and cancelled occurrences when a series'
-  rule or start changes. The run does not depend on it: it always re-lists instances after writing
-  a master and reconciles what the provider actually produced. Behavior must still be checked
-  against real calendars before release.
+- **Provider behavior on rule changes.** Neither the Graph nor the Google Calendar docs say what
+  happens to existing exceptions and cancelled occurrences when a series' rule or start changes.
+  The run does not depend on it: it always re-lists instances after writing a master and
+  reconciles what the provider actually produced. Observed on real calendars (2026-12-01):
+  - A rule written through the APIs (count changed, "all events") kept the exceptions on both
+    sides: Google kept its moved and cancelled occurrences, and a Graph `PATCH` of the master's
+    `recurrence` kept them too.
+  - Moving a whole series in the Outlook client drops all its exceptions (moved occurrences go
+    back to the series time, cancelled ones come back). The client also rewrote a "weekly, every
+    day, 7 occurrences" rule as "daily, no end". This happens before the sync; the run copies the
+    result to the other side like any other change.
+  - A new end date beyond the window removes only occurrences outside it, so the change is not
+    noticed (see the window limit in step 2) until an in-window instance changes. An end date
+    inside the window propagates on the next run.
+- **All-day occurrence keys (Graph).** For an all-day occurrence, Graph returns `originalStart` as
+  local midnight converted to UTC (Rome: 23:00Z the previous day), and `originalStartTimeZone` as
+  `"UTC"`; the real zone is only in the master's `recurrenceTimeZone`. Taking the date part of that
+  instant gave keys one day early, so they never matched Google's and the copy's in-window
+  occurrences were deleted (fixed: an unmoved occurrence uses its own start date; a moved exception
+  rounds to the nearest midnight, which is still wrong for zones at UTC+13/+14).
 - **Rule write rejected.** Graph documents `ErrorOccurrenceCrossingBoundary` (400) for occurrences
   that would cross adjacent ones. When a provider rejects a master write (a 4xx other than
   401/403/404/409/429), the pair becomes `series_unsupported` with the provider's message as reason
