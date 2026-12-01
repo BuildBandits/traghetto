@@ -4,6 +4,35 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
+### Known limitations
+
+- Two-way series: a rule change that affects only occurrences beyond the window (for example an
+  end date moved past it) propagates only when an in-window occurrence changes too.
+- Cancelled occurrences are never restored: at occurrence level the cancellation wins (logged).
+- A moved all-day occurrence of an Outlook series in a zone at UTC+13/+14 may be keyed one day
+  off.
+
+### Added
+
+- Two-way profiles copy recurring events as real series (design:
+  `docs/architecture/two-way-series.md`). Rule changes flow both ways (origin wins, logged on the
+  Conflicts page), occurrence edits and cancellations sync per occurrence, deleted series are
+  deleted on the other side, and meetings organized by others are never written. Existing
+  two-way profiles stay on individual occurrences until switched and previewed (migration 0015).
+- The preview lists the series a two-way profile will create, pair or check.
+- Run all button on the Profiles page; live run state on profile cards.
+- New app icon set, web app manifest and two-color wordmark.
+
+### Fixed
+
+- All-day occurrences of Outlook series were keyed one day early, so series sync deleted the
+  copy's in-window occurrences of all-day series (one-way and two-way series mode).
+- Graph series range date computed in the start's zone when no user zone is set.
+- Mobile layout of activity tables and long app registration IDs.
+- The web app manifest is served as JSON.
+
 ## [0.5.0] - 2026-11-26
 
 ### Known limitations
