@@ -213,8 +213,18 @@ export function fromGraphEvent(calendarId: string, e: GraphEvent): CalendarEvent
             : "single",
     ...(e.seriesMasterId && { seriesId: e.seriesMasterId }),
     ...(e.originalStart && {
+      // All-day: Graph sends local midnight as a UTC instant (Rome: 23:00Z the day before), and
+      // originalStartTimeZone says "UTC". An unmoved occurrence's own start is its original date.
+      // shortcut: a moved all-day exception rounds to the nearest midnight, wrong for zones at
+      // UTC+13/+14 (e.g. New Zealand summer); upgrade by reading the master's recurrenceTimeZone.
       originalStart: e.isAllDay
-        ? ({ kind: "date", date: e.originalStart.slice(0, 10) } as const)
+        ? ({
+            kind: "date",
+            date:
+              e.type === "occurrence"
+                ? e.start.dateTime.slice(0, 10)
+                : new Date(Date.parse(e.originalStart) + 12 * 3_600_000).toISOString().slice(0, 10),
+          } as const)
         : ({
             kind: "dateTime",
             dateTime: new Date(e.originalStart).toISOString().replace(".000Z", "Z"),

@@ -217,6 +217,34 @@ describe("series (Microsoft)", () => {
     });
   });
 
+  it("keys all-day occurrences by their local date, not the UTC instant Graph sends", () => {
+    // Real Graph output: originalStart is local midnight (Rome) in UTC, a day early once sliced.
+    const allDay = (over: Record<string, unknown>) =>
+      fromGraphEvent(
+        "cal",
+        graphEvent({
+          isAllDay: true,
+          start: { dateTime: "2026-12-02T00:00:00.0000000", timeZone: "UTC" },
+          end: { dateTime: "2026-12-03T00:00:00.0000000", timeZone: "UTC" },
+          originalStart: "2026-12-01T23:00:00Z",
+          ...over,
+        }) as never,
+      ).originalStart;
+    expect(allDay({})).toEqual({ kind: "date", date: "2026-12-02" });
+    // An exception moved to another day keeps its original date.
+    const moved = {
+      type: "exception",
+      start: { dateTime: "2026-12-05T00:00:00.0000000", timeZone: "UTC" },
+      end: { dateTime: "2026-12-06T00:00:00.0000000", timeZone: "UTC" },
+    };
+    expect(allDay(moved)).toEqual({ kind: "date", date: "2026-12-02" });
+    // West of UTC: New York midnight is 05:00Z the same day.
+    expect(allDay({ ...moved, originalStart: "2026-12-02T05:00:00Z" })).toEqual({
+      kind: "date",
+      date: "2026-12-02",
+    });
+  });
+
   it("creates a series copy with a Graph recurrence in the series zone", async () => {
     const fetchFn = queuedFetch([Response.json({ id: "new" }, { status: 201 })]);
     await createMicrosoftCopy(
