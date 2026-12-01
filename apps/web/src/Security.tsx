@@ -64,11 +64,13 @@ export function Security({
   const locked = !methods.recentSignIn;
 
   const twoStep = methods.totp || methods.passkeys.length > 0;
+  const Heading = enrolling ? "h1" : "h2";
 
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{enrolling ? t.enrollTitle : t.title}</h2>
+        {/* The enrollment screen is a page of its own: its title is the h1. */}
+        <Heading className="text-lg font-semibold">{enrolling ? t.enrollTitle : t.title}</Heading>
         {!enrolling && twoStep && <Pill tone="ok">{t.twoStepOn}</Pill>}
       </div>
       {enrolling && <p className="mt-1 text-sm text-muted">{t.enrollIntro}</p>}

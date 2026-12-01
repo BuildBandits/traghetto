@@ -37,9 +37,10 @@
   --cb-muted: #5b6b82;
   --cb-brand: #1f5bd6;
   --cb-brand-soft: #e7eefc;
-  --cb-ok: #2a9d4b;
+  /* ok and warn darkened to reach 4.5:1 on their soft backgrounds (WCAG AA). */
+  --cb-ok: #1f7a3d;
   --cb-ok-soft: #e5f5ea;
-  --cb-warn: #b26a00;
+  --cb-warn: #9a5c00;
   --cb-warn-soft: #fff3dc;
   --cb-bad: #c2362f;
   --cb-bad-soft: #fde9e7;

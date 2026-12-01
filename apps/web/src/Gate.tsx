@@ -40,7 +40,7 @@ export function Gate({
   }
   if (status.enrollmentRequired) {
     return (
-      <div className="mx-auto mt-16 max-w-2xl px-4">
+      <main className="mx-auto mt-16 max-w-2xl px-4">
         <Security enrolling onEnrolled={refresh} />
         <button
           type="button"
@@ -49,7 +49,7 @@ export function Gate({
         >
           {strings.signOut}
         </button>
-      </div>
+      </main>
     );
   }
   if (!status.signedIn) return <SignIn onSignedIn={refresh} password={status.passwordSignIn} />;
@@ -59,7 +59,7 @@ export function Gate({
 }
 
 function Centered({ children }: { children: ReactNode }) {
-  return <div className="mx-auto mt-16 max-w-md px-4">{children}</div>;
+  return <main className="mx-auto mt-16 max-w-md px-4">{children}</main>;
 }
 
 function MissingSecrets({ status }: { status: InstanceStatus }) {
@@ -223,7 +223,7 @@ function SignIn({
 export function Landing({ children }: { children: ReactNode }) {
   const l = strings.landing;
   return (
-    <div className="mx-auto grid max-w-5xl gap-10 px-4 py-12 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
+    <main className="mx-auto grid max-w-5xl gap-10 px-4 py-12 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
       <section className="min-w-0">
         <div className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" width={56} height={56} />
@@ -254,6 +254,6 @@ export function Landing({ children }: { children: ReactNode }) {
         </p>
       </section>
       <div className="min-w-0">{children}</div>
-    </div>
+    </main>
   );
 }
