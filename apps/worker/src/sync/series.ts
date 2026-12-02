@@ -74,7 +74,9 @@ function differs(dest: CalendarEvent, want: CopyEvent): boolean {
     dest.subject !== want.subject ||
     timeKey(dest.start) !== timeKey(want.start) ||
     timeKey(dest.end) !== timeKey(want.end) ||
-    (dest.availability === "free") !== want.free
+    (dest.availability === "free") !== want.free ||
+    (dest.visibility === "private" || dest.visibility === "confidential") !==
+      (want.private === true)
   );
 }
 
@@ -153,6 +155,7 @@ export async function syncSeries(
         start: want.start,
         end: want.end,
         free: want.free,
+        private: want.private === true,
       });
     }
   }

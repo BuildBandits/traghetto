@@ -365,6 +365,7 @@ function graphCopyBody(copy: CopyEvent, ianaZone: string | undefined) {
     end: graphTime(copy.end, zone),
     isAllDay: copy.start.kind === "date",
     showAs: copy.free ? "free" : "busy",
+    sensitivity: copy.private ? "private" : "normal",
     location: { displayName: copy.location ?? "" },
     body: { contentType: "text", content: copy.description ?? "" },
     // No reminders on copies: the source calendar already notifies its owner.
@@ -524,6 +525,7 @@ export async function patchMicrosoftFields(
   }
   if (fields.free !== undefined) body.showAs = fields.free ? "free" : "busy";
   if (fields.location !== undefined) body.location = { displayName: fields.location };
+  if (fields.private !== undefined) body.sensitivity = fields.private ? "private" : "normal";
   if (fields.recurrence) body.recurrence = graphSeriesRecurrence(fields as CopyEvent, ianaZone);
   const res = await ctx.fetch(calendarEventsUrl(calendarId, id), {
     method: "PATCH",

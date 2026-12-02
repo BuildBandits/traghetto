@@ -1,4 +1,4 @@
-import { type CopyEvent, type CopyOptions, toCopy } from "./copy";
+import { type CopyEvent, type CopyOptions, privateCopiesOn, toCopy } from "./copy";
 import type { CalendarEvent, EventTime } from "./model";
 
 /**
@@ -156,7 +156,8 @@ export function mergePair(
   const expectedCopySubject = copySubjectFor(originSide.event, merged, options);
   const copyNeedsWrite =
     copyRaw.subject !== expectedCopySubject ||
-    FIELDS.some((f) => f !== "subject" && merged[f] !== copyRaw[f]);
+    FIELDS.some((f) => f !== "subject" && merged[f] !== copyRaw[f]) ||
+    (privateCopiesOn(options, mapping.origin === "a" ? "b" : "a") && !isPrivate(copySide.event));
 
   if (!originNeedsWrite && !copyNeedsWrite && FIELDS.every((f) => merged[f] === base[f])) {
     return null;
@@ -253,14 +254,23 @@ export function fromKey(key: string, timeZone: string | undefined): EventTime {
       };
 }
 
-/** Fields to write on one side, in that side's view. */
+const isPrivate = (e: CalendarEvent) =>
+  e.visibility === "private" || e.visibility === "confidential";
+
+/**
+ * Fields to write on one side, in that side's view. Copies on a side with private copies are
+ * marked private; the flag is never cleared, since the owner may have set it by hand.
+ */
 export function sideFields(
   merged: SyncedFields,
-  isOriginSide: boolean,
+  side: "a" | "b",
+  originSide: "a" | "b",
   originEvent: CalendarEvent,
   options: CopyOptions,
 ): Partial<CopyEvent> {
+  const isOriginSide = side === originSide;
   return {
+    ...(!isOriginSide && privateCopiesOn(options, side) && { private: true }),
     subject: isOriginSide ? merged.subject : copySubjectFor(originEvent, merged, options),
     start: fromKey(merged.start, options.timeZone),
     end: fromKey(merged.end, options.timeZone),

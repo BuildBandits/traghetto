@@ -31,6 +31,22 @@ async function mappingFor(e: CalendarEvent, status: MappingState["status"] = "ac
   } satisfies MappingState;
 }
 
+describe("private copies", () => {
+  it("marks copies private only on the chosen side", () => {
+    const opts = { ...DEFAULT_COPY_OPTIONS, privateCopiesB: true };
+    expect(toCopy(ev("a"), opts)).toMatchObject({ copy: { private: true } });
+    expect(toCopy(ev("a"), opts, "a")).not.toHaveProperty("copy.private");
+    expect(toCopy(ev("a"), DEFAULT_COPY_OPTIONS)).not.toHaveProperty("copy.private");
+  });
+
+  it("keeps the hash of copies made without the option", async () => {
+    const r = toCopy(ev("a"), DEFAULT_COPY_OPTIONS);
+    if (!("copy" in r)) throw new Error("not copyable");
+    expect(await copyHash(r.copy)).toBe(await copyHash({ ...r.copy, private: false }));
+    expect(await copyHash(r.copy)).not.toBe(await copyHash({ ...r.copy, private: true }));
+  });
+});
+
 describe("toCopy privacy defaults", () => {
   it("copies subject and times only", () => {
     const r = toCopy(ev("a", { location: "Room 1", description: "secret" }), DEFAULT_COPY_OPTIONS);

@@ -2,6 +2,7 @@ import {
   type CalendarEvent,
   type CopyEvent,
   type CopyOptions,
+  privateCopiesOn,
   canonicalSubject,
   changedSinceBaseline,
   type EventTime,
@@ -415,13 +416,14 @@ function masterFields(
   withRule: boolean,
   options: CopyOptions,
 ): Partial<CopyEvent> {
-  const f = sideFields(base.master, side === origin, originMaster, options);
+  const f = sideFields(base.master, side, origin, originMaster, options);
   const cur = syncedFields(current, options);
   const zone = base.timeZone ?? options.timeZone;
   const out: Partial<CopyEvent> = {
     subject: f.subject!,
     free: f.free!,
     ...(f.location !== undefined && { location: f.location }),
+    ...(f.private && { private: true }),
   };
   if (withRule || cur.start !== base.master.start || cur.end !== base.master.end) {
     out.start = inZone(f.start!, zone);
@@ -559,7 +561,7 @@ async function syncPair(
     if (act.kind === "patch") {
       await io(ctx, act.side).write.patchFields(
         act.id,
-        sideFields(act.merged, act.side === pair.origin, act.originEvent, ctx.options),
+        sideFields(act.merged, act.side, pair.origin, act.originEvent, ctx.options),
       );
       updated = 1;
     } else if (act.kind === "cancel") {
@@ -608,7 +610,7 @@ async function adoptPair(
     if (act.kind !== "patch") continue;
     await io(ctx, act.side).write.patchFields(
       act.id,
-      sideFields(act.merged, act.side === "a", act.originEvent, ctx.options),
+      sideFields(act.merged, act.side, "a", act.originEvent, ctx.options),
     );
   }
   await saveOccurrences(ctx, pair.aId, occ.rows);
@@ -641,9 +643,13 @@ async function createPair(
       ? { ...e, subject: canonicalSubject(e.subject, ctx.options) ?? fallbackSubject ?? e.subject }
       : e;
   // Rebuilding the origin from our copy: no prefix, and no placeholder flowing back as a subject.
-  const writeOptions: CopyOptions = plain
-    ? { ...ctx.options, subjectPrefix: "", subjectSuffix: "", privateEvents: "copy_subject" }
-    : ctx.options;
+  // syncSeries writes as a one-way destination ("b"); a rebuilt origin is never marked private.
+  const writeOptions: CopyOptions = {
+    ...(plain
+      ? { ...ctx.options, subjectPrefix: "", subjectSuffix: "", privateEvents: "copy_subject" }
+      : ctx.options),
+    privateCopiesB: !plain && privateCopiesOn(ctx.options, other(from)),
+  };
   const canonSeries: SeriesMaster = { ...series, master: canon(series.master) };
   const copySeries = (oldId: string | undefined) =>
     syncSeries(
@@ -701,7 +707,7 @@ async function createPair(
   for (const act of patches) {
     await io(ctx, act.side).write.patchFields(
       act.id,
-      sideFields(act.merged, act.side === origin, act.originEvent, ctx.options),
+      sideFields(act.merged, act.side, origin, act.originEvent, ctx.options),
     );
   }
   const pair: SeriesPair = {

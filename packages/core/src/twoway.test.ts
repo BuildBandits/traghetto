@@ -7,6 +7,7 @@ import {
   mergePair,
   planTwoWay,
   type SideEvent,
+  sideFields,
   syncedFields,
   type TwoWayMapping,
 } from "./twoway";
@@ -133,6 +134,29 @@ describe("mergePair", () => {
     )!;
     expect(u).toMatchObject({ writeA: false, writeB: true });
     expect(u.merged.start).toBe(syncedFields(a, opts).start);
+  });
+});
+
+describe("private copies in two-way profiles", () => {
+  const priv: CopyOptions = { ...opts, privateCopiesB: true };
+
+  it("writes the private flag on a copy that lacks it, and only on the copy side", () => {
+    const { m, a, b } = pair();
+    const u = mergePair(m, side(a), side(b), priv)!;
+    expect(u).toMatchObject({ writeA: false, writeB: true });
+    expect(sideFields(u.merged, "b", "a", a, priv)).toMatchObject({ private: true });
+    expect(sideFields(u.merged, "a", "a", a, priv)).not.toHaveProperty("private");
+  });
+
+  it("does nothing once the copy is private", () => {
+    const { m, a, b } = pair();
+    expect(mergePair(m, side(a), side({ ...b, visibility: "private" }), priv)).toBeNull();
+  });
+
+  it("never marks the original, even when its side has private copies", () => {
+    const { m, a, b } = pair();
+    const onA: CopyOptions = { ...opts, privateCopiesA: true };
+    expect(mergePair(m, side(a), side(b), onA)).toBeNull();
   });
 });
 

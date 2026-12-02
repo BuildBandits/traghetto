@@ -159,6 +159,9 @@ export const en = {
     privateBusy: 'Show as "Busy"',
     privateSkip: "Do not copy",
     privateCopy: "Copy the subject",
+    privateCopiesOn: (calendar: string) => `Mark copies in "${calendar}" as private`,
+    privateCopiesNote:
+      "People who can see that calendar, such as a manager, see only the time. Turning it off later leaves existing copies private.",
     prefix: "Subject prefix (optional)",
     skipDeclined: "Skip meetings I declined",
     copyLocation: "Copy the location",

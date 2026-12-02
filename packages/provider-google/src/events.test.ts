@@ -41,6 +41,7 @@ describe("Google copy writes", () => {
       summary: "Weekly sync",
       start: { dateTime: "2026-12-01T09:00:00Z" },
       transparency: "opaque",
+      visibility: "default",
       reminders: { useDefault: false, overrides: [] },
       extendedProperties: {
         private: { calendarbridgeProfile: "p1", calendarbridgeSource: "ev1" },
@@ -164,6 +165,12 @@ describe("two-way support (Google)", () => {
     const fetchFn = queuedFetch([Response.json({ status: "confirmed" })]);
     await patchGoogleFields({ accessToken: "at", fetch: fetchFn }, "fam", "g1", { free: true });
     expect(await fetchFn.calls[0]!.json()).toEqual({ transparency: "transparent" });
+  });
+
+  it("marks a copy private through visibility", async () => {
+    const fetchFn = queuedFetch([Response.json({ status: "confirmed" })]);
+    await patchGoogleFields({ accessToken: "at", fetch: fetchFn }, "fam", "g1", { private: true });
+    expect(await fetchFn.calls[0]!.json()).toEqual({ visibility: "private" });
   });
 
   it("writes a series rule as RRULE lines", async () => {

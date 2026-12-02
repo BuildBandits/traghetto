@@ -12,6 +12,8 @@ export interface CopyEvent {
   location?: string;
   /** Set on a series master copy (ADR 0010). */
   recurrence?: RuleWithWeekStart;
+  /** true = written as private (Graph sensitivity, Google visibility); otherwise normal. */
+  private?: boolean;
 }
 
 /** Field mapping, privacy and filter options for a one-way profile (ADR 0008). */
@@ -29,6 +31,9 @@ export interface CopyOptions {
   propagateDeletes: boolean;
   /** One-way profiles: copy recurring events as real series or as single occurrences (ADR 0010). */
   recurrence: "series" | "occurrences";
+  /** Copies written on side A or B are marked private (one-way profiles write only to B). */
+  privateCopiesA: boolean;
+  privateCopiesB: boolean;
   /** IANA zone written on timed copies (instants are unchanged). Defaults to the source zone. */
   timeZone?: string;
 }
@@ -45,6 +50,8 @@ export const DEFAULT_COPY_OPTIONS: CopyOptions = {
   subjectPrefix: "",
   subjectSuffix: "",
   propagateDeletes: true,
+  privateCopiesA: false,
+  privateCopiesB: false,
   // Existing profiles keep occurrences; new profiles are created with "series" (ADR 0010).
   recurrence: "occurrences",
 };
@@ -56,6 +63,7 @@ export type SkipReason =
 export function toCopy(
   event: CalendarEvent,
   options: CopyOptions,
+  dest: "a" | "b" = "b",
 ): { copy: CopyEvent } | { skip: SkipReason } {
   // Occurrences mode: the series master is represented by its occurrences.
   if (event.kind === "series_master") return { skip: "series_master" };
@@ -79,8 +87,14 @@ export function toCopy(
         options.copyDescription &&
         event.description && { description: event.description }),
       ...(!hide && options.copyLocation && event.location && { location: event.location }),
+      ...(privateCopiesOn(options, dest) && { private: true }),
     },
   };
+}
+
+/** True when copies written on this side are marked private. */
+export function privateCopiesOn(options: CopyOptions, side: "a" | "b"): boolean {
+  return side === "a" ? options.privateCopiesA : options.privateCopiesB;
 }
 
 /** Labels a timed boundary with the display zone; the instant itself does not change. */
@@ -97,6 +111,8 @@ export async function copyHash(copy: CopyEvent): Promise<string> {
     copy.free,
     copy.description ?? null,
     copy.location ?? null,
+    // Only when set, so copies written before the option existed keep their hash.
+    ...(copy.private ? [true] : []),
   ]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

@@ -397,7 +397,7 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
       // Recreate the deleted side from the survivor, keeping the pair's origin and view.
       const survivorSide = d.on === "a" ? "b" : "a";
       const canonical = canonicalFields(d.mapping, survivorSide, d.from.event, options);
-      const fields = sideFields(canonical, d.on === d.mapping.origin, d.from.event, options);
+      const fields = sideFields(canonical, d.on, d.mapping.origin, d.from.event, options);
       // recreate() restores a cancelled Google event (its deterministic id stays taken) or creates anew.
       const deletedId = d.on === "a" ? d.mapping.aId : d.mapping.bId;
       const newId = await (d.on === "a" ? a : b).write.recreate(
@@ -432,13 +432,13 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
     if (u.writeA) {
       await a.write.patchFields(
         u.mapping.aId,
-        sideFields(u.merged, u.mapping.origin === "a", originEvent, options),
+        sideFields(u.merged, "a", u.mapping.origin, originEvent, options),
       );
     }
     if (u.writeB) {
       await b.write.patchFields(
         u.mapping.bId,
-        sideFields(u.merged, u.mapping.origin === "b", originEvent, options),
+        sideFields(u.merged, "b", u.mapping.origin, originEvent, options),
       );
     }
     for (const c of u.conflicts) {
@@ -467,7 +467,7 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
         pending++;
         continue;
       }
-      const copy = toCopy(e, options);
+      const copy = toCopy(e, options, on);
       if (!("copy" in copy)) continue;
       const r = await target.write.create(e.id, copy.copy);
       if (r.status === "dest_deleted") continue;

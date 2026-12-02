@@ -205,6 +205,7 @@ function copyBody(copy: CopyEvent) {
     start: googleTime(copy.start),
     end: googleTime(copy.end),
     transparency: copy.free ? "transparent" : "opaque",
+    visibility: copy.private ? "private" : "default",
     description: copy.description ?? "",
     location: copy.location ?? "",
     // No reminders on copies: the source calendar already notifies its owner.
@@ -528,6 +529,7 @@ export async function patchGoogleFields(
   if (fields.end) body.end = googleTime(fields.end);
   if (fields.free !== undefined) body.transparency = fields.free ? "transparent" : "opaque";
   if (fields.location !== undefined) body.location = fields.location;
+  if (fields.private !== undefined) body.visibility = fields.private ? "private" : "default";
   if (fields.recurrence) {
     body.recurrence = toRRule(fields.recurrence, fields.start!.kind === "date");
   }

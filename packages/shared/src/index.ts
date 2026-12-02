@@ -188,6 +188,9 @@ export interface ProfileOptions {
   subjectSuffix: string;
   propagateDeletes: boolean;
   recurrence: "series" | "occurrences";
+  /** Copies written on side A (source) or B (destination) are marked private. */
+  privateCopiesA: boolean;
+  privateCopiesB: boolean;
 }
 
 export interface ProfileSide {

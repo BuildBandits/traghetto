@@ -161,6 +161,9 @@ export const it: Strings = {
     privateBusy: "Mostra come «Occupato»",
     privateSkip: "Non copiare",
     privateCopy: "Copia l'oggetto",
+    privateCopiesOn: (calendar: string) => `Segna come private le copie in «${calendar}»`,
+    privateCopiesNote:
+      "Chi vede quel calendario, per esempio un responsabile, vede solo l'orario. Se lo disattivi in seguito, le copie esistenti restano private.",
     prefix: "Prefisso dell'oggetto (facoltativo)",
     skipDeclined: "Salta le riunioni che ho rifiutato",
     copyLocation: "Copia il luogo",

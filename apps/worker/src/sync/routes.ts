@@ -34,6 +34,8 @@ const OptionsBody = z.partial(
     subjectSuffix: z.string().check(z.maxLength(50)),
     propagateDeletes: z.boolean(),
     recurrence: z.enum(["series", "occurrences"]),
+    privateCopiesA: z.boolean(),
+    privateCopiesB: z.boolean(),
   }),
 );
 

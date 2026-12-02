@@ -10,6 +10,11 @@ All notable changes are documented here. The project follows [Semantic Versionin
   dark, desktop and mobile width.
 - Self-hosting guide: creating a sync profile, updating, removing CalendarBridge, verification
   status.
+- Private copies: a profile option per destination calendar marks the copies written there as
+  private (Outlook "Private", Google "Private"). People who can see that calendar see only the
+  time. Originals are never changed. Turning the option on updates existing copies at the next
+  run; turning it off leaves two-way copies private. Recurring series already copied by a
+  two-way profile get the flag at their next change.
 
 ### Fixed
 

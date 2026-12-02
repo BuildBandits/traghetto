@@ -190,6 +190,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
   const [skipDeclined, setSkipDeclined] = useState(true);
   const [recurrence, setRecurrence] = useState<ProfileOptions["recurrence"]>("series");
   const [prefix, setPrefix] = useState("");
+  const [privateCopies, setPrivateCopies] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
 
@@ -243,7 +244,14 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
           windowPastDays: past,
           windowFutureDays: future,
           intervalMinutes,
-          options: { privateEvents, copyLocation, skipDeclined, subjectPrefix: prefix, recurrence },
+          options: {
+            privateEvents,
+            copyLocation,
+            skipDeclined,
+            subjectPrefix: prefix,
+            recurrence,
+            privateCopiesB: privateCopies,
+          },
         },
       });
       onCreated();
@@ -436,6 +444,12 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
                 className={inputClass}
               />
             </label>
+            <CheckRow
+              checked={privateCopies}
+              onChange={setPrivateCopies}
+              label={t.privateCopiesOn(destCals?.find((c) => c.id === destCal)?.name ?? "")}
+              hint={t.privateCopiesNote}
+            />
           </>
         )}
         {step === 4 && (
@@ -862,6 +876,8 @@ function EditProfile({
   const [copyLocation, setCopyLocation] = useState(p.options.copyLocation);
   const [twoWay, setTwoWay] = useState(p.direction === "bidirectional");
   const [recurrenceMode, setRecurrenceMode] = useState(p.options.recurrence);
+  const [privateA, setPrivateA] = useState(p.options.privateCopiesA);
+  const [privateB, setPrivateB] = useState(p.options.privateCopiesB);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
@@ -872,7 +888,9 @@ function EditProfile({
       prefix !== p.options.subjectPrefix ||
       skipDeclined !== p.options.skipDeclined ||
       copyLocation !== p.options.copyLocation ||
-      recurrenceMode !== p.options.recurrence;
+      recurrenceMode !== p.options.recurrence ||
+      privateA !== p.options.privateCopiesA ||
+      privateB !== p.options.privateCopiesB;
     try {
       await api(`/sync-profiles/${p.id}`, {
         method: "PATCH",
@@ -889,6 +907,8 @@ function EditProfile({
               skipDeclined,
               copyLocation,
               recurrence: recurrenceMode,
+              privateCopiesA: twoWay && privateA,
+              privateCopiesB: privateB,
             },
           }),
         },
@@ -974,6 +994,19 @@ function EditProfile({
       </label>
       <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
       <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
+      <CheckRow
+        checked={privateB}
+        onChange={setPrivateB}
+        label={t.privateCopiesOn(p.destination.calendarName)}
+      />
+      {twoWay && (
+        <CheckRow
+          checked={privateA}
+          onChange={setPrivateA}
+          label={t.privateCopiesOn(p.source.calendarName)}
+        />
+      )}
+      <p className="text-xs text-muted md:col-span-2">{t.privateCopiesNote}</p>
       <label className="flex items-start gap-2 text-sm md:col-span-2">
         <input
           type="checkbox"

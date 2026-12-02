@@ -128,6 +128,18 @@ describe("two-way support", () => {
     expect(await fetchFn.calls[0]!.json()).toEqual({ subject: "New" });
   });
 
+  it("marks a copy private through sensitivity", async () => {
+    const fetchFn = queuedFetch([Response.json({ id: "ev1" })]);
+    await patchMicrosoftFields(
+      { accessToken: "at", fetch: fetchFn },
+      "cal",
+      "ev1",
+      { private: true },
+      "Europe/Rome",
+    );
+    expect(await fetchFn.calls[0]!.json()).toEqual({ sensitivity: "private" });
+  });
+
   it("writes a series rule with a range starting on the master's date", async () => {
     const fetchFn = queuedFetch([Response.json({ id: "m1" })]);
     await patchMicrosoftFields(
