@@ -39,6 +39,35 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 
 Full guide: [docs/deployment/self-hosting.md](docs/deployment/self-hosting.md).
 
+## Roadmap
+
+Planned work, roughly in order. Ideas come from daily use; other calendar providers may follow
+depending on community interest.
+
+Milestone 0.9.0 (hardening, validation, docs):
+
+- [x] Migration validation on a fresh database
+- [x] Accessibility review (axe checks in the end-to-end tests)
+- [x] Self-hosting guide validated on a fresh install
+- [ ] Full security review
+- [ ] Free plan measurements
+- [ ] Recurrence compatibility between providers
+- [ ] OAuth app publishing readiness (Google `workers.dev` redirect URIs)
+- [ ] Connecting real accounts on a fresh install
+- [ ] Deploy to Cloudflare button (needs the public repository)
+
+Features and improvements:
+
+- [x] Mark copies private, per destination calendar
+- [x] Open a profile from the overview straight into edit mode
+- [ ] Same-provider profiles: Microsoft 365 to Microsoft 365, Google to Google
+- [ ] Option to clean up the calendars when deleting a profile, behind a confirmation
+- [ ] Periodic e-mail report of upcoming appointments across connected calendars
+- [ ] Pagination for Activity (later Conflicts)
+- [ ] Replace the authenticator app without removing it first
+- [ ] Hide the sidebar title on desktop
+- [ ] Optional fully self-hosted deployment (container, home lab) besides Cloudflare
+
 ## Local development
 
 Requirements: Node.js 22+ (CI uses 24) and pnpm (version pinned in `package.json`).
