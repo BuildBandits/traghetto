@@ -3,10 +3,10 @@
 Open-source, cloud-native calendar synchronization between Microsoft 365 and Google Calendar,
 running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on PC.
 
-> **Status: early development (milestone 0.3.0).**
-> One-way synchronization works in both directions between Microsoft 365 and Google Calendar,
-> with preview, privacy options and per-user time zone. Two-way synchronization and real recurring
-> series arrive with 0.4.0.
+> **Status: pre-1.0 (0.6.0).**
+> One-way and two-way synchronization between Microsoft 365 and Google Calendar, with real
+> recurring series, preview before anything is written, privacy options, passkeys and
+> invitations for family members. Milestone 0.9.0 (hardening, validation, docs) is in progress.
 
 ## Goals
 
@@ -20,7 +20,7 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 
 | Model                          | Who configures OAuth apps              | Status                              |
 | ------------------------------ | -------------------------------------- | ----------------------------------- |
-| **Self-hosted** (primary)      | You, guided by the in-app setup wizard | Accounts connect; no sync yet       |
+| **Self-hosted** (primary)      | You, guided by the in-app setup wizard | Works; pre-1.0                      |
 | **Hosted** (multi-user, later) | The operator, once for all users       | Not available; same codebase, later |
 
 ### Self-hosting
@@ -35,6 +35,7 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 2. Sign in and open **Accounts**. The setup wizard guides you through registering your own
    Microsoft and Google OAuth apps, about 10 minutes each, once.
 3. Connect your accounts with one button per provider.
+4. Create a sync profile, check its preview, start it.
 
 Full guide: [docs/deployment/self-hosting.md](docs/deployment/self-hosting.md).
 

@@ -1,7 +1,6 @@
 # Self-hosting CalendarBridge
 
-Status: covers milestone 0.2.0 (sign-in, account connection, calendar discovery).
-Synchronization is not implemented yet.
+Status: covers 0.6.0 (one-way and two-way sync, recurring series, passkeys, invitations).
 
 You need a Cloudflare account (the free plan is enough), and accounts you can use to register an
 app with Microsoft and Google. Plan for about 10 minutes per provider, once.
@@ -31,6 +30,9 @@ pnpm run deploy          # builds, applies D1 migrations, deploys
 ```
 
 `pnpm run deploy` (not `pnpm deploy`, which is a different pnpm command).
+
+Before the first deploy, `wrangler secret put` offers to create the Worker: answer yes. The first
+`pnpm run deploy` then creates the D1 database and the queue and applies all migrations.
 
 ## 2. Sign in and run the setup wizard
 
@@ -80,6 +82,49 @@ Permissions requested:
 | Google    | `calendar.calendarlist.readonly`, `calendar.events.readonly`, `openid`, `email`, `profile` | `calendar.events.owned` instead of `calendar.events.readonly` |
 
 `calendar.events.owned` only allows changes in calendars you own.
+
+## 4. Create a sync profile
+
+In **Sync Profiles**, create a profile: source and destination calendars, one-way or two-way,
+what to copy, privacy (for example copy only "Busy" with no details), and how often to check for
+changes. A new profile does not run until you open its **Preview** once and then start it. The
+preview lists what will be created, changed or removed; nothing is written before that. The **Activity** page
+shows each run; **Conflicts** lists the automatic decisions of two-way profiles.
+
+Deleting a profile stops it and keeps the copies it already made.
+
+## Updating
+
+From your clone:
+
+```sh
+git pull
+pnpm install
+pnpm run deploy          # builds, applies new D1 migrations, deploys
+```
+
+Migrations run before the new code is deployed, so the new code never meets an old schema.
+Read the release notes in `CHANGELOG.md` first: "Known limitations" lists what changed in
+behavior.
+
+## Removing CalendarBridge
+
+1. In **Accounts**, disconnect each account. This revokes the stored tokens where the provider
+   allows it.
+2. Delete the Cloudflare resources. The Worker is the queue's consumer, so detach it first;
+   from your clone:
+
+   ```sh
+   npx wrangler queues consumer remove calendarbridge-sync calendarbridge
+   npx wrangler delete
+   npx wrangler queues delete calendarbridge-sync
+   npx wrangler d1 delete calendarbridge
+   ```
+
+3. Delete the app registrations in the Microsoft Entra admin center and in the Google Cloud
+   console.
+
+Copies already made stay in your calendars.
 
 ## Custom domain (optional)
 
@@ -138,10 +183,10 @@ If you lose your second factors and recovery codes, whoever controls the Cloudfl
 reset sign-in (ADR 0011). Run from a clone of the repository:
 
 ```sh
-pnpm exec wrangler d1 execute calendarbridge --remote --command \
-  "DELETE FROM auth_totp; DELETE FROM auth_recovery_codes; DELETE FROM auth_passkeys;
-   DELETE FROM instance_settings WHERE key = 'password_sign_in';"
+pnpm exec wrangler d1 execute calendarbridge --remote --command "DELETE FROM auth_totp; DELETE FROM auth_recovery_codes; DELETE FROM auth_passkeys; DELETE FROM instance_settings WHERE key = 'password_sign_in';"
 ```
+
+Keep the command on one line: on Windows, `pnpm exec` rejects arguments that span lines.
 
 Then sign in with `ADMIN_PASSWORD` alone and set up your sign-in methods again. To also sign out
 every browser, add `UPDATE sessions SET revoked_at = unixepoch() * 1000;` to the command.
@@ -153,8 +198,13 @@ invitee opens it, chooses a display name and creates a passkey. Each person has 
 connected accounts, profiles and settings; the app registrations from the setup wizard are shared.
 Removing someone signs them out and pauses their profiles; copies already made stay.
 
-## Not yet verified
+## Verification status
 
-These steps have only been exercised against mocked providers and local `wrangler dev`.
-Real-provider validation is planned before 1.0, including whether Google accepts
-`*.workers.dev` redirect URIs for an app in production without domain verification.
+- Install from a clone (option B) was run end to end on 2026-12-02 with new resources under a
+  separate name: secrets before the first deploy, resource provisioning, all migrations,
+  `workers.dev` sign-in, second-step setup, the sign-in reset above and removal.
+- Synchronization with real Microsoft 365 and Google accounts runs daily on the maintainer's
+  instance. Connecting accounts on a brand-new install was not repeated.
+- Not verified yet: the Deploy to Cloudflare button (needs the public repository), and whether
+  Google accepts `*.workers.dev` redirect URIs for an app in production without domain
+  verification.

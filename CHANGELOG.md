@@ -4,6 +4,22 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- Accessibility checks (axe, WCAG 2.2 AA) in the end-to-end tests for every page, light and
+  dark, desktop and mobile width.
+- Self-hosting guide: creating a sync profile, updating, removing CalendarBridge, verification
+  status.
+
+### Fixed
+
+- Text contrast of status badges (light theme) and primary buttons (dark theme); sign-in screens
+  have a main landmark and the second-step setup has a page title.
+- Sign-in attempt limit is atomic; a half-finished password sign-in ends after five wrong codes;
+  a manual run is not queued twice (migration 0016).
+- Self-hosting guide: the sign-in reset command is one line (Windows), and removal detaches the
+  queue consumer before deleting the Worker and the queue.
+
 ## [0.6.0] - 2026-12-01
 
 ### Known limitations
