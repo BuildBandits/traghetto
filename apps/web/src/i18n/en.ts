@@ -155,7 +155,6 @@ export const en = {
     providerName: { microsoft: "Microsoft 365", google: "Google" },
     pastDays: "Days in the past (0–365)",
     futureDays: "Days ahead (1–365)",
-    privacy: "Privacy",
     privateEvents: "Private events",
     privateBusy: 'Show as "Busy"',
     privateSkip: "Do not copy",

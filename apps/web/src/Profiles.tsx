@@ -421,14 +421,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
         )}
         {step === 2 && (
           <>
-            <PrivacyBox privateEvents={privateEvents} onPrivateEvents={setPrivateEvents}>
-              <CheckRow
-                checked={privateCopies}
-                onChange={setPrivateCopies}
-                label={t.privateCopiesOn(destCals?.find((c) => c.id === destCal)?.name ?? "")}
-                hint={t.privateCopiesNote}
-              />
-            </PrivacyBox>
+            <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
             <label className="block text-sm">
               {t.prefix}
               <input
@@ -438,6 +431,12 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
                 className={inputClass}
               />
             </label>
+            <CheckRow
+              checked={privateCopies}
+              onChange={setPrivateCopies}
+              label={t.privateCopiesOn(destCals?.find((c) => c.id === destCal)?.name ?? "")}
+              hint={t.privateCopiesNote}
+            />
           </>
         )}
         {step === 4 && (
@@ -922,84 +921,94 @@ function EditProfile({
     <form
       onSubmit={submit}
       aria-label={t.edit}
-      className="mt-4 grid gap-3 rounded-xl bg-page p-3.5 md:grid-cols-2"
+      className="mt-4 grid gap-4 rounded-xl bg-page p-3.5"
     >
-      <label className="block text-sm md:col-span-2">
+      <label className="block text-sm">
         {t.name}
         <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
       </label>
-      <label className="block text-sm">
-        {t.pastDays}
-        <input
-          type="number"
-          min={0}
-          max={365}
-          value={past}
-          onChange={(e) => setPast(Number(e.target.value))}
-          className={inputClass}
-        />
-      </label>
-      <label className="block text-sm">
-        {t.futureDays}
-        <input
-          type="number"
-          min={1}
-          max={365}
-          value={future}
-          onChange={(e) => setFuture(Number(e.target.value))}
-          className={inputClass}
-        />
-      </label>
-      <label className="block text-sm">
-        {t.interval}
-        <select
-          value={interval}
-          onChange={(e) => setIntervalMinutes(Number(e.target.value))}
-          className={inputClass}
-        >
-          {SYNC_INTERVAL_PRESETS.map((m) => (
-            <option key={m} value={m}>
-              {t.every(m)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm">
-        {t.recurrence}
-        <select
-          value={recurrenceMode}
-          onChange={(e) => setRecurrenceMode(e.target.value as ProfileOptions["recurrence"])}
-          className={inputClass}
-        >
-          <option value="series">{t.recurrenceSeries}</option>
-          <option value="occurrences">{t.recurrenceOccurrences}</option>
-        </select>
-      </label>
-      <label className="block text-sm">
-        {t.prefix}
-        <input value={prefix} onChange={(e) => setPrefix(e.target.value)} className={inputClass} />
-      </label>
-      <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
-      <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
-      <PrivacyBox privateEvents={privateEvents} onPrivateEvents={setPrivateEvents}>
+      <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
+      <Section title={t.wizard[1]!}>
+        <label className="block text-sm md:col-span-2">
+          {t.recurrence}
+          <select
+            value={recurrenceMode}
+            onChange={(e) => setRecurrenceMode(e.target.value as ProfileOptions["recurrence"])}
+            className={inputClass}
+          >
+            <option value="series">{t.recurrenceSeries}</option>
+            <option value="occurrences">{t.recurrenceOccurrences}</option>
+          </select>
+        </label>
+        <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
+        <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
+      </Section>
+      <Section title={t.wizard[2]!}>
+        <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
+        <label className="block text-sm">
+          {t.prefix}
+          <input
+            value={prefix}
+            onChange={(e) => setPrefix(e.target.value)}
+            className={inputClass}
+          />
+        </label>
         <CheckRow
           checked={privateB}
           onChange={setPrivateB}
           label={t.privateCopiesOn(p.destination.calendarName)}
+          {...(!twoWay && { hint: t.privateCopiesNote })}
         />
         {twoWay && (
           <CheckRow
             checked={privateA}
             onChange={setPrivateA}
             label={t.privateCopiesOn(p.source.calendarName)}
+            hint={t.privateCopiesNote}
           />
         )}
-        <p className="text-xs text-muted">{t.privateCopiesNote}</p>
-      </PrivacyBox>
-      <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
-      <p className="text-xs md:col-span-2">{t.editNote}</p>
+      </Section>
+      <Section title={t.wizard[3]!}>
+        <label className="block text-sm">
+          {t.pastDays}
+          <input
+            type="number"
+            min={0}
+            max={365}
+            value={past}
+            onChange={(e) => setPast(Number(e.target.value))}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          {t.futureDays}
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={future}
+            onChange={(e) => setFuture(Number(e.target.value))}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          {t.interval}
+          <select
+            value={interval}
+            onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+            className={inputClass}
+          >
+            {SYNC_INTERVAL_PRESETS.map((m) => (
+              <option key={m} value={m}>
+                {t.every(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Section>
+      <p className="text-xs">{t.editNote}</p>
       {error && <ErrorText>{error}</ErrorText>}
-      <div className="flex gap-2 md:col-span-2">
+      <div className="flex gap-2">
         <Button type="submit">{strings.setup.save}</Button>
         <Button variant="secondary" onClick={onCancel}>
           {strings.setup.cancel}
@@ -1062,31 +1071,35 @@ function TwoWayPreviewView({
   );
 }
 
-/** Privacy options grouped in one box: how private events are copied, and private copies. */
-function PrivacyBox({
+/** How private source events are copied (wizard and edit form). */
+function PrivacyFields({
   privateEvents,
   onPrivateEvents,
-  children,
 }: {
   privateEvents: ProfileOptions["privateEvents"];
   onPrivateEvents: (v: ProfileOptions["privateEvents"]) => void;
-  children: React.ReactNode;
 }) {
   return (
-    <fieldset className="space-y-3 rounded-xl border border-line p-3.5 md:col-span-2">
-      <legend className="px-1 text-sm font-medium">{t.privacy}</legend>
-      <label className="block text-sm">
-        {t.privateEvents}
-        <select
-          value={privateEvents}
-          onChange={(e) => onPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
-          className={inputClass}
-        >
-          <option value="busy_placeholder">{t.privateBusy}</option>
-          <option value="skip">{t.privateSkip}</option>
-          <option value="copy_subject">{t.privateCopy}</option>
-        </select>
-      </label>
+    <label className="block text-sm">
+      {t.privateEvents}
+      <select
+        value={privateEvents}
+        onChange={(e) => onPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
+        className={inputClass}
+      >
+        <option value="busy_placeholder">{t.privateBusy}</option>
+        <option value="skip">{t.privateSkip}</option>
+        <option value="copy_subject">{t.privateCopy}</option>
+      </select>
+    </label>
+  );
+}
+
+/** A titled group of the edit form, named like the matching wizard step. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="grid gap-3 border-t border-line pt-3 md:grid-cols-2">
+      <legend className="pr-2 text-sm font-semibold">{title}</legend>
       {children}
     </fieldset>
   );

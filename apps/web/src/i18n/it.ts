@@ -157,7 +157,6 @@ export const it: Strings = {
     providerName: { microsoft: "Microsoft 365", google: "Google" },
     pastDays: "Giorni nel passato (0–365)",
     futureDays: "Giorni nel futuro (1–365)",
-    privacy: "Privacy",
     privateEvents: "Eventi privati",
     privateBusy: "Mostra come «Occupato»",
     privateSkip: "Non copiare",
