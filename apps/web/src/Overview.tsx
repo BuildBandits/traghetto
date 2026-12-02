@@ -131,7 +131,13 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
               </div>
               <Button
                 variant={state === "needs_preview" ? "next" : "secondary"}
-                onClick={() => onNavigate("/profiles")}
+                onClick={() =>
+                  onNavigate(
+                    state === "needs_preview"
+                      ? "/profiles"
+                      : `/profiles?edit=${encodeURIComponent(p.id)}`,
+                  )
+                }
               >
                 {state === "needs_preview" ? section("profiles").preview : t.open}
               </Button>

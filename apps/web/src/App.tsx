@@ -34,7 +34,8 @@ function usePath(): [string, (to: string) => void] {
   }, []);
   const navigate = (to: string) => {
     history.pushState(null, "", to);
-    setPath(to);
+    // A query (e.g. /profiles?edit=id) is read by the page itself.
+    setPath(new URL(to, location.href).pathname);
   };
   return [path, navigate];
 }

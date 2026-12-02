@@ -526,7 +526,16 @@ function ProfileCard({
   const elapsed = running ? Math.max(0, Math.round((Date.now() - run.since) / 1000)) : 0;
   const [preview, setPreview] = useState<SyncPreview | TwoWayPreview | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
-  const [editing, setEditing] = useState(false);
+  // Opened from the overview with ?edit=<id>: start in edit mode, once.
+  const [editing, setEditing] = useState(
+    () => new URLSearchParams(location.search).get("edit") === p.id,
+  );
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!editing || new URLSearchParams(location.search).get("edit") !== p.id) return;
+    history.replaceState(null, "", location.pathname);
+    titleRef.current?.scrollIntoView({ block: "start" });
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -583,7 +592,9 @@ function ProfileCard({
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">{p.name}</h2>
+          <h2 ref={titleRef} className="text-lg font-semibold">
+            {p.name}
+          </h2>
           <div className="mt-1">
             <ProfileRoute profile={p} />
           </div>
