@@ -12,3 +12,7 @@ minimumReleaseAgeExclude:
 allowBuilds:
   esbuild: true
   workerd: true
+
+# Dependabot alert #2: miniflare pins ws 8.21.0 (pong DoS, fixed in 8.23.0). Dev-only.
+overrides:
+  ws: 8.23.0
