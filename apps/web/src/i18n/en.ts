@@ -161,7 +161,9 @@ export const en = {
     privateCopy: "Copy the subject",
     privateCopiesOn: (calendar: string) => `Mark copies in "${calendar}" as private`,
     privateCopiesNote:
-      "People who can see that calendar, such as a manager, see only the time. Turning it off later leaves existing copies private.",
+      "People who can see a calendar marked this way, such as a manager, see only the time of the copies.",
+    privateCopiesTwoWayNote:
+      "In a two-way profile, turning it off later leaves existing copies private.",
     prefix: "Subject prefix (optional)",
     skipDeclined: "Skip meetings I declined",
     copyLocation: "Copy the location",
@@ -263,7 +265,7 @@ export const en = {
     newIn: (name: string) => `New in ${name}`,
     interval: "Check for changes",
     editNote:
-      "Changing what is copied or the days in the past pauses the profile: show the preview again, then start it. Existing copies are updated to the new settings.",
+      "Saving these changes pauses the profile: show the preview again, then start it. Existing copies are updated to the new settings.",
     duplicatesIntro: (pairs: number, unmatched: number) =>
       `${pairs} copies have an identical event that already existed in the destination (same subject and times). ${unmatched} copies have no match.`,
     adoptExplain:

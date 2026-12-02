@@ -415,13 +415,6 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
                 <option value="occurrences">{t.recurrenceOccurrences}</option>
               </select>
             </label>
-            <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
-            <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
             <label className="block text-sm">
               {t.prefix}
               <input
@@ -431,6 +424,13 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
                 className={inputClass}
               />
             </label>
+            <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
+            <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
             <CheckRow
               checked={privateCopies}
               onChange={setPrivateCopies}
@@ -878,17 +878,21 @@ function EditProfile({
   const [privateB, setPrivateB] = useState(p.options.privateCopiesB);
   const [error, setError] = useState<string | null>(null);
 
+  const optionsChanged =
+    privateEvents !== p.options.privateEvents ||
+    prefix !== p.options.subjectPrefix ||
+    skipDeclined !== p.options.skipDeclined ||
+    copyLocation !== p.options.copyLocation ||
+    recurrenceMode !== p.options.recurrence ||
+    privateA !== p.options.privateCopiesA ||
+    privateB !== p.options.privateCopiesB;
+  // Same rule as the API: these changes need a fresh preview before the profile runs again.
+  const pauses =
+    optionsChanged || past !== p.windowPastDays || twoWay !== (p.direction === "bidirectional");
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const optionsChanged =
-      privateEvents !== p.options.privateEvents ||
-      prefix !== p.options.subjectPrefix ||
-      skipDeclined !== p.options.skipDeclined ||
-      copyLocation !== p.options.copyLocation ||
-      recurrenceMode !== p.options.recurrence ||
-      privateA !== p.options.privateCopiesA ||
-      privateB !== p.options.privateCopiesB;
     try {
       await api(`/sync-profiles/${p.id}`, {
         method: "PATCH",
@@ -921,7 +925,7 @@ function EditProfile({
     <form
       onSubmit={submit}
       aria-label={t.edit}
-      className="mt-4 grid gap-4 rounded-xl bg-page p-3.5"
+      className="mt-4 flex flex-col gap-4 rounded-xl bg-page p-3.5"
     >
       <label className="block text-sm">
         {t.name}
@@ -929,7 +933,7 @@ function EditProfile({
       </label>
       <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
       <Section title={t.wizard[1]!}>
-        <label className="block text-sm md:col-span-2">
+        <label className="block text-sm">
           {t.recurrence}
           <select
             value={recurrenceMode}
@@ -940,11 +944,6 @@ function EditProfile({
             <option value="occurrences">{t.recurrenceOccurrences}</option>
           </select>
         </label>
-        <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
-        <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
-      </Section>
-      <Section title={t.wizard[2]!}>
-        <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
         <label className="block text-sm">
           {t.prefix}
           <input
@@ -953,20 +952,28 @@ function EditProfile({
             className={inputClass}
           />
         </label>
+        <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
+        <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
+      </Section>
+      <Section title={t.wizard[2]!}>
+        <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
         <CheckRow
           checked={privateB}
           onChange={setPrivateB}
           label={t.privateCopiesOn(p.destination.calendarName)}
-          {...(!twoWay && { hint: t.privateCopiesNote })}
         />
         {twoWay && (
           <CheckRow
             checked={privateA}
             onChange={setPrivateA}
             label={t.privateCopiesOn(p.source.calendarName)}
-            hint={t.privateCopiesNote}
           />
         )}
+        {/* One note for both boxes, aligned with their labels (16px box + 10px gap). */}
+        <p className="pl-[26px] text-xs text-muted md:col-span-2">
+          {t.privateCopiesNote}
+          {twoWay && ` ${t.privateCopiesTwoWayNote}`}
+        </p>
       </Section>
       <Section title={t.wizard[3]!}>
         <label className="block text-sm">
@@ -1006,7 +1013,11 @@ function EditProfile({
           </select>
         </label>
       </Section>
-      <p className="text-xs">{t.editNote}</p>
+      {pauses && (
+        <p role="status" className="rounded-lg border border-warn bg-warn-soft px-3 py-2 text-xs">
+          {t.editNote}
+        </p>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex gap-2">
         <Button type="submit">{strings.setup.save}</Button>

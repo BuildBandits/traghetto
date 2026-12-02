@@ -163,7 +163,9 @@ export const it: Strings = {
     privateCopy: "Copia l'oggetto",
     privateCopiesOn: (calendar: string) => `Segna come private le copie in «${calendar}»`,
     privateCopiesNote:
-      "Chi vede quel calendario, per esempio un responsabile, vede solo l'orario. Se lo disattivi in seguito, le copie esistenti restano private.",
+      "Chi vede un calendario segnato così, per esempio un responsabile, vede solo l'orario delle copie.",
+    privateCopiesTwoWayNote:
+      "In un profilo a due vie, se lo disattivi in seguito le copie esistenti restano private.",
     prefix: "Prefisso dell'oggetto (facoltativo)",
     skipDeclined: "Salta le riunioni che ho rifiutato",
     copyLocation: "Copia il luogo",
@@ -268,7 +270,7 @@ export const it: Strings = {
     newIn: (name: string) => `Nuovi in ${name}`,
     interval: "Controlla le modifiche",
     editNote:
-      "Se cambi cosa viene copiato o i giorni nel passato, il profilo va in pausa: rifai l'anteprima e poi riavvialo. Le copie esistenti vengono aggiornate alle nuove impostazioni.",
+      "Salvando queste modifiche il profilo va in pausa: rifai l'anteprima e poi riavvialo. Le copie esistenti vengono aggiornate alle nuove impostazioni.",
     duplicatesIntro: (pairs: number, unmatched: number) =>
       `${pairs} copie hanno un evento identico già presente nella destinazione (stesso oggetto e orari). ${unmatched} copie non hanno corrispondenze.`,
     adoptExplain:
