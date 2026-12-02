@@ -421,20 +421,14 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
         )}
         {step === 2 && (
           <>
-            <label className="block text-sm">
-              {t.privateEvents}
-              <select
-                value={privateEvents}
-                onChange={(e) =>
-                  setPrivateEvents(e.target.value as ProfileOptions["privateEvents"])
-                }
-                className={inputClass}
-              >
-                <option value="busy_placeholder">{t.privateBusy}</option>
-                <option value="skip">{t.privateSkip}</option>
-                <option value="copy_subject">{t.privateCopy}</option>
-              </select>
-            </label>
+            <PrivacyBox privateEvents={privateEvents} onPrivateEvents={setPrivateEvents}>
+              <CheckRow
+                checked={privateCopies}
+                onChange={setPrivateCopies}
+                label={t.privateCopiesOn(destCals?.find((c) => c.id === destCal)?.name ?? "")}
+                hint={t.privateCopiesNote}
+              />
+            </PrivacyBox>
             <label className="block text-sm">
               {t.prefix}
               <input
@@ -444,12 +438,6 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
                 className={inputClass}
               />
             </label>
-            <CheckRow
-              checked={privateCopies}
-              onChange={setPrivateCopies}
-              label={t.privateCopiesOn(destCals?.find((c) => c.id === destCal)?.name ?? "")}
-              hint={t.privateCopiesNote}
-            />
           </>
         )}
         {step === 4 && (
@@ -988,48 +976,27 @@ function EditProfile({
         </select>
       </label>
       <label className="block text-sm">
-        {t.privateEvents}
-        <select
-          value={privateEvents}
-          onChange={(e) => setPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
-          className={inputClass}
-        >
-          <option value="busy_placeholder">{t.privateBusy}</option>
-          <option value="skip">{t.privateSkip}</option>
-          <option value="copy_subject">{t.privateCopy}</option>
-        </select>
-      </label>
-      <label className="block text-sm">
         {t.prefix}
         <input value={prefix} onChange={(e) => setPrefix(e.target.value)} className={inputClass} />
       </label>
       <CheckRow checked={skipDeclined} onChange={setSkipDeclined} label={t.skipDeclined} />
       <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
-      <CheckRow
-        checked={privateB}
-        onChange={setPrivateB}
-        label={t.privateCopiesOn(p.destination.calendarName)}
-      />
-      {twoWay && (
+      <PrivacyBox privateEvents={privateEvents} onPrivateEvents={setPrivateEvents}>
         <CheckRow
-          checked={privateA}
-          onChange={setPrivateA}
-          label={t.privateCopiesOn(p.source.calendarName)}
+          checked={privateB}
+          onChange={setPrivateB}
+          label={t.privateCopiesOn(p.destination.calendarName)}
         />
-      )}
-      <p className="text-xs text-muted md:col-span-2">{t.privateCopiesNote}</p>
-      <label className="flex items-start gap-2 text-sm md:col-span-2">
-        <input
-          type="checkbox"
-          checked={twoWay}
-          onChange={(e) => setTwoWay(e.target.checked)}
-          className="mt-1"
-        />
-        <span>
-          {t.twoWay}
-          <span className="block text-xs text-muted">{t.twoWayNote}</span>
-        </span>
-      </label>
+        {twoWay && (
+          <CheckRow
+            checked={privateA}
+            onChange={setPrivateA}
+            label={t.privateCopiesOn(p.source.calendarName)}
+          />
+        )}
+        <p className="text-xs text-muted">{t.privateCopiesNote}</p>
+      </PrivacyBox>
+      <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
       <p className="text-xs md:col-span-2">{t.editNote}</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex gap-2 md:col-span-2">
@@ -1092,6 +1059,36 @@ function TwoWayPreviewView({
         </>
       )}
     </section>
+  );
+}
+
+/** Privacy options grouped in one box: how private events are copied, and private copies. */
+function PrivacyBox({
+  privateEvents,
+  onPrivateEvents,
+  children,
+}: {
+  privateEvents: ProfileOptions["privateEvents"];
+  onPrivateEvents: (v: ProfileOptions["privateEvents"]) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className="space-y-3 rounded-xl border border-line p-3.5 md:col-span-2">
+      <legend className="px-1 text-sm font-medium">{t.privacy}</legend>
+      <label className="block text-sm">
+        {t.privateEvents}
+        <select
+          value={privateEvents}
+          onChange={(e) => onPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
+          className={inputClass}
+        >
+          <option value="busy_placeholder">{t.privateBusy}</option>
+          <option value="skip">{t.privateSkip}</option>
+          <option value="copy_subject">{t.privateCopy}</option>
+        </select>
+      </label>
+      {children}
+    </fieldset>
   );
 }
 
