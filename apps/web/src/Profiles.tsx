@@ -266,7 +266,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
             aria-current={i === step ? "step" : undefined}
             className={`rounded-full border px-2.5 py-0.5 text-xs ${
               i === step
-                ? "border-brand bg-brand text-white"
+                ? "border-brand bg-brand text-on-brand"
                 : i < step
                   ? "border-ok bg-ok-soft text-ok"
                   : "border-line bg-page text-muted"

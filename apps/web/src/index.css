@@ -17,6 +17,7 @@
   --color-muted: var(--cb-muted);
   --color-brand: var(--cb-brand);
   --color-brand-soft: var(--cb-brand-soft);
+  --color-on-brand: var(--cb-on-brand);
   --color-ok: var(--cb-ok);
   --color-ok-soft: var(--cb-ok-soft);
   --color-warn: var(--cb-warn);
@@ -37,6 +38,7 @@
   --cb-muted: #5b6b82;
   --cb-brand: #1f5bd6;
   --cb-brand-soft: #e7eefc;
+  --cb-on-brand: #ffffff;
   /* ok and warn darkened to reach 4.5:1 on their soft backgrounds (WCAG AA). */
   --cb-ok: #1f7a3d;
   --cb-ok-soft: #e5f5ea;
@@ -58,6 +60,8 @@
   --cb-muted: #93a3bb;
   --cb-brand: #6b9cff;
   --cb-brand-soft: #1b2a47;
+  /* White on the light dark-theme blue is 2.7:1; the page color is 6.8:1. */
+  --cb-on-brand: #0f1520;
   --cb-ok: #4cc777;
   --cb-ok-soft: #15301f;
   --cb-warn: #f0b04d;

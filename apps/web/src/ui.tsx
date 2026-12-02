@@ -29,7 +29,7 @@ export function Button({
   variant?: "primary" | "secondary" | "danger" | "next";
 }) {
   const styles = {
-    primary: "border border-brand bg-brand text-white hover:opacity-90",
+    primary: "border border-brand bg-brand text-on-brand hover:opacity-90",
     secondary: "border border-line bg-surface text-ink hover:border-brand",
     danger: "border border-line bg-surface text-bad hover:border-bad",
     // The step the user should take next (e.g. Preview before Start).
