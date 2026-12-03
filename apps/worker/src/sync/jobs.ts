@@ -2,6 +2,7 @@ import { ProviderError } from "@calendarbridge/core";
 import { acquireJobLease, releaseJobLease } from "@calendarbridge/database";
 import type { SyncJobMessage } from "@calendarbridge/shared";
 import { type Deps, randomId } from "../context";
+import { runCleanup } from "./cleanup";
 import { type ProfileRow, recordRun, runProfile } from "./engine";
 import { runTwoWay } from "./twoway";
 
@@ -13,7 +14,8 @@ const BACKOFF_MINUTES = 30;
 export async function dispatchDueProfiles(env: Env, now: number): Promise<number> {
   const { results } = await env.DB.prepare(
     `SELECT id, sync_interval_minutes FROM sync_profiles
-      WHERE enabled = 1 AND health_status NOT IN ('paused', 'reauth_required')
+      WHERE ((enabled = 1 AND health_status NOT IN ('paused', 'reauth_required'))
+          OR removing_at IS NOT NULL)
         AND (next_run_at IS NULL OR next_run_at <= ?)
       ORDER BY next_run_at LIMIT ?`,
   )
@@ -67,7 +69,9 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
   const profile = await env.DB.prepare("SELECT * FROM sync_profiles WHERE id = ?")
     .bind(msg.profileId)
     .first<ProfileRow>();
-  if (!profile || !profile.enabled || profile.health_status === "paused") return;
+  if (!profile) return;
+  if (profile.removing_at !== null) return processCleanup(env, deps, profile);
+  if (!profile.enabled || profile.health_status === "paused") return;
 
   // One active job per profile (unique partial index); reuse it if it exists.
   await env.DB.prepare(
@@ -137,6 +141,35 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
         category,
         message: err instanceof Error ? err.message : "unknown",
       }),
+    );
+  }
+}
+
+/** One slice of removing a profile's copies, under the profile lease (ADR 0012). */
+async function processCleanup(env: Env, deps: Deps, profile: ProfileRow): Promise<void> {
+  try {
+    const result = await withProfileLease(env, deps, profile, () => runCleanup(env, deps, profile));
+    if (result === null) return; // A run holds the lease; the scheduler retries.
+    if (result.remaining > 0) {
+      await env.DB.prepare(
+        "UPDATE sync_profiles SET health_status = 'unknown', health_reason = NULL WHERE id = ?",
+      )
+        .bind(profile.id)
+        .run();
+      await env.SYNC_QUEUE.send({ profileId: profile.id, trigger: "continuation" });
+    }
+    console.log(JSON.stringify({ event: "profile_cleanup", profileId: profile.id, ...result }));
+  } catch (err) {
+    const category = err instanceof ProviderError ? err.category : "unexpected_error";
+    // Shown on the profile; the scheduler retries later, or the person deletes without cleanup.
+    await env.DB.prepare(
+      `UPDATE sync_profiles SET health_status = 'degraded', health_reason = ?1,
+         next_run_at = ?2, updated_at = ?3 WHERE id = ?4`,
+    )
+      .bind(category, deps.now() + BACKOFF_MINUTES * 60_000, deps.now(), profile.id)
+      .run();
+    console.warn(
+      JSON.stringify({ event: "profile_cleanup_failed", profileId: profile.id, category }),
     );
   }
 }

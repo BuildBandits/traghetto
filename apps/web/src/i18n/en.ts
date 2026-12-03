@@ -243,12 +243,32 @@ export const en = {
     findDuplicatesHelp:
       "For calendars that already contain copies made by another tool. Matches the same subject and times; nothing changes until you confirm.",
     tools: "Tools",
+    findDuplicatesButton: "Scan",
+    deleteHelp: "Stops the profile for good. The copies it made stay, or you can remove them too.",
+    deleteButton: "Delete",
+    moreInfo: "More information",
     wizardSteps: "Steps",
     wizard: ["Calendars", "What to copy", "Privacy", "Schedule", "Create"],
     back: "Back",
     next: (step: string) => `Next: ${step}`,
     wizardAfter: "After creating it, show the preview once, then start synchronizing.",
     deleteKeepsCopies: "Copies already made stay in the destination calendar.",
+    deleteTitle: "Delete this profile?",
+    deleteCopies: (n: number | null) =>
+      n === null
+        ? "Also remove the copies this profile made"
+        : `Also remove the copies this profile made (${n})`,
+    deleteCopiesHelp:
+      "Only events CalendarBridge created and still marked as copies are deleted, also outside the window; originals are never touched. Large calendars take a few minutes.",
+    deleteCopiesReadOnly:
+      "Not available: an account this profile writes to is read-only. Switch it to read and write in Accounts first.",
+    deleteWithCopies: "Delete profile and copies",
+    removingBadge: "Removing",
+    removingLeft: (n: number) =>
+      `Removing the copies in the background: ${n} left. The profile disappears when it is done.`,
+    removingFailed: (reason: string) => `Removal stopped (${reason}); it retries in 30 minutes.`,
+    removeNow: "Delete now, keep what is left",
+    removeNowHelp: "Copies not removed yet stay in the calendar.",
     stepPreviewTitle: "Step 1 of 2: show the preview",
     stepPreviewText:
       "The preview shows what will be created, changed or removed before anything is written. Then start the profile.",

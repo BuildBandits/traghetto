@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Wordmark } from "./ui";
 
 // Public policy pages for a self-hosted installation. Google requires a privacy policy and terms
 // URL on the OAuth consent screen before an app can be published. The installation's operator
@@ -8,23 +9,34 @@ const PROJECT_URL = "https://github.com/gioxx/calendarbridge";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10 text-sm leading-6 [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3">
-      <h1 className="mb-4 text-2xl font-semibold">{title}</h1>
-      {children}
-      <p className="mt-8 text-xs text-muted">
-        <a href="/" className="underline">
-          CalendarBridge
-        </a>{" "}
-        ·{" "}
-        <a href="/privacy" className="underline">
-          Privacy
-        </a>{" "}
-        ·{" "}
-        <a href="/terms" className="underline">
-          Terms
+    <>
+      <header className="border-b border-line bg-surface">
+        <a
+          href="/"
+          className="mx-auto flex max-w-2xl items-center gap-2.5 px-4 py-3 font-display text-lg font-semibold"
+        >
+          <img src="/icon-192.png" alt="" width={32} height={32} />
+          <Wordmark />
         </a>
-      </p>
-    </main>
+      </header>
+      <main className="mx-auto max-w-2xl px-4 py-10 text-sm leading-6 [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3">
+        <h1 className="mb-4 text-2xl font-semibold">{title}</h1>
+        {children}
+        <p className="mt-8 text-xs text-muted">
+          <a href="/" className="underline">
+            CalendarBridge
+          </a>{" "}
+          ·{" "}
+          <a href="/privacy" className="underline">
+            Privacy
+          </a>{" "}
+          ·{" "}
+          <a href="/terms" className="underline">
+            Terms
+          </a>
+        </p>
+      </main>
+    </>
   );
 }
 

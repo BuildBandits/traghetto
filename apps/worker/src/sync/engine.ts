@@ -39,6 +39,8 @@ export interface ProfileRow {
   previewed_at: number | null;
   health_status: string;
   health_reason: string | null;
+  /** Set while the profile's copies are being removed before deleting it (ADR 0012). */
+  removing_at: number | null;
 }
 
 export function parseOptions(json: string): CopyOptions {

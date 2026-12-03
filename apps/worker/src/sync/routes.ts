@@ -86,6 +86,7 @@ type Row = ProfileRow & {
   job_status: "queued" | "running" | "deferred" | null;
   job_since: number | null;
   typical_ms: number | null;
+  removing_left: number | null;
 };
 
 // The active job (at most one per profile) and how long the last finished run took.
@@ -95,7 +96,9 @@ const SELECT_PROFILE = `SELECT p.*, a.provider AS a_provider, b.provider AS b_pr
     (SELECT j.created_at ${ACTIVE_JOB}) AS job_since,
     (SELECT r.finished_at - r.started_at FROM sync_runs r
       WHERE r.profile_id = p.id AND r.finished_at IS NOT NULL
-      ORDER BY r.started_at DESC LIMIT 1) AS typical_ms
+      ORDER BY r.started_at DESC LIMIT 1) AS typical_ms,
+    CASE WHEN p.removing_at IS NOT NULL THEN
+      (SELECT COUNT(*) FROM event_mappings m WHERE m.profile_id = p.id) END AS removing_left
   FROM sync_profiles p
   JOIN connections a ON a.id = p.a_connection_id
   JOIN connections b ON b.id = p.b_connection_id`;
@@ -131,6 +134,7 @@ function summary(r: Row): SyncProfileSummary {
       ? { status: r.job_status === "queued" ? "queued" : "running", since: iso(r.job_since)! }
       : null,
     typicalSeconds: r.typical_ms === null ? null : Math.max(1, Math.round(r.typical_ms / 1000)),
+    removing: r.removing_left === null ? null : { remaining: r.removing_left },
   };
 }
 
@@ -138,10 +142,12 @@ async function queueManualRun(c: AppContext, row: Row): Promise<void> {
   await c.env.SYNC_QUEUE.send({ profileId: row.id, trigger: "manual" } satisfies SyncJobMessage);
 }
 
-async function ownedProfile(c: AppContext): Promise<Row | null> {
-  return c.env.DB.prepare(`${SELECT_PROFILE} WHERE p.id = ? AND p.user_id = ?`)
+/** The caller's profile. One being removed (ADR 0012) counts as gone, except for deleting. */
+async function ownedProfile(c: AppContext, { removing = false } = {}): Promise<Row | null> {
+  const row = await c.env.DB.prepare(`${SELECT_PROFILE} WHERE p.id = ? AND p.user_id = ?`)
     .bind(c.req.param("id"), c.var.userId)
     .first<Row>();
+  return row && (removing || row.removing_at === null) ? row : null;
 }
 
 export const profileRoutes = new Hono<AppEnv>()
@@ -314,12 +320,49 @@ export const profileRoutes = new Hono<AppEnv>()
       .run();
     return c.json(summary((await ownedProfile(c))!));
   })
-  .delete("/:id", async (c) => {
+  // Copies made by the profile: what "remove the copies too" would delete at most.
+  .get("/:id/copies", async (c) => {
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
-    // Copies already created stay in the destination calendar (spec section 20).
-    await c.env.DB.prepare("DELETE FROM sync_profiles WHERE id = ?").bind(row.id).run();
-    return c.body(null, 204);
+    const count = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM event_mappings WHERE profile_id = ?
+         AND status <> 'dest_deleted' AND kind <> 'series_unsupported'`,
+    )
+      .bind(row.id)
+      .first<number>("n");
+    return c.json({ count: count ?? 0 });
+  })
+  // ?cleanup=1 removes the copies first, in the background (ADR 0012). Without it the copies
+  // stay (spec section 20); it also ends a removal still in progress, leaving what is left.
+  .delete("/:id", async (c) => {
+    const row = await ownedProfile(c, { removing: true });
+    if (!row) return apiError(c, 404, "not_found", "Profile not found");
+    if (c.req.query("cleanup") !== "1") {
+      await c.env.DB.prepare("DELETE FROM sync_profiles WHERE id = ?").bind(row.id).run();
+      return c.body(null, 204);
+    }
+    const writers =
+      row.direction === "bidirectional"
+        ? [row.a_connection_id, row.b_connection_id]
+        : [row.b_connection_id];
+    const readOnly = await c.env.DB.prepare(
+      `SELECT 1 FROM connections WHERE access <> 'readwrite'
+         AND id IN (${writers.map(() => "?").join(", ")})`,
+    )
+      .bind(...writers)
+      .first();
+    if (readOnly) {
+      return apiError(c, 400, "invalid_request", "Switch the account to read and write first");
+    }
+    const now = c.var.deps.now();
+    await c.env.DB.prepare(
+      `UPDATE sync_profiles SET removing_at = ?1, enabled = 0, health_status = 'unknown',
+         health_reason = NULL, next_run_at = ?1, updated_at = ?1 WHERE id = ?2`,
+    )
+      .bind(now, row.id)
+      .run();
+    await queueManualRun(c, row);
+    return c.body(null, 202);
   })
   .post("/:id/preview", async (c) => {
     const row = await ownedProfile(c);

@@ -10,13 +10,22 @@ import {
   DEFAULT_SYNC_INTERVAL,
   SYNC_INTERVAL_PRESETS,
 } from "@calendarbridge/shared";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { api, ApiRequestError } from "./api";
 import { isStale, profileState, staleMinutes, stateTone } from "./profileState";
 import { ProfileRoute } from "./ProfileRoute";
 import { formatWhen, useSettings } from "./userSettings";
 import { section, strings } from "./strings";
-import { Button, Card, ErrorText, inputClass, Pill } from "./ui";
+import { Button, Card, Chevron, ErrorText, InfoTip, inputClass, Pill } from "./ui";
 
 const t = section("profiles");
 
@@ -45,7 +54,7 @@ export function Profiles() {
   useEffect(load, [load]);
 
   const busy =
-    !!profiles?.some((p) => p.activeRun) ||
+    !!profiles?.some((p) => p.activeRun || p.removing) ||
     [...requested.values()].some((r) => Date.now() - r.at < QUEUE_WAIT_MS);
   // Every 3 s while something runs or was just requested, otherwise every minute; only visible.
   useEffect(() => {
@@ -592,6 +601,28 @@ function ProfileCard({
     }
   };
 
+  if (p.removing) {
+    return (
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="text-lg font-semibold">{p.name}</h2>
+          <Pill tone="warn">{t.removingBadge}</Pill>
+        </div>
+        <p role="status" className="mt-2 text-sm">
+          {t.removingLeft(p.removing.remaining)}
+        </p>
+        {p.healthReason && <ErrorText>{t.removingFailed(p.healthReason)}</ErrorText>}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button variant="danger" disabled={busy} onClick={() => act("", "DELETE")}>
+            {t.removeNow}
+          </Button>
+          <span className="text-xs text-muted">{t.removeNowHelp}</span>
+        </div>
+        {error && <ErrorText>{error}</ErrorText>}
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -683,8 +714,14 @@ function ProfileCard({
             </span>
           </span>
         )}
-        <Button variant="secondary" disabled={busy} onClick={() => setEditing(!editing)}>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+        >
           {t.edit}
+          <Chevron open={editing} />
         </Button>
       </div>
       {(running || finished || run?.status === "stalled") && (
@@ -719,24 +756,21 @@ function ProfileCard({
               onChange();
             }}
           />
-          <section className="mt-4 flex flex-col gap-3" aria-label={t.tools}>
-            <h3 className="text-sm font-semibold">{t.tools}</h3>
-            {p.destination.provider === "google" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line p-3.5">
-                <div className="min-w-0 text-sm">
-                  <b>{t.findDuplicates}</b>
-                  <p className="text-muted">{t.findDuplicatesHelp}</p>
-                </div>
-                <Button variant="secondary" disabled={busy} onClick={findDuplicates}>
-                  {t.findDuplicates}
-                </Button>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="danger" disabled={busy} onClick={() => act("", "DELETE")}>
-                {t.delete}
-              </Button>
-              <span className="text-xs text-muted">{t.deleteKeepsCopies}</span>
+          <section className="mt-4" aria-label={t.tools}>
+            <h3 className="mb-2 text-sm font-semibold">{t.tools}</h3>
+            <div className="divide-y divide-line rounded-xl border border-line">
+              {p.destination.provider === "google" && (
+                <ToolRow
+                  title={t.findDuplicates}
+                  help={t.findDuplicatesHelp}
+                  action={
+                    <Button variant="secondary" disabled={busy} onClick={findDuplicates}>
+                      {t.findDuplicatesButton}
+                    </Button>
+                  }
+                />
+              )}
+              <DeleteProfile profileId={p.id} readOnlyWriter={readOnlyWriter} onDone={onChange} />
             </div>
           </section>
         </>
@@ -752,6 +786,101 @@ function ProfileCard({
         />
       )}
     </Card>
+  );
+}
+
+/** Delete, after a confirmation that can also remove the copies (ADR 0012). */
+function DeleteProfile({
+  profileId,
+  readOnlyWriter,
+  onDone,
+}: {
+  profileId: string;
+  readOnlyWriter: boolean;
+  onDone: () => void;
+}) {
+  const [copies, setCopies] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [cleanup, setCleanup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const ask = () => {
+    setAsking(true);
+    setCleanup(false);
+    api<{ count: number }>(`/sync-profiles/${profileId}/copies`)
+      .then((r) => setCopies(r.count))
+      .catch(() => setCopies(null));
+  };
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/sync-profiles/${profileId}${cleanup ? "?cleanup=1" : ""}`, { method: "DELETE" });
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <ToolRow
+        title={t.delete}
+        help={t.deleteHelp}
+        action={
+          !asking && (
+            <Button variant="danger" onClick={ask}>
+              {t.deleteButton}
+            </Button>
+          )
+        }
+      />
+      {asking && (
+        <div
+          role="group"
+          aria-label={t.deleteTitle}
+          className="mx-3.5 mb-3.5 flex flex-col gap-3 rounded-lg border border-bad p-3.5 text-sm"
+        >
+          <b>{t.deleteTitle}</b>
+          <CheckRow
+            checked={cleanup}
+            onChange={setCleanup}
+            disabled={readOnlyWriter || copies === 0}
+            label={t.deleteCopies(copies)}
+            hint={t.deleteCopiesHelp}
+          />
+          {readOnlyWriter && <p className="text-xs text-muted">{t.deleteCopiesReadOnly}</p>}
+          {!cleanup && <p className="text-xs text-muted">{t.deleteKeepsCopies}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" disabled={busy} onClick={remove}>
+              {cleanup ? t.deleteWithCopies : t.delete}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setAsking(false)}>
+              {strings.setup.cancel}
+            </Button>
+          </div>
+          {error && <ErrorText>{error}</ErrorText>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One row of the Tools list: what it does on the left, its button on the right. A fixed button
+ * column keeps every button the same width and the same distance from its text.
+ */
+function ToolRow({ title, help, action }: { title: string; help: string; action: ReactNode }) {
+  return (
+    <div className="grid gap-3 p-3.5 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-center">
+      <div className="text-sm">
+        <b className="block">{title}</b>
+        <p className="text-muted">{help}</p>
+      </div>
+      <div className="[&>button]:w-28">{action}</div>
+    </div>
   );
 }
 
@@ -979,19 +1108,18 @@ function EditProfile({
           checked={privateB}
           onChange={setPrivateB}
           label={t.privateCopiesOn(p.destination.calendarName)}
+          hint={
+            twoWay ? `${t.privateCopiesNote} ${t.privateCopiesTwoWayNote}` : t.privateCopiesNote
+          }
         />
         {twoWay && (
           <CheckRow
             checked={privateA}
             onChange={setPrivateA}
             label={t.privateCopiesOn(p.source.calendarName)}
+            hint={`${t.privateCopiesNote} ${t.privateCopiesTwoWayNote}`}
           />
         )}
-        {/* One note for both boxes, aligned with their labels (16px box + 10px gap). */}
-        <p className="pl-[26px] text-xs text-muted md:col-span-2">
-          {t.privateCopiesNote}
-          {twoWay && ` ${t.privateCopiesTwoWayNote}`}
-        </p>
       </Section>
       <Section title={t.wizard[3]!}>
         <label className="block text-sm">
@@ -1140,24 +1268,30 @@ function CheckRow({
   onChange,
   label,
   hint,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
   hint?: string;
+  disabled?: boolean;
 }) {
+  const id = useId();
   return (
-    <label className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-sm md:col-span-2">
+    <div className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-sm md:col-span-2">
       <input
+        id={id}
         type="checkbox"
         checked={checked}
+        disabled={disabled}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(e) => onChange(e.target.checked)}
         className="mt-0.5 size-4 accent-brand"
       />
       <span>
-        {label}
-        {hint && <span className="block text-xs text-muted">{hint}</span>}
+        <label htmlFor={id}>{label}</label>
+        {hint && <InfoTip id={`${id}-hint`} text={hint} label={t.moreInfo} />}
       </span>
-    </label>
+    </div>
   );
 }

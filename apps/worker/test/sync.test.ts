@@ -2,7 +2,7 @@ import { googleOAuth } from "@calendarbridge/provider-google";
 import { createSecretBox } from "@calendarbridge/security";
 import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@calendarbridge/shared";
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchDueProfiles, processSyncMessage } from "../src/sync/jobs";
 import { login, resetDb, testApp } from "./helpers";
 
@@ -82,7 +82,7 @@ function fakeProviders() {
       }
       if (req.method === "GET") {
         return existing
-          ? Response.json({ status: existing.status })
+          ? Response.json({ ...existing.body, id, status: existing.status })
           : new Response("", { status: 404 });
       }
       mutations.push({ method: req.method, id: id! });
@@ -820,5 +820,93 @@ describe("sync interval", () => {
     expect((await patch(1440)).status).toBe(200);
     expect((await patch(4)).status).toBe(400);
     expect((await patch(1441)).status).toBe(400);
+  });
+});
+
+describe("deleting a profile with its copies", () => {
+  async function synced(n: number) {
+    const fake = currentFake!;
+    for (let i = 0; i < n; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 30)));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    const queue: SyncJobMessage[] = [];
+    await run(profile.id, queue);
+    while (queue.length) await run(queue.shift()!.profileId, queue);
+    expect(fake.activeCopies()).toHaveLength(n);
+    // The route queues the first slice; the tests run the slices themselves.
+    vi.spyOn(env.SYNC_QUEUE, "send").mockResolvedValue(undefined as never);
+    return { app, cookie, profile, fake };
+  }
+
+  it("removes only marked copies, keeps an adopted event, then deletes the profile", async () => {
+    const { app, cookie, profile, fake } = await synced(3);
+    // Find duplicates adopted an event the person made (and removed the copy): no copy marker,
+    // never deleted.
+    const adopted = await env.DB.prepare(
+      "SELECT dest_event_id FROM event_mappings WHERE profile_id = ? AND source_event_id = 'e2'",
+    )
+      .bind(profile.id)
+      .first<string>("dest_event_id");
+    fake.google.get(adopted!)!.status = "cancelled";
+    fake.google.set("own", { status: "confirmed", body: { summary: "Mine" } });
+    await env.DB.prepare(
+      "UPDATE event_mappings SET dest_event_id = 'own' WHERE profile_id = ? AND source_event_id = 'e2'",
+    )
+      .bind(profile.id)
+      .run();
+    const copies = await app.request(`/api/v1/sync-profiles/${profile.id}/copies`, { cookie });
+    expect(await copies.json()).toEqual({ count: 3 });
+
+    const res = await app.request(`/api/v1/sync-profiles/${profile.id}?cleanup=1`, {
+      method: "DELETE",
+      cookie,
+    });
+    expect(res.status).toBe(202);
+    const list = (await (
+      await app.request("/api/v1/sync-profiles", { cookie })
+    ).json()) as SyncProfileSummary[];
+    expect(list[0]!.removing).toEqual({ remaining: 3 });
+    // Other actions treat a profile being removed as gone.
+    expect(
+      (await app.request(`/api/v1/sync-profiles/${profile.id}/enable`, { method: "POST", cookie }))
+        .status,
+    ).toBe(404);
+
+    await run(profile.id);
+    expect(fake.activeCopies()).toEqual([{ summary: "Mine" }]);
+    const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_profiles").first("n");
+    expect(left).toBe(0);
+  });
+
+  it("works in slices within the call budget and continues", async () => {
+    const { app, cookie, profile, fake } = await synced(25);
+    await app.request(`/api/v1/sync-profiles/${profile.id}?cleanup=1`, {
+      method: "DELETE",
+      cookie,
+    });
+    const queue: SyncJobMessage[] = [];
+    await run(profile.id, queue);
+    expect(queue).toEqual([{ profileId: profile.id, trigger: "continuation" }]);
+    expect(fake.activeCopies().length).toBeGreaterThan(0);
+    await run(profile.id);
+    expect(fake.activeCopies()).toEqual([]);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_profiles").first("n")).toBe(0);
+  });
+
+  it("is refused for a read-only account; deleting without cleanup keeps the copies", async () => {
+    const { app, cookie, profile, fake } = await synced(2);
+    await env.DB.prepare("UPDATE connections SET access = 'read' WHERE id = 'conn-g'").run();
+    const refused = await app.request(`/api/v1/sync-profiles/${profile.id}?cleanup=1`, {
+      method: "DELETE",
+      cookie,
+    });
+    expect(refused.status).toBe(400);
+    const res = await app.request(`/api/v1/sync-profiles/${profile.id}`, {
+      method: "DELETE",
+      cookie,
+    });
+    expect(res.status).toBe(204);
+    expect(fake.activeCopies()).toHaveLength(2);
   });
 });

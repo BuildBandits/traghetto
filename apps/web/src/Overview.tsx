@@ -85,7 +85,7 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
           className="flex flex-wrap items-center gap-3 rounded-xl border border-warn bg-warn-soft px-4 py-3 text-sm"
         >
           <span className="min-w-0 flex-1">{a.text}</span>
-          <Button variant="next" onClick={() => onNavigate(a.to)}>
+          <Button variant="warn" onClick={() => onNavigate(a.to)}>
             {t.open}
           </Button>
         </div>

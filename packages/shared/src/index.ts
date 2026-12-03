@@ -221,6 +221,8 @@ export interface SyncProfileSummary {
   activeRun: { status: "queued" | "running"; since: string } | null;
   /** Duration of the last finished run, for "usually ~N s". */
   typicalSeconds: number | null;
+  /** Set while the profile's copies are being removed before deleting it. */
+  removing: { remaining: number } | null;
 }
 
 export interface SyncPreview {

@@ -131,7 +131,7 @@ export const it: Strings = {
     statDayDetail: (failures: number) => `modifiche copiate · ${failures} sync non riuscite`,
     allProfiles: "Tutti i profili",
     recentActivity: "Attività recente",
-    allActivity: "Tutta l'attività",
+    allActivity: "Tutte le attività",
     lastRun: (when: string) => `ultima sync ${when}`,
     changes: (c: number, u: number, d: number) =>
       c + u + d === 0 ? "Nessuna modifica" : `${c} creati · ${u} aggiornati · ${d} cancellati`,
@@ -245,6 +245,11 @@ export const it: Strings = {
     findDuplicatesHelp:
       "Per calendari che contengono già copie fatte da un altro strumento. Abbina oggetto e orari uguali; nulla cambia finché non confermi.",
     tools: "Strumenti",
+    findDuplicatesButton: "Cerca",
+    deleteHelp:
+      "Ferma il profilo per sempre. Le copie che ha fatto restano, oppure puoi rimuoverle insieme.",
+    deleteButton: "Elimina",
+    moreInfo: "Maggiori informazioni",
     wizardSteps: "Passi",
     wizard: ["Calendari", "Cosa copiare", "Privacy", "Frequenza", "Crea"],
     back: "Indietro",
@@ -252,6 +257,22 @@ export const it: Strings = {
     wizardAfter:
       "Dopo averlo creato, mostra una volta l'anteprima e poi avvia la sincronizzazione.",
     deleteKeepsCopies: "Le copie già fatte restano nel calendario di destinazione.",
+    deleteTitle: "Eliminare questo profilo?",
+    deleteCopies: (n: number | null) =>
+      n === null
+        ? "Rimuovi anche le copie create da questo profilo"
+        : `Rimuovi anche le copie create da questo profilo (${n})`,
+    deleteCopiesHelp:
+      "Vengono cancellati solo gli eventi creati da CalendarBridge e ancora marcati come copie, anche fuori dalla finestra; gli originali non vengono mai toccati. Con molti eventi servono alcuni minuti.",
+    deleteCopiesReadOnly:
+      "Non disponibile: un account su cui questo profilo scrive è in sola lettura. Mettilo prima in lettura e scrittura in Account.",
+    deleteWithCopies: "Elimina profilo e copie",
+    removingBadge: "In rimozione",
+    removingLeft: (n: number) =>
+      `Rimozione delle copie in background: ne restano ${n}. Il profilo sparisce a lavoro finito.`,
+    removingFailed: (reason: string) => `Rimozione interrotta (${reason}); riprova fra 30 minuti.`,
+    removeNow: "Elimina subito, lascia le copie rimaste",
+    removeNowHelp: "Le copie non ancora rimosse restano nel calendario.",
     stepPreviewTitle: "Passo 1 di 2: mostra l'anteprima",
     stepPreviewText:
       "L'anteprima mostra cosa verrà creato, modificato o rimosso prima di scrivere qualsiasi cosa. Poi avvia il profilo.",

@@ -1,7 +1,7 @@
 import { createSecretBox } from "@calendarbridge/security";
 import type { SyncJobMessage, SyncProfileSummary, TwoWayPreview } from "@calendarbridge/shared";
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { processSyncMessage } from "../src/sync/jobs";
 import { login, resetDb, testApp } from "./helpers";
 
@@ -424,5 +424,31 @@ describe("two-way synchronization", () => {
       json: { direction: "bidirectional" },
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("deleting a two-way profile with its copies", () => {
+  it("removes the copies on both sides and leaves every original", async () => {
+    fake.graph.set("w1", work("w1", 1));
+    fake.google.set("f1", family("f1", 2));
+    const { app, cookie, profileId } = await setup();
+    await makeTwoWay(app, cookie, profileId);
+    await enable(app, cookie, profileId);
+    await run(profileId);
+    expect(googleCopyOf("w1").status).toBe("confirmed");
+    expect([...fake.graph.values()].map((e) => e.subject)).toContain("[W] Family f1");
+
+    vi.spyOn(env.SYNC_QUEUE, "send").mockResolvedValue(undefined as never);
+    const res = await app.request(`/api/v1/sync-profiles/${profileId}?cleanup=1`, {
+      method: "DELETE",
+      cookie,
+    });
+    expect(res.status).toBe(202);
+    await run(profileId);
+
+    expect(googleCopyOf("w1").status).toBe("cancelled");
+    expect(fake.google.get("f1")!.status).toBe("confirmed");
+    expect([...fake.graph.keys()]).toEqual(["w1"]);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_profiles").first("n")).toBe(0);
   });
 });

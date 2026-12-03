@@ -105,7 +105,13 @@ changes. A new profile does not run until you open its **Preview** once and then
 preview lists what will be created, changed or removed; nothing is written before that. The **Activity** page
 shows each run; **Conflicts** lists the automatic decisions of two-way profiles.
 
-Deleting a profile stops it and keeps the copies it already made.
+Deleting a profile asks for confirmation. By default the copies it already made stay. Tick
+"Also remove the copies this profile made" to delete them first: only events CalendarBridge
+created and still marked as this profile's copies are deleted, on both sides for a two-way
+profile, also outside the window; originals and events adopted by Find duplicates are never
+touched. The removal runs in the background (about 20 copies per step, a few minutes for a large
+calendar); the profile shows how many are left and disappears when done. It needs the accounts
+the profile writes to in read and write mode.
 
 ## Updating
 

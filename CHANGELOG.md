@@ -6,6 +6,10 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- Deleting a profile asks for confirmation and can also remove the copies it made (ADR 0012,
+  migration 0017). Only events still marked as that profile's copies are deleted, on both sides
+  for two-way profiles; the removal runs in the background and shows how many copies are left.
+
 - Accessibility checks (axe, WCAG 2.2 AA) in the end-to-end tests for every page, light and
   dark, desktop and mobile width.
 - Self-hosting guide: creating a sync profile, updating, removing CalendarBridge, verification
@@ -23,6 +27,10 @@ All notable changes are documented here. The project follows [Semantic Versionin
   comes back without a new sign-in when it was granted before. Profiles shows a warning when no
   account allows writing, and a profile writing to a read-only account cannot be started.
 - Show calendars toggles to Hide calendars.
+- Profile editor: option help texts sit behind an "i" (hover, keyboard focus or tap); Edit shows
+  an arrow for the section it opens; Tools is one list with a row per tool.
+- Text fields and selects have the same height everywhere; the warning banner's button uses the
+  warning tone; Privacy and Terms pages have a header with the logo.
 
 ### Fixed
 
