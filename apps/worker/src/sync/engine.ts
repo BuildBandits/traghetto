@@ -288,6 +288,8 @@ export interface RunResult {
   errorCategory?: string;
   /** Sanitized: provider errors never carry tokens or response bodies. */
   errorMessage?: string;
+  /** Work is left for a continuation (sent by the job runner once the lease is released). */
+  more?: boolean;
 }
 
 /** One bounded slice of a one-way run (ADR 0008). Idempotent: a rerun continues the work. */
@@ -506,12 +508,7 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     .bind(done, result.outcome === "succeeded" ? 1 : 0, profile.id)
     .run();
 
-  if (pending > 0) {
-    await env.SYNC_QUEUE.send({
-      profileId: profile.id,
-      trigger: "continuation",
-    } satisfies SyncJobMessage);
-  }
+  if (pending > 0) result.more = true;
   return result;
 }
 

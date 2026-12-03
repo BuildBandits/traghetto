@@ -51,7 +51,6 @@ export const googleOAuth: OAuthAdapter = {
       code_challenge: req.codeChallenge,
       code_challenge_method: "S256",
       access_type: "offline",
-      include_granted_scopes: "true",
       // Forces a refresh token on reconnect and shows the account chooser.
       prompt: "consent select_account",
     }).toString();

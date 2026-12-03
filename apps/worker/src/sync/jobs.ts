@@ -94,6 +94,9 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
       deps.now(),
       result.outcome === "partial" ? "deferred" : "succeeded",
     );
+    if (result.more) {
+      await env.SYNC_QUEUE.send({ profileId: profile.id, trigger: "continuation" });
+    }
     console.log(JSON.stringify({ event: "sync_run", profileId: profile.id, ...result }));
   } catch (err) {
     const category = err instanceof ProviderError ? err.category : "unexpected_error";

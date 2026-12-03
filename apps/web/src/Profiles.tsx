@@ -771,7 +771,7 @@ function PreviewView({ preview }: { preview: SyncPreview }) {
   );
 }
 
-const ADOPT_BATCH = 30;
+const ADOPT_BATCH = 25;
 
 function DuplicatesView({
   profileId,

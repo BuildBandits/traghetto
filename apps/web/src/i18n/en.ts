@@ -317,6 +317,8 @@ export const en = {
     confirmFirst: "Confirm it's you to change sign-in methods.",
     confirmWindow: "Changes stay unlocked for 15 minutes.",
     confirmPasskey: "Confirm with passkey",
+    confirmAction: "Confirm it's you to continue.",
+    confirmButton: "Confirm",
     confirmCode: "Use a code instead",
     confirmCodePlaceholder: "Code",
     confirmCodeLabel: "Authenticator or recovery code",

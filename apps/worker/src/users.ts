@@ -8,7 +8,8 @@ import type {
 } from "@calendarbridge/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
-import { isOwner, requireOwner, requireUser, startSession } from "./auth";
+import { isOwner, requireOwner, requireRecentSignIn, requireUser, startSession } from "./auth";
+import { removeConnection } from "./connections";
 import { type AppContext, type AppEnv, apiError, appOrigin, parseBody, randomId } from "./context";
 import { issueRecoveryCodes } from "./mfa";
 import {
@@ -118,7 +119,7 @@ export const peopleRoutes = new Hono<AppEnv>()
     });
   })
 
-  .post("/invitations", async (c) => {
+  .post("/invitations", requireRecentSignIn, async (c) => {
     const body = await parseBody(c, InviteBody);
     if (!body) return apiError(c, 400, "invalid_request", "Name must be 1 to 60 characters");
     const now = c.var.deps.now();
@@ -149,10 +150,10 @@ export const peopleRoutes = new Hono<AppEnv>()
   })
 
   /**
-   * Revokes a member: signs them out everywhere and pauses their profiles. Their data stays until
-   * a later cleanup; copies already made stay in the calendars.
+   * Revokes a member: signs them out everywhere and disconnects their accounts (tokens revoked
+   * where the provider allows it; profiles and mappings go with them). Copies already made stay.
    */
-  .delete("/users/:id", async (c) => {
+  .delete("/users/:id", requireRecentSignIn, async (c) => {
     const id = c.req.param("id");
     if (id === c.var.userId)
       return apiError(c, 400, "invalid_request", "You cannot remove yourself");
@@ -172,6 +173,12 @@ export const peopleRoutes = new Hono<AppEnv>()
           WHERE user_id = ?`,
       ).bind(now, id),
     ]);
+    const { results: conns } = await c.env.DB.prepare(
+      "SELECT id, provider FROM connections WHERE user_id = ?",
+    )
+      .bind(id)
+      .all<{ id: string; provider: "microsoft" | "google" }>();
+    for (const conn of conns) await removeConnection(c.env, c.var.deps, id, conn);
     return c.body(null, 204);
   });
 
@@ -233,7 +240,8 @@ export const invitationRoutes = new Hono<AppEnv>()
     if (!insert) return apiError(c, 400, "invalid_request", "Passkey not accepted");
     // Single use: only the request that marks the invitation used activates the user.
     const used = await c.env.DB.prepare(
-      "UPDATE invitations SET used_at = ? WHERE token_hash = ? AND used_at IS NULL",
+      `UPDATE invitations SET used_at = ?1 WHERE token_hash = ?2 AND used_at IS NULL
+         AND revoked_at IS NULL AND expires_at > ?1`,
     )
       .bind(now, inv.token_hash)
       .run();

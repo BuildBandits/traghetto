@@ -176,8 +176,22 @@ export async function clearFailures(env: Env, client: string): Promise<void> {
  * password counter (a member's passkey would otherwise allow unlimited password guesses).
  */
 export function clientHash(c: AppContext, scope?: "passkey" | "reauth"): Promise<string> {
-  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  const raw = c.req.header("CF-Connecting-IP") ?? "unknown";
+  // IPv6: one counter per /64, so rotating addresses inside one network does not reset it.
+  const ip = raw.includes(":") ? ipv6Prefix64(raw) : raw;
   return sha256Hex(scope ? `${scope}:${ip}` : ip);
+}
+
+/** The first four groups of an IPv6 address, with "::" expanded. */
+export function ipv6Prefix64(ip: string): string {
+  const [head = "", tail = ""] = ip.split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...h, ...Array(8 - h.length - t.length).fill("0"), ...t] : h;
+  return groups
+    .slice(0, 4)
+    .map((g) => g.toLowerCase().replace(/^0+(?=.)/, ""))
+    .join(":");
 }
 
 const LAST_SEEN_REFRESH_MS = 10 * 60 * 1000;

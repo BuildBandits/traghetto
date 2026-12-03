@@ -228,7 +228,11 @@ export const mfaRoutes = new Hono<AppEnv>()
       return apiError(c, 400, "invalid_request", "Add a passkey before removing the app");
     }
     await c.env.DB.batch([
-      c.env.DB.prepare("DELETE FROM auth_totp WHERE user_id = ?").bind(c.var.userId),
+      // Guarded in the statement too: a parallel passkey delete cannot leave no factor.
+      c.env.DB.prepare(
+        `DELETE FROM auth_totp WHERE user_id = ?1
+           AND EXISTS (SELECT 1 FROM auth_passkeys WHERE user_id = ?1)`,
+      ).bind(c.var.userId),
       c.env.DB.prepare(
         `DELETE FROM auth_recovery_codes WHERE user_id = ?1
            AND NOT EXISTS (SELECT 1 FROM auth_passkeys WHERE user_id = ?1)`,

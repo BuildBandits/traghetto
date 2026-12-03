@@ -8,6 +8,7 @@ import type {
 } from "@calendarbridge/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
+import { StepUp } from "./Security";
 import { guides } from "./setupGuide";
 import { strings } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
@@ -33,8 +34,18 @@ export function Accounts() {
   useEffect(load, [load]);
 
   const params = new URLSearchParams(location.search);
+  // Query values can come from any link: show only what the OAuth callback itself can produce.
+  const errors = strings.accounts.oauthErrors;
   const oauthError = params.get("oauth_error");
-  const connected = params.get("connected");
+  const errorText = oauthError
+    ? Object.hasOwn(errors, oauthError)
+      ? errors[oauthError as keyof typeof errors]
+      : errors.default
+    : null;
+  const rawDetail = params.get("detail");
+  const detail = rawDetail && /^[a-z_]{1,64}( AADSTS\d{4,8})?$/.test(rawDetail) ? rawDetail : null;
+  const connectedParam = params.get("connected");
+  const connected = PROVIDERS.find((p) => p === connectedParam);
 
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!setup) return <p>{strings.loading}</p>;
@@ -43,16 +54,13 @@ export function Accounts() {
     <div className="space-y-6">
       {connected && (
         <p role="status" className="text-sm text-ok">
-          {strings.accounts.connected(guides()[connected as ProviderId]?.title ?? connected)}
+          {strings.accounts.connected(guides()[connected].title)}
         </p>
       )}
-      {oauthError && (
+      {errorText && (
         <ErrorText>
-          {strings.accounts.oauthErrors[oauthError as keyof typeof strings.accounts.oauthErrors] ??
-            strings.accounts.oauthErrors.default}
-          {params.get("detail") && (
-            <span className="ml-1 font-mono text-xs">({params.get("detail")})</span>
-          )}
+          {errorText}
+          {detail && <span className="ml-1 font-mono text-xs">({detail})</span>}
         </ErrorText>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -169,9 +177,10 @@ function SetupWizard({
   const [tenantId, setTenantId] = useState(status.tenantId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
+  const save = async (e?: FormEvent) => {
+    e?.preventDefault();
     setError(null);
     try {
       await api(`/setup/oauth-clients/${provider}`, {
@@ -184,6 +193,10 @@ function SetupWizard({
       });
       onSaved();
     } catch (err) {
+      if (err instanceof ApiRequestError && err.category === "reauthentication_required") {
+        setConfirming(true);
+        return;
+      }
       setError(
         err instanceof ApiRequestError && err.status === 400
           ? strings.setup.invalidFormat
@@ -275,6 +288,15 @@ function SetupWizard({
           )}
         </div>
       </form>
+      {/* Outside the form: the code entry is a form of its own. */}
+      {confirming && (
+        <StepUp
+          onConfirmed={() => {
+            setConfirming(false);
+            void save();
+          }}
+        />
+      )}
       <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-muted">
         {guide.notes.map((n) => (
           <li key={n}>{n}</li>

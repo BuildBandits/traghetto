@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { login, PASSWORD, resetDb, testApp } from "./helpers";
+import { ipv6Prefix64 } from "../src/auth";
 
 beforeEach(resetDb);
 
@@ -118,5 +119,14 @@ describe("owner authentication", () => {
       headers: { Origin: "" },
     });
     expect(noOrigin.status).toBe(403);
+  });
+});
+
+describe("ipv6Prefix64", () => {
+  it("keeps the first four groups, with :: expanded", () => {
+    expect(ipv6Prefix64("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2");
+    expect(ipv6Prefix64("2001:DB8::1")).toBe("2001:db8:0:0");
+    expect(ipv6Prefix64("2001:0db8:0001:0002::")).toBe("2001:db8:1:2");
+    expect(ipv6Prefix64("::1")).toBe("0:0:0:0");
   });
 });

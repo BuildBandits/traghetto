@@ -492,8 +492,6 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
   )
     .bind(now(), result.outcome === "succeeded" ? 1 : 0, profile.id)
     .run();
-  if (pending > 0) {
-    await env.SYNC_QUEUE.send({ profileId: profile.id, trigger: "continuation" });
-  }
+  if (pending > 0) result.more = true;
   return result;
 }

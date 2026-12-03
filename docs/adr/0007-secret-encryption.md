@@ -20,4 +20,5 @@
 
 - Losing `ENCRYPTION_KEY` means reconnecting every account and re-entering OAuth client secrets.
   No calendar data is lost.
-- Key rotation tooling is not part of 0.2.0; the format supports it.
+- Key rotation is not implemented: `ENCRYPTION_KEY_PREVIOUS` is not read, and changing
+  `ENCRYPTION_KEY` has the same effect as losing it. The format leaves room for rotation.

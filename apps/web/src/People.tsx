@@ -1,7 +1,8 @@
 import type { InvitationCreated, PeopleSummary } from "@calendarbridge/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { api } from "./api";
+import { api, ApiRequestError } from "./api";
 import { saveDisplayName, useMe } from "./me";
+import { StepUp } from "./Security";
 import { section, strings } from "./strings";
 import { Button, Card, ErrorText, inputClass, Pill } from "./ui";
 import { formatWhen, useSettings } from "./userSettings";
@@ -82,14 +83,21 @@ export function People() {
   }, []);
   useEffect(load, [load]);
 
+  // An action refused for an old sign-in waits here until identity is confirmed.
+  const [retry, setRetry] = useState<(() => Promise<void>) | null>(null);
+
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
       await fn();
       load();
-    } catch {
-      setError(t.failed);
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.category === "reauthentication_required") {
+        setRetry(() => fn);
+      } else {
+        setError(t.failed);
+      }
     } finally {
       setBusy(false);
     }
@@ -241,6 +249,14 @@ export function People() {
           </li>
         ))}
       </ul>
+      {retry && (
+        <StepUp
+          onConfirmed={() => {
+            setRetry(null);
+            void run(retry);
+          }}
+        />
+      )}
       {error && <ErrorText>{error}</ErrorText>}
     </Card>
   );

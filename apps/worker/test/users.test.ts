@@ -94,9 +94,17 @@ describe("people and invitations", () => {
   it("refuses expired and revoked invitations", async () => {
     let now = Date.now();
     const app = testApp(undefined, () => now);
-    const owner = await login(app);
+    let owner = await login(app);
     const expired = await invite(app, owner);
     now += 72 * 60 * 60 * 1000 + 1;
+    // Inviting needs a recent sign-in.
+    const stale = await app.request("/api/v1/people/invitations", {
+      method: "POST",
+      cookie: owner,
+      json: {},
+    });
+    expect(stale.status).toBe(403);
+    owner = await login(app);
     const check = await app.request("/api/v1/invitations/check", {
       method: "POST",
       json: { token: expired },
@@ -168,6 +176,56 @@ describe("people and invitations", () => {
       (await app.request(`/api/v1/people/users/${ownerId}`, { method: "DELETE", cookie: owner }))
         .status,
     ).toBe(400);
+  });
+
+  it("removing a member disconnects their accounts and deletes their profiles", async () => {
+    const app = testApp();
+    const owner = await login(app);
+    const { session } = await accept(app, await invite(app, owner));
+    const { userId } = (await (await app.request("/api/v1/me", { cookie: session })).json()) as {
+      userId: string;
+    };
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO connections (id, user_id, provider, provider_subject, access, granted_scopes, created_at, updated_at)
+         VALUES ('ma', ?1, 'microsoft', 'sub-ma', 'read', '', 0, 0),
+                ('mb', ?1, 'microsoft', 'sub-mb', 'readwrite', '', 0, 0)`,
+      ).bind(userId),
+      env.DB.prepare(
+        `INSERT INTO sync_profiles (id, user_id, name, a_connection_id, a_calendar_id, a_calendar_name,
+           b_connection_id, b_calendar_id, b_calendar_name, options, created_at, updated_at)
+         VALUES ('mp', ?, 'P', 'ma', 'ca', 'A', 'mb', 'cb', 'B', '{}', 0, 0)`,
+      ).bind(userId),
+    ]);
+    expect(
+      (await app.request(`/api/v1/people/users/${userId}`, { method: "DELETE", cookie: owner }))
+        .status,
+    ).toBe(204);
+    const left = await env.DB.prepare(
+      "SELECT (SELECT COUNT(*) FROM connections WHERE user_id = ?1) + (SELECT COUNT(*) FROM sync_profiles WHERE user_id = ?1) AS n",
+    )
+      .bind(userId)
+      .first<number>("n");
+    expect(left).toBe(0);
+  });
+
+  it("a member cannot remove their only passkey", async () => {
+    const app = testApp();
+    const owner = await login(app);
+    const { session } = await accept(app, await invite(app, owner));
+    // Even with an authenticator app: members never sign in with the password.
+    await env.DB.prepare(
+      `INSERT INTO auth_totp (user_id, secret, created_at, confirmed_at)
+       SELECT id, 'unused', 0, 0 FROM users WHERE id <> (SELECT value FROM instance_settings WHERE key = 'owner_user_id')`,
+    ).run();
+    const { passkeys } = (await (
+      await app.request("/api/v1/auth/methods", { cookie: session })
+    ).json()) as { passkeys: { id: string }[] };
+    const res = await app.request(`/api/v1/auth/passkeys/${passkeys[0]!.id}`, {
+      method: "DELETE",
+      cookie: session,
+    });
+    expect(res.status).toBe(400);
   });
 
   it("the password always signs in the owner, never a member", async () => {

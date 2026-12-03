@@ -20,6 +20,11 @@ const str = (min: number, max: number) =>
   z.string().check(z.trim(), z.minLength(min), z.maxLength(max));
 const int = (min: number, max: number) => z.number().check(z.int(), z.minimum(min), z.maximum(max));
 const interval = int(5, 1440);
+/**
+ * Each profile costs queue operations and D1 writes shared by everyone on the instance (Free
+ * plan: 10,000 queue operations a day, about 860 per profile checked every 5 minutes).
+ */
+const MAX_PROFILES_PER_USER = 10;
 
 const OptionsBody = z.partial(
   z.object({
@@ -177,6 +182,19 @@ export const profileRoutes = new Hono<AppEnv>()
         "The destination account must be connected with write access",
       );
     }
+    const count = await c.env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM sync_profiles WHERE user_id = ?",
+    )
+      .bind(c.var.userId)
+      .first<number>("n");
+    if ((count ?? 0) >= MAX_PROFILES_PER_USER) {
+      return apiError(
+        c,
+        409,
+        "invalid_request",
+        `At most ${MAX_PROFILES_PER_USER} profiles per person`,
+      );
+    }
     // The same two calendars in the other direction: one two-way profile does that safely.
     const reverse = await c.env.DB.prepare(
       `SELECT 1 FROM sync_profiles WHERE user_id = ? AND a_connection_id = ? AND a_calendar_id = ?
@@ -325,6 +343,19 @@ export const profileRoutes = new Hono<AppEnv>()
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
     if (!row.previewed_at) {
       return apiError(c, 409, "invalid_request", "Show the preview before enabling");
+    }
+    const writers =
+      row.direction === "bidirectional"
+        ? [row.a_connection_id, row.b_connection_id]
+        : [row.b_connection_id];
+    const readOnly = await c.env.DB.prepare(
+      `SELECT 1 FROM connections WHERE user_id = ? AND access <> 'readwrite'
+         AND id IN (${writers.map(() => "?").join(", ")})`,
+    )
+      .bind(c.var.userId, ...writers)
+      .first();
+    if (readOnly) {
+      return apiError(c, 400, "invalid_request", "Reconnect the account with write access first");
     }
     await c.env.DB.prepare(
       `UPDATE sync_profiles SET enabled = 1, health_status = 'unknown', health_reason = NULL,

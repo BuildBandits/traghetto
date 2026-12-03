@@ -7,6 +7,7 @@ import {
   allowAttempt,
   clearFailures,
   clientHash,
+  isOwner,
   passwordSignInEnabled,
   PENDING_TTL_MS,
   requireRecentSignIn,
@@ -132,6 +133,10 @@ export const passkeyRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     if (!results.some((p) => p.id === id)) return apiError(c, 404, "not_found", "Not found");
     if (results.length === 1) {
+      // Members sign in with passkeys only: their last one stays.
+      if (!(await isOwner(c.env, c.var.userId))) {
+        return apiError(c, 400, "invalid_request", "Add another passkey before removing this one");
+      }
       // The last passkey goes only if password sign-in is on and still has a second factor.
       const totp = await c.env.DB.prepare(
         "SELECT 1 FROM auth_totp WHERE user_id = ? AND confirmed_at IS NOT NULL",
@@ -145,9 +150,17 @@ export const passkeyRoutes = new Hono<AppEnv>()
         return apiError(c, 400, "invalid_request", "Set up the authenticator app first");
       }
     }
-    await c.env.DB.prepare("DELETE FROM auth_passkeys WHERE id = ? AND user_id = ?")
+    // Guard again in the statement: a parallel delete of another factor cannot leave none.
+    const deleted = await c.env.DB.prepare(
+      `DELETE FROM auth_passkeys WHERE id = ?1 AND user_id = ?2
+         AND ((SELECT COUNT(*) FROM auth_passkeys WHERE user_id = ?2) > 1
+           OR EXISTS (SELECT 1 FROM auth_totp WHERE user_id = ?2 AND confirmed_at IS NOT NULL))`,
+    )
       .bind(id, c.var.userId)
       .run();
+    if (deleted.meta.changes !== 1) {
+      return apiError(c, 409, "invalid_request", "Keep at least one way to sign in");
+    }
     return c.body(null, 204);
   })
 

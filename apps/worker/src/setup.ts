@@ -2,7 +2,7 @@ import type { ProviderId } from "@calendarbridge/core";
 import type { OAuthSetupStatus } from "@calendarbridge/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
-import { requireOwner, requireUser } from "./auth";
+import { requireOwner, requireRecentSignIn, requireUser } from "./auth";
 import { type AppEnv, apiError, parseBody } from "./context";
 import { redirectUri } from "./connections";
 import { deleteOAuthClient, getOAuthClient, saveOAuthClient } from "./instance";
@@ -50,7 +50,7 @@ export const setupRoutes = new Hono<AppEnv>()
     }
     return c.json(status);
   })
-  .put("/oauth-clients/:provider", requireOwner, async (c) => {
+  .put("/oauth-clients/:provider", requireOwner, requireRecentSignIn, async (c) => {
     const provider = ProviderParam.safeParse(c.req.param("provider"));
     if (!provider.success) return apiError(c, 404, "not_found", "Unknown provider");
     const existing = await getOAuthClient(c.env, provider.data);
@@ -72,7 +72,7 @@ export const setupRoutes = new Hono<AppEnv>()
     );
     return c.body(null, 204);
   })
-  .delete("/oauth-clients/:provider", requireOwner, async (c) => {
+  .delete("/oauth-clients/:provider", requireOwner, requireRecentSignIn, async (c) => {
     const provider = ProviderParam.safeParse(c.req.param("provider"));
     if (!provider.success) return apiError(c, 404, "not_found", "Unknown provider");
     await deleteOAuthClient(c.env, provider.data);

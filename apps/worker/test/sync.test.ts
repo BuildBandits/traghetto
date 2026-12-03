@@ -212,6 +212,44 @@ beforeEach(async () => {
 });
 
 describe("profiles", () => {
+  it("refuses to enable a profile whose destination account is read-only", async () => {
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await env.DB.prepare("UPDATE connections SET access = 'read' WHERE id = 'conn-g'").run();
+    await app.request(`/api/v1/sync-profiles/${profile.id}/preview`, { method: "POST", cookie });
+    const res = await app.request(`/api/v1/sync-profiles/${profile.id}/enable`, {
+      method: "POST",
+      cookie,
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("caps the number of profiles per person", async () => {
+    const { app, cookie } = await seedConnections();
+    for (let i = 0; i < 10; i++) {
+      await env.DB.prepare(
+        `INSERT INTO sync_profiles (id, user_id, name, a_connection_id, a_calendar_id, a_calendar_name,
+           b_connection_id, b_calendar_id, b_calendar_name, options, created_at, updated_at)
+         SELECT ?1, user_id, 'P', 'conn-ms', ?1, 'A', 'conn-g', ?1, 'B', '{}', 0, 0
+           FROM connections WHERE id = 'conn-g'`,
+      )
+        .bind(`p${i}`)
+        .run();
+    }
+    const res = await app.request("/api/v1/sync-profiles", {
+      method: "POST",
+      cookie,
+      json: {
+        name: "One too many",
+        source: { connectionId: "conn-ms", calendarId: WORK_CAL, calendarName: "Calendar" },
+        destination: { connectionId: "conn-g", calendarId: FAMILY_CAL, calendarName: "Family" },
+        options: {},
+      },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain("At most 10");
+  });
+
   it("requires a preview before enabling and shows what would be created", async () => {
     const fake = currentFake!;
     fake.source.set("a", ev("a", 1));

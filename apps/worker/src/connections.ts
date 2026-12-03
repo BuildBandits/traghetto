@@ -276,6 +276,16 @@ export const oauthCallbackRoutes = new Hono<AppEnv>().get("/:provider/callback",
         now,
       ),
     ]);
+    if (tx.access === "read") {
+      // Read-only now: profiles that write through this account stop until changed or reconnected.
+      await c.env.DB.prepare(
+        `UPDATE sync_profiles SET enabled = 0, health_status = 'paused', updated_at = ?1
+          WHERE user_id = ?2 AND (b_connection_id = ?3
+            OR (direction = 'bidirectional' AND a_connection_id = ?3))`,
+      )
+        .bind(now, session.userId, connectionId)
+        .run();
+    }
     // Profiles waiting for this account to reconnect can run again.
     await c.env.DB.prepare(
       `UPDATE sync_profiles SET health_status = 'unknown', health_reason = NULL, updated_at = ?1
@@ -318,23 +328,33 @@ export async function getAccessToken(
   }
 
   const owner = randomId();
-  const lease = await env.DB.prepare(
+  const leased = await env.DB.prepare(
     `UPDATE oauth_tokens SET refresh_lease_owner = ?1, refresh_lease_expires_at = ?2
-      WHERE connection_id = ?3 AND (refresh_lease_expires_at IS NULL OR refresh_lease_expires_at < ?4)`,
+      WHERE connection_id = ?3 AND (refresh_lease_expires_at IS NULL OR refresh_lease_expires_at < ?4)
+      RETURNING refresh_token, access_token, access_expires_at`,
   )
     .bind(owner, now + REFRESH_LEASE_MS, connectionId, now)
-    .run();
-  if (lease.meta.changes !== 1) {
+    .first<typeof row>();
+  if (!leased) {
     throw new ProviderError(
       "provider_unavailable",
       "Token refresh already in progress; retry shortly",
     );
   }
 
+  if (leased.access_token && (leased.access_expires_at ?? 0) > now + ACCESS_TOKEN_SKEW_MS) {
+    // Another invocation refreshed meanwhile: use its token and free the lease.
+    await env.DB.prepare(
+      "UPDATE oauth_tokens SET refresh_lease_owner = NULL, refresh_lease_expires_at = NULL WHERE connection_id = ? AND refresh_lease_owner = ?",
+    )
+      .bind(connectionId, owner)
+      .run();
+    return box.decrypt(leased.access_token, "oauth-token", aad);
+  }
   const resolved = await getOAuthClient(env, provider);
   if (!resolved) throw new ProviderError("authorization_denied", "OAuth client is not set up");
   try {
-    const refreshToken = await box.decrypt(row.refresh_token, "oauth-token", aad);
+    const refreshToken = await box.decrypt(leased.refresh_token, "oauth-token", aad);
     const tokens = await adapters[provider].refresh(deps.fetch, resolved.client, refreshToken);
     await env.DB.prepare(
       `UPDATE oauth_tokens SET access_token = ?1, access_expires_at = ?2,
@@ -400,7 +420,14 @@ export async function removeConnection(
   userId: string,
   conn: { id: string; provider: ProviderId },
 ): Promise<void> {
-  if (conn.provider === "google") {
+  const shared = await env.DB.prepare(
+    `SELECT 1 FROM connections c JOIN connections o ON o.provider = c.provider
+       AND o.provider_subject = c.provider_subject AND o.id <> c.id WHERE c.id = ?`,
+  )
+    .bind(conn.id)
+    .first();
+  // Google revokes the whole grant of this app: skip it while another user still relies on it.
+  if (conn.provider === "google" && !shared) {
     try {
       const row = await env.DB.prepare(
         "SELECT refresh_token FROM oauth_tokens WHERE connection_id = ?",

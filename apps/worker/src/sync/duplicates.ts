@@ -10,8 +10,11 @@ import type { Deps } from "../context";
 import { type ProfileRow, syncWindow } from "./engine";
 
 const MAX_PAGES = 20;
-/** Adoptions per request: one delete each, within the 50-subrequest limit of a request. */
-export const MAX_ADOPT_PER_REQUEST = 30;
+/**
+ * Adoptions per request: one delete each. With the fresh scan (up to MAX_PAGES) and a token
+ * refresh, this stays within the 50-subrequest limit of a request.
+ */
+export const MAX_ADOPT_PER_REQUEST = 25;
 
 function instant(t: EventTime): string {
   return t.kind === "date" ? `d:${t.date}` : `t:${Date.parse(t.dateTime)}`;

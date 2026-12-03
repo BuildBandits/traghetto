@@ -324,6 +324,8 @@ export const it: Strings = {
     confirmFirst: "Conferma che sei tu per cambiare i metodi di accesso.",
     confirmWindow: "Le modifiche restano sbloccate per 15 minuti.",
     confirmPasskey: "Conferma con passkey",
+    confirmAction: "Conferma che sei tu per continuare.",
+    confirmButton: "Conferma",
     confirmCode: "Usa un codice",
     confirmCodePlaceholder: "Codice",
     confirmCodeLabel: "Codice dell'app o di recupero",

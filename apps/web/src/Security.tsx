@@ -422,13 +422,55 @@ function place(city: string | null, country: string | null): string {
   return [city, name].filter(Boolean).join(", ");
 }
 
+/**
+ * Confirm identity in place for an action that needs a recent sign-in (403
+ * reauthentication_required), then `onConfirmed` retries it.
+ */
+export function StepUp({ onConfirmed }: { onConfirmed: () => void }) {
+  const [methods, setMethods] = useState<SignInMethods | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<SignInMethods>("/auth/methods")
+      .then(setMethods)
+      .catch(() => setError(t.loadFailed));
+  }, []);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onConfirmed();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!methods) return error ? <ErrorText>{error}</ErrorText> : null;
+  return (
+    <>
+      <ConfirmIdentity
+        message={t.confirmAction}
+        methods={methods}
+        busy={busy}
+        onPasskey={() => run(confirmWithPasskey)}
+        onCode={(code) => run(() => api("/auth/reauth/code", { method: "POST", json: { code } }))}
+      />
+      {error && <ErrorText>{error}</ErrorText>}
+    </>
+  );
+}
+
 /** Shown when the session is too old to change sign-in methods: confirm in place. */
 function ConfirmIdentity({
   methods,
   busy,
   onPasskey,
   onCode,
+  message = t.confirmFirst,
 }: {
+  message?: string;
   methods: SignInMethods;
   busy: boolean;
   onPasskey: () => void;
@@ -446,7 +488,7 @@ function ConfirmIdentity({
       <div className="flex min-w-0 items-start gap-2.5">
         <span className="text-warn">{icons.alert}</span>
         <p className="min-w-0">
-          {t.confirmFirst}
+          {message}
           <span className="block text-xs text-muted">{t.confirmWindow}</span>
         </p>
       </div>
@@ -470,7 +512,7 @@ function ConfirmIdentity({
               className="w-36 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm tabular-nums"
             />
             <Button type="submit" variant="secondary" disabled={busy}>
-              {t.confirm}
+              {t.confirmButton}
             </Button>
           </form>
         ) : (

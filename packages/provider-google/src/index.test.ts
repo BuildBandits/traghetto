@@ -29,7 +29,8 @@ describe("Google OAuth", () => {
     ).searchParams;
     expect(p.get("access_type")).toBe("offline");
     expect(p.get("code_challenge_method")).toBe("S256");
-    expect(p.get("include_granted_scopes")).toBe("true");
+    // No incremental auth: a read-only reconnect must not keep an earlier write grant.
+    expect(p.get("include_granted_scopes")).toBeNull();
     expect(p.get("scope")?.split(" ")).toEqual([
       "openid",
       "email",

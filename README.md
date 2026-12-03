@@ -49,7 +49,7 @@ Milestone 0.9.0 (hardening, validation, docs):
 - [x] Migration validation on a fresh database
 - [x] Accessibility review (axe checks in the end-to-end tests)
 - [x] Self-hosting guide validated on a fresh install
-- [ ] Full security review
+- [x] Full security review
 - [ ] Free plan measurements
 - [ ] Recurrence compatibility between providers
 - [ ] OAuth app publishing readiness (Google `workers.dev` redirect URIs)

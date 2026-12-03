@@ -110,7 +110,10 @@ behavior.
 ## Removing CalendarBridge
 
 1. In **Accounts**, disconnect each account. This revokes the stored tokens where the provider
-   allows it.
+   allows it (Google). Microsoft has no revocation endpoint for one app's tokens: remove
+   the consent yourself at https://myapps.microsoft.com for work or school accounts,
+   https://account.live.com/consent/Manage for personal ones (an administrator can also delete
+   the enterprise application in Microsoft Entra).
 2. Delete the Cloudflare resources. The Worker is the queue's consumer, so detach it first;
    from your clone:
 
@@ -139,18 +142,19 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
 - Set `PUBLIC_URL` as a **secret**: plain variables not listed in `wrangler.jsonc` are removed
   on every deploy.
 - With `PUBLIC_URL` set, sign-in and changes only work on that hostname. The `workers.dev`
-  address still serves the page but refuses sign-in (Origin check).
+  address still serves the page but refuses sign-in (Origin check). To turn that address off,
+  add `"workers_dev": false` to `wrangler.jsonc` and deploy again.
 - Use a hostname with no existing DNS record. Attaching the zone apex replaces whatever it
   currently serves.
 - Register the new redirect URIs (shown in the wizard) in both provider consoles.
 
 ## Optional settings
 
-| Name                                             | Type     | Purpose                                                                      |
-| ------------------------------------------------ | -------- | ---------------------------------------------------------------------------- |
-| `PUBLIC_URL`                                     | variable | Canonical URL (e.g. a custom domain); used for redirect URIs and CSRF checks |
-| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | secrets  | Provide the Microsoft app registration instead of using the wizard           |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | secrets  | Provide the Google OAuth client instead of using the wizard                  |
+| Name                                             | Type    | Purpose                                                                      |
+| ------------------------------------------------ | ------- | ---------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                     | secret  | Canonical URL (e.g. a custom domain); used for redirect URIs and CSRF checks |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | secrets | Provide the Microsoft app registration instead of using the wizard           |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | secrets | Provide the Google OAuth client instead of using the wizard                  |
 
 ## Hardening
 
@@ -166,6 +170,8 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
   10 seconds. For example: URI path starts with `/api/v1/auth/` or `/api/v1/invitations/`, more
   than 20 requests in 10 seconds, block for 10 seconds. Rate limiting rules are configured per
   zone, so they do not cover the `workers.dev` address.
+- **HSTS** (SSL/TLS → Edge Certificates) is optional. Turn on `includeSubDomains` only if every
+  subdomain of the zone is served over HTTPS: browsers then refuse plain HTTP for all of them.
 
 ## Sign-in security and recovery
 
@@ -183,10 +189,11 @@ If you lose your second factors and recovery codes, whoever controls the Cloudfl
 reset sign-in (ADR 0011). Run from a clone of the repository:
 
 ```sh
-pnpm exec wrangler d1 execute calendarbridge --remote --command "DELETE FROM auth_totp; DELETE FROM auth_recovery_codes; DELETE FROM auth_passkeys; DELETE FROM instance_settings WHERE key = 'password_sign_in';"
+pnpm exec wrangler d1 execute calendarbridge --remote --command "DELETE FROM auth_totp WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM auth_recovery_codes WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM auth_passkeys WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM instance_settings WHERE key = 'password_sign_in';"
 ```
 
-Keep the command on one line: on Windows, `pnpm exec` rejects arguments that span lines.
+Keep the command on one line: on Windows, `pnpm exec` rejects arguments that span lines. It
+resets the owner only; invited people keep their passkeys.
 
 Then sign in with `ADMIN_PASSWORD` alone and set up your sign-in methods again. To also sign out
 every browser, add `UPDATE sessions SET revoked_at = unixepoch() * 1000;` to the command.
@@ -196,7 +203,8 @@ every browser, add `UPDATE sessions SET revoked_at = unixepoch() * 1000;` to the
 In **Settings → People** the owner creates an invitation link (single use, valid 72 hours). The
 invitee opens it, chooses a display name and creates a passkey. Each person has their own
 connected accounts, profiles and settings; the app registrations from the setup wizard are shared.
-Removing someone signs them out and pauses their profiles; copies already made stay.
+Removing someone needs a sign-in from the last 15 minutes, like creating an invitation. It signs
+them out and disconnects their accounts, which deletes their profiles; copies already made stay.
 
 ## Verification status
 

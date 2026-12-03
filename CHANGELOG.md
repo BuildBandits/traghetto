@@ -32,6 +32,27 @@ All notable changes are documented here. The project follows [Semantic Versionin
   address: a member could otherwise guess the owner password without limit.
 - Self-hosting guide: the sign-in reset command is one line (Windows), and removal detaches the
   queue consumer before deleting the Worker and the queue.
+- Creating invitations, removing people and changing app registrations need a sign-in from the
+  last 15 minutes, confirmed in place with a passkey or a code.
+- Removing a person also disconnects their accounts (their profiles go with them). A member
+  cannot remove their only passkey. Removing the last sign-in factor is guarded against
+  parallel requests. An invitation revoked or expired during registration cannot be used.
+- Reconnecting an account with read access pauses the profiles that write through it, and a
+  profile cannot be enabled without write access. Google no longer merges a new consent with
+  an earlier one, and disconnecting does not revoke a Google grant another user still uses.
+- Sign-in limits count IPv6 addresses per /64 network.
+- Token refresh uses a token renewed meanwhile by another run instead of refreshing again.
+- A continuation run is queued only after the profile lease is released.
+- At most 10 profiles per person; Find duplicates adopts 25 copies per request (was 30) to stay
+  within the request subrequest limit.
+- The Accounts page shows only known values from the sign-in callback address.
+- Invocation logs are off: they would store request URLs, including OAuth callback codes.
+
+### Documentation
+
+- Self-hosting guide: `PUBLIC_URL` is a secret; turning off `workers.dev`; HSTS
+  `includeSubDomains` note; the sign-in reset touches only the owner; Microsoft consent must be
+  removed by hand. ADR 0007 states that key rotation is not implemented.
 
 ## [0.6.0] - 2026-12-01
 
