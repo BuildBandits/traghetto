@@ -57,7 +57,7 @@ export const DEFAULT_COPY_OPTIONS: CopyOptions = {
 };
 
 export type SkipReason =
-  "cancelled" | "declined" | "free" | "all_day" | "private" | "series_master";
+  "cancelled" | "declined" | "free" | "all_day" | "private" | "series_master" | "copy";
 
 /** Applies filters and privacy rules. Returns the copy to write, or why the event is skipped. */
 export function toCopy(
@@ -67,6 +67,9 @@ export function toCopy(
 ): { copy: CopyEvent } | { skip: SkipReason } {
   // Occurrences mode: the series master is represented by its occurrences.
   if (event.kind === "series_master") return { skip: "series_master" };
+  // A copy made by any profile is never copied again: two profiles in opposite directions (or a
+  // cycle through three calendars) would otherwise copy each other's copies without end.
+  if (event.copyOf !== undefined) return { skip: "copy" };
   if (event.cancelled) return { skip: "cancelled" };
   if (options.skipDeclined && event.myResponse === "declined") return { skip: "declined" };
   if (options.skipFree && event.availability === "free") return { skip: "free" };

@@ -93,6 +93,22 @@ describe("passkeys", () => {
     expect(await pw.json()).toEqual({ secondFactor: ["passkey", "recovery_code"] });
   });
 
+  it("a passkey sign-in does not reset the count of wrong passwords", async () => {
+    const app = testApp();
+    const session = await login(app);
+    const { key } = await register(app, session);
+    for (let i = 0; i < 4; i++) {
+      await app.request("/api/v1/auth/login", { method: "POST", json: { password: "bad" } });
+    }
+    expect((await passkeyLogin(app, (ch) => key.sign(ch))).status).toBe(204);
+    await app.request("/api/v1/auth/login", { method: "POST", json: { password: "bad" } });
+    const res = await app.request("/api/v1/auth/login", {
+      method: "POST",
+      json: { password: PASSWORD },
+    });
+    expect(res.status).toBe(429);
+  });
+
   it("refuses a wrong signature, a replayed challenge and an unknown credential", async () => {
     const app = testApp();
     const { key } = await register(app, await login(app));

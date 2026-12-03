@@ -97,6 +97,8 @@ export async function syncSeries(
 ): Promise<SeriesOutcome> {
   const series = await source.getSeries(group.masterId);
   if (!series) return { kind: "gone" };
+  // Another profile's copy is not an original: nothing to copy (no loops between profiles).
+  if (series.master.copyOf !== undefined) return { kind: "gone" };
   if (isUnsupported(series.rule))
     return { kind: "series_unsupported", reason: series.rule.unsupported };
   const master = toCopy({ ...series.master, kind: "single" }, options);

@@ -393,6 +393,24 @@ describe("one-way run", () => {
     expect(fake.activeCopies()).toEqual([]);
   });
 
+  it("pauses a large bulk delete before the first deletion, even beyond one run step", async () => {
+    const fake = currentFake!;
+    for (let i = 0; i < 200; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 80)));
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    for (let i = 0; i < 40 && fake.activeCopies().length < 200; i++) await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(200);
+
+    fake.source.clear();
+    await run(profile.id);
+    expect(fake.activeCopies()).toHaveLength(200);
+    const [p] = (await (
+      await app.request("/api/v1/sync-profiles", { cookie })
+    ).json()) as SyncProfileSummary[];
+    expect(p).toMatchObject({ health: "paused", healthReason: "bulk_delete_confirmation" });
+  });
+
   it("stops at the call budget and enqueues a continuation", async () => {
     const fake = currentFake!;
     fake.setPageSize(20);

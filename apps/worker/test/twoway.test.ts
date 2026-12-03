@@ -353,6 +353,68 @@ describe("two-way synchronization", () => {
     expect(live.map((g) => g.summary)).toEqual(["[W] Edited at work"]);
   });
 
+  it("turning two-way off leaves the events born on the other calendar alone", async () => {
+    fake.graph.set("w1", work("w1", 1));
+    fake.google.set("f1", family("f1", 2));
+    const { app, cookie, profileId } = await setup();
+    await makeTwoWay(app, cookie, profileId);
+    await enable(app, cookie, profileId);
+    await run(profileId);
+    expect([...fake.graph.values()].some((e) => e.subject === "[W] Family f1")).toBe(true);
+
+    const res = await app.request(`/api/v1/sync-profiles/${profileId}`, {
+      method: "PATCH",
+      cookie,
+      json: { direction: "a_to_b" },
+    });
+    expect(res.status).toBe(200);
+    await enable(app, cookie, profileId);
+    fake.writes.length = 0;
+    await run(profileId);
+    await run(profileId);
+    // The family original is never rewritten, and the work-side copy is not copied back.
+    expect(fake.writes.filter((w) => w.id === "f1")).toEqual([]);
+    expect(fake.google.get("f1")).toMatchObject({
+      summary: "Family f1",
+      description: "Bring cake",
+    });
+    expect([...fake.google.values()].filter((g) => g.summary?.includes("Family f1"))).toHaveLength(
+      1,
+    );
+  });
+
+  it("never copies a copy made by another profile", async () => {
+    fake.graph.set(
+      "w2",
+      work("w2", 1, {
+        singleValueExtendedProperties: [
+          {
+            id: "String {00020329-0000-0000-C000-000000000046} Name CalendarBridgeSource",
+            value: "other-profile:x1",
+          },
+        ],
+      }),
+    );
+    const { app, cookie, profileId } = await setup();
+    await enable(app, cookie, profileId);
+    await run(profileId);
+    expect(fake.google.size).toBe(0);
+  });
+
+  it("refuses a profile copying the same calendars the other way", async () => {
+    const { app, cookie } = await setup();
+    const res = await app.request("/api/v1/sync-profiles", {
+      method: "POST",
+      cookie,
+      json: {
+        name: "Family to work",
+        source: { connectionId: "conn-g", calendarId: FAMILY, calendarName: "Family" },
+        destination: { connectionId: "conn-ms", calendarId: WORK, calendarName: "Work" },
+      },
+    });
+    expect(res.status).toBe(409);
+  });
+
   it("refuses two-way when an account is read-only", async () => {
     const { app, cookie, profileId } = await setup();
     await env.DB.prepare("UPDATE connections SET access = 'read' WHERE id = 'conn-g'").run();

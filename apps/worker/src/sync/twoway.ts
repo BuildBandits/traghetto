@@ -82,7 +82,7 @@ async function sideIO(
   };
 }
 
-async function scan(io: SideIO, window: Loaded["window"], profileId: string): Promise<SideEvent[]> {
+async function scan(io: SideIO, window: Loaded["window"]): Promise<SideEvent[]> {
   const out: SideEvent[] = [];
   let page: string | undefined;
   let pages = 0;
@@ -95,7 +95,8 @@ async function scan(io: SideIO, window: Loaded["window"], profileId: string): Pr
       out.push({
         event,
         protectedMeeting: event.protectedMeeting === true,
-        isCopy: event.copyOf === profileId,
+        // Any profile's copy: never treated as a new original (no loops between profiles).
+        isCopy: event.copyOf !== undefined,
       });
     }
     page = r.next;
@@ -128,8 +129,8 @@ async function load(env: Env, deps: Deps, profile: ProfileRow, budget: Budget): 
     profile.id,
     options.timeZone,
   );
-  const aEvents = await scan(a, window, profile.id);
-  const bEvents = await scan(b, window, profile.id);
+  const aEvents = await scan(a, window);
+  const bEvents = await scan(b, window);
 
   const { results } = await env.DB.prepare(
     `SELECT source_event_id, dest_event_id, origin, baseline FROM event_mappings
@@ -327,11 +328,14 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
   const decisions: Decision[] = [];
   let pending = 0;
   const seen = new Set<TwoWayMapping>();
+  // Pairs not looked up for lack of budget may all be deletions: the guard counts them too.
+  let unchecked = 0;
   for (const m of [...plan.missingA, ...plan.missingB]) {
     if (seen.has(m)) continue;
     seen.add(m);
     if (budget.left < 4) {
       pending++;
+      unchecked++;
       continue;
     }
     const aEv = aById.get(m.aId)?.event ?? (await a.read.get(m.aId));
@@ -368,7 +372,7 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
   const deletes = decisions.filter((d) => d.kind === "delete");
   if (
     exceedsDeleteThreshold(
-      deletes.length + seriesDeleteCount(sPlan, missing.decisions),
+      deletes.length + unchecked + seriesDeleteCount(sPlan, missing.decisions),
       mappings.length + pairs.length,
     ) &&
     profile.health_reason !== "bulk_delete_confirmed"

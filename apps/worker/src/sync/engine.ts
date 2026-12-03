@@ -339,9 +339,13 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
   // 1. Missing sources: deleted, moved out of the window, or unknown. Never guess.
   const deletions: MappingState[] = [];
   let unresolved = 0;
+  // Not looked up for lack of budget: they may all be deletions. The guard counts them, or a large
+  // calendar emptied at once would be deleted step by step without ever reaching the threshold.
+  let unchecked = 0;
   for (const m of plan.missing) {
     if (budget.left < 2) {
       unresolved++;
+      unchecked++;
       continue;
     }
     const found = await source.get(m.sourceEventId);
@@ -360,7 +364,8 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     ...(options.propagateDeletes ? deletions : []),
   ];
   const active = loaded.mappings.filter((m) => m.status === "active").length;
-  if (exceedsDeleteThreshold(toDelete.length, active)) {
+  const possible = toDelete.length + (options.propagateDeletes ? unchecked : 0);
+  if (exceedsDeleteThreshold(possible, active)) {
     if (profile.health_reason !== "bulk_delete_confirmed") {
       await env.DB.prepare(
         `UPDATE sync_profiles SET health_status = 'paused', health_reason = 'bulk_delete_confirmation',

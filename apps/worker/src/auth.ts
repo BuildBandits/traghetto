@@ -170,8 +170,14 @@ export async function clearFailures(env: Env, client: string): Promise<void> {
   await env.DB.prepare("DELETE FROM login_attempts WHERE client_hash = ?").bind(client).run();
 }
 
-export function clientHash(c: AppContext): Promise<string> {
-  return sha256Hex(c.req.header("CF-Connecting-IP") ?? "unknown");
+/**
+ * Failure counter key for a client. Password sign-in (with its second step) uses the bare address;
+ * passkey sign-in and step-up have their own counters, so a success there cannot reset the
+ * password counter (a member's passkey would otherwise allow unlimited password guesses).
+ */
+export function clientHash(c: AppContext, scope?: "passkey" | "reauth"): Promise<string> {
+  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  return sha256Hex(scope ? `${scope}:${ip}` : ip);
 }
 
 const LAST_SEEN_REFRESH_MS = 10 * 60 * 1000;

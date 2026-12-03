@@ -103,10 +103,10 @@ const toSide = (s: SeriesMaster): SeriesSide => ({
   protectedMeeting: s.master.protectedMeeting === true,
 });
 
-const asSideEvent = (e: CalendarEvent, profileId: string): SideEvent => ({
+const asSideEvent = (e: CalendarEvent): SideEvent => ({
   event: e,
   protectedMeeting: e.protectedMeeting === true,
-  isCopy: e.copyOf === profileId,
+  isCopy: e.copyOf !== undefined,
 });
 
 async function fingerprint(instances: SideEvent[], options: CopyOptions): Promise<string> {
@@ -315,7 +315,7 @@ export async function planSeries(
         continue;
       }
       const s = await io(ctx, from).read.getSeries(masterId);
-      if (!s || s.master.copyOf === ctx.profileId) continue; // gone, or an orphan copy of ours
+      if (!s || s.master.copyOf !== undefined) continue; // gone, or a copy (ours or another profile's)
       if (isUnsupported(s.rule)) {
         plan.unsupported.push({ from, masterId, reason: s.rule.unsupported });
         instances.forEach((e) => plan.seriesInstanceIds.delete(e.event.id));
@@ -515,9 +515,7 @@ async function syncPair(
 
   const relist = async (side: Side, id: string, scanned: SideEvent[], written: boolean) =>
     written
-      ? (await io(ctx, side).write.listInstances(id, ctx.window)).map((e) =>
-          asSideEvent(e, ctx.profileId),
-        )
+      ? (await io(ctx, side).write.listInstances(id, ctx.window)).map((e) => asSideEvent(e))
       : scanned;
   const aInst = await relist("a", pair.aId, item.aInst, d.writeA.master || d.writeA.rule);
   const bInst = await relist("b", pair.bId, item.bInst, d.writeB.master || d.writeB.rule);
@@ -638,10 +636,16 @@ async function createPair(
   const src = io(ctx, from);
   const dst = io(ctx, other(from));
   const plain = origin !== from;
-  const canon = (e: CalendarEvent): CalendarEvent =>
-    plain
-      ? { ...e, subject: canonicalSubject(e.subject, ctx.options) ?? fallbackSubject ?? e.subject }
-      : e;
+  // Rebuilding an origin from our own copy: the copy is the source here, so its marker goes.
+  const canon = (e: CalendarEvent): CalendarEvent => {
+    if (!plain) return e;
+    const out = {
+      ...e,
+      subject: canonicalSubject(e.subject, ctx.options) ?? fallbackSubject ?? e.subject,
+    };
+    delete out.copyOf;
+    return out;
+  };
   // Rebuilding the origin from our copy: no prefix, and no placeholder flowing back as a subject.
   // syncSeries writes as a one-way destination ("b"); a rebuilt origin is never marked private.
   const writeOptions: CopyOptions = {
@@ -688,7 +692,7 @@ async function createPair(
   }
   if (!copy) return "skipped";
   const copyInst = (await dst.write.listInstances(out.destId, ctx.window)).map((e) =>
-    asSideEvent(e, ctx.profileId),
+    asSideEvent(e),
   );
   const [aS, bS] = from === "a" ? [series, copy] : [copy, series];
   const [aInst, bInst] = from === "a" ? [instances, copyInst] : [copyInst, instances];
@@ -766,7 +770,7 @@ export async function applySeries(
       }
       const instances = (
         await io(ctx, d.survivor).write.listInstances(d.series.master.id, ctx.window)
-      ).map((e) => asSideEvent(e, ctx.profileId));
+      ).map((e) => asSideEvent(e));
       const saved: { aId?: string } = {};
       const made = await createPair(
         ctx,

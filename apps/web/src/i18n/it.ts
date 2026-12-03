@@ -227,6 +227,7 @@ export const it: Strings = {
       all_day: "giornata intera",
       private: "privati",
       series_master: "serie",
+      copy: "copie di CalendarBridge",
     },
     previewBulk: "Applicando ora verrebbero cancellate molte copie: ti verrà chiesta conferma.",
     findDuplicates: "Trova doppioni",

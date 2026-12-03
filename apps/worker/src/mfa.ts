@@ -271,7 +271,7 @@ export const mfaRoutes = new Hono<AppEnv>()
   /** Confirms it is still the signed-in user with a TOTP or recovery code. */
   .post("/reauth/code", requireUser, async (c) => {
     const now = c.var.deps.now();
-    const client = await clientHash(c);
+    const client = await clientHash(c, "reauth");
     if (!(await allowAttempt(c.env, client, now))) {
       return apiError(c, 429, "rate_limited", "Too many failed attempts. Try again later.");
     }

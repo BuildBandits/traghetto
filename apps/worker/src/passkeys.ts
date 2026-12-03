@@ -240,7 +240,7 @@ export async function verifiedPasskeyInsert(
  */
 async function checkAssertion(c: AppContext, onlyUserId: string | null) {
   const now = c.var.deps.now();
-  const client = await clientHash(c);
+  const client = await clientHash(c, "passkey");
   const body = await parseBody(c, CredentialBody);
   const ceremony = await takeCeremony(c, "passkey_login");
   if (!body || !ceremony || ceremony.userId !== onlyUserId) {

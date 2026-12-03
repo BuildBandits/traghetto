@@ -22,6 +22,14 @@ All notable changes are documented here. The project follows [Semantic Versionin
   have a main landmark and the second-step setup has a page title.
 - Sign-in attempt limit is atomic; a half-finished password sign-in ends after five wrong codes;
   a manual run is not queued twice (migration 0016).
+- Turning two-way off no longer treats the events born on the second calendar as copies: they
+  were rewritten with the copy settings and deleted with the copy on the first calendar.
+- A copy made by any profile is never copied again, and a profile copying the same calendars
+  the other way is refused: two opposite profiles copied each other's copies without end.
+- The bulk-delete confirmation also counts copies not checked yet in the current step, so a
+  large calendar emptied at once pauses before the first deletion.
+- A passkey sign-in or a step-up no longer resets the count of wrong passwords from the same
+  address: a member could otherwise guess the owner password without limit.
 - Self-hosting guide: the sign-in reset command is one line (Windows), and removal detaches the
   queue consumer before deleting the Worker and the queue.
 

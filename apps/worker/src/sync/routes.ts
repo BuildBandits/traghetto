@@ -177,6 +177,27 @@ export const profileRoutes = new Hono<AppEnv>()
         "The destination account must be connected with write access",
       );
     }
+    // The same two calendars in the other direction: one two-way profile does that safely.
+    const reverse = await c.env.DB.prepare(
+      `SELECT 1 FROM sync_profiles WHERE user_id = ? AND a_connection_id = ? AND a_calendar_id = ?
+         AND b_connection_id = ? AND b_calendar_id = ?`,
+    )
+      .bind(
+        c.var.userId,
+        body.destination.connectionId,
+        body.destination.calendarId,
+        body.source.connectionId,
+        body.source.calendarId,
+      )
+      .first();
+    if (reverse) {
+      return apiError(
+        c,
+        409,
+        "invalid_request",
+        "A profile already copies these calendars the other way; turn on two-way there instead",
+      );
+    }
     const now = c.var.deps.now();
     const id = randomId();
     try {
@@ -237,6 +258,17 @@ export const profileRoutes = new Hono<AppEnv>()
           "Two-way sync needs both accounts connected with write access",
         );
       }
+    }
+    if (direction !== "bidirectional" && row.direction === "bidirectional") {
+      // Pairs born on side B have the user's real event on B and our copy on A. One-way would
+      // treat that real event as its own copy (rewrite it, delete it with the A copy), so forget
+      // them: the B originals become unrelated events again, and the A copies are left alone.
+      await c.env.DB.batch([
+        c.env.DB.prepare("DELETE FROM event_mappings WHERE profile_id = ? AND origin = 'b'").bind(
+          row.id,
+        ),
+        c.env.DB.prepare("DELETE FROM series_occurrences WHERE profile_id = ?").bind(row.id),
+      ]);
     }
     // Changing what is copied, or the direction, requires a fresh preview before the next enable.
     const resetPreview =

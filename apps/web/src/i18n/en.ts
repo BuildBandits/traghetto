@@ -225,6 +225,7 @@ export const en = {
       all_day: "all-day",
       private: "private",
       series_master: "series",
+      copy: "copies made by CalendarBridge",
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",
