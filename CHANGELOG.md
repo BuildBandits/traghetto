@@ -47,9 +47,12 @@ All notable changes are documented here. The project follows [Semantic Versionin
   within the request subrequest limit.
 - The Accounts page shows only known values from the sign-in callback address.
 - Invocation logs are off: they would store request URLs, including OAuth callback codes.
+- The activity retention cleanup read every activity row on every scheduler tick (92 % of the
+  D1 rows read, growing daily); it now reads only the rows it deletes.
 
 ### Documentation
 
+- Free plan measurements from a production installation (`docs/architecture/free-tier.md`).
 - Self-hosting guide: `PUBLIC_URL` is a secret; turning off `workers.dev`; HSTS
   `includeSubDomains` note; the sign-in reset touches only the owner; Microsoft consent must be
   removed by hand. ADR 0007 states that key rotation is not implemented.

@@ -36,17 +36,24 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
       ),
     );
   }
-  // Each user's retention (Settings → Keep activity for), 30 days by default.
-  const keepMs = (table: string) =>
-    `COALESCE((SELECT s.activity_retention_days FROM user_settings s
-                WHERE s.user_id = ${table}.user_id), 30) * 86400000`;
+  // Each user's retention (Settings → Keep activity for), 30 days by default. One delete per
+  // user on the (user_id, started_at/created_at) indexes: D1 reads only the rows it deletes. A
+  // single delete with a per-row retention lookup scanned the whole table on every tick.
+  const { results: retention } = await env.DB.prepare(
+    `SELECT u.id, COALESCE(s.activity_retention_days, 30) AS days
+       FROM users u LEFT JOIN user_settings s ON s.user_id = u.id`,
+  ).all<{ id: string; days: number }>();
   await env.DB.batch([
-    env.DB.prepare(`DELETE FROM sync_runs WHERE started_at < ?1 - ${keepMs("sync_runs")}`).bind(
-      now,
-    ),
-    env.DB.prepare(
-      `DELETE FROM sync_conflicts WHERE created_at < ?1 - ${keepMs("sync_conflicts")}`,
-    ).bind(now),
+    ...retention.flatMap((u) => [
+      env.DB.prepare("DELETE FROM sync_runs WHERE user_id = ? AND started_at < ?").bind(
+        u.id,
+        now - u.days * 86_400_000,
+      ),
+      env.DB.prepare("DELETE FROM sync_conflicts WHERE user_id = ? AND created_at < ?").bind(
+        u.id,
+        now - u.days * 86_400_000,
+      ),
+    ]),
     env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at < ?").bind(now),
     // Ended sessions go with their device details (privacy policy).
     env.DB.prepare("DELETE FROM sessions WHERE revoked_at IS NOT NULL OR expires_at < ?").bind(now),

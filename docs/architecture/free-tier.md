@@ -36,7 +36,7 @@ Figures checked on 2026-11-25. Always confirm against the official pages:
 | D1 reads (due-profile scan + job state)             | low thousands                                            | <0.1 %                  |
 | Provider calls with no changes                      | 288 × (1 delta call per side + occasional token refresh) | well under 50 per slice |
 
-These are estimates. Milestone 0.9.0 replaces them with measured numbers.
+These were the estimates; measured numbers follow below (0.9.0).
 
 ## Design rules that follow
 
@@ -69,9 +69,51 @@ Measured 2026-11-26 with the destination check (one-way) and two-way sync:
 Both are slightly above the documented 10 ms Free plan CPU limit; Cloudflare has completed every
 run so far. This stays an open risk to reduce before 1.0.
 
+## Measurements (0.9.0, 2026-11-26 to 2026-12-03)
+
+Production installation: one user, two enabled profiles (one-way and two-way, both every
+30 minutes), about 50 mapped events, about 90 runs a day averaging 8.5 provider calls. Source:
+Cloudflare GraphQL analytics (`workersInvocationsAdaptive`, `d1AnalyticsAdaptiveGroups`,
+`queueMessageOperationsAdaptiveGroups`) and `wrangler d1 insights`, seven days.
+
+CPU per invocation (ms):
+
+| Invocation             | Count | P50 | P90 | P99 |
+| ---------------------- | ----- | --- | --- | --- |
+| Queue (sync run)       | 468   | 21  | 30  | 39  |
+| Cron (scheduler tick)  | 2,033 | 2.5 | 4.5 | 7   |
+| Fetch (dashboard, API) | 859   | 2.4 | 9.3 | 24  |
+
+Sync runs are consistently above the documented 10 ms. No invocation failed in the seven days
+(0 errors, none for exceeded CPU), so the limit is not enforced per invocation at this level
+today. It remains the main risk: Cloudflare can enforce it at any time.
+
+Daily usage:
+
+| Resource         | Per day        | Share of the Free limit |
+| ---------------- | -------------- | ----------------------- |
+| Queue operations | 130–290        | 1–3 %                   |
+| D1 rows written  | 700–1,600      | 1–2 %                   |
+| D1 rows read     | 70,000–320,000 | 1–6 %, growing          |
+| Requests         | 330–580        | <1 %                    |
+
+D1 rows read grew every day: the activity retention cleanup ran on every scheduler tick (every
+5 minutes) and, with a retention lookup per row, scanned all of `sync_runs` each time. It was
+92 % of all rows read. With about 10 profiles at 5 minutes and 30 days of activity it would
+have passed the 5,000,000 rows-a-day limit. Fixed in 0.9.0: one delete per user on the
+`(user_id, started_at)` index, which reads only the rows it deletes.
+
+Scaling from these numbers, per profile:
+
+- Queue: about 3 operations per run. At 5 minutes, 864 a day: the 10,000 limit allows about 11
+  profiles per installation. At 30 minutes, about 70.
+- D1 writes: about 15 rows per run, so about 4,300 a day at 5 minutes; 100,000 allows about 23.
+- The 10-profile cap is per person; several people on one installation share these budgets.
+
 ## Open risks
 
-- **10 ms CPU** may be too tight for large initial imports. Mitigation: small page sizes and
-  slicing. Must be measured in 0.3.0.
-- **Free plan queue ops** grow linearly with profiles × frequency. About 10 profiles at 5 minutes
-  reach ~86 % of the daily budget. Document a per-installation profile cap or longer intervals.
+- **10 ms CPU**: sync runs measure about 21 ms (P50). Not enforced today; if Cloudflare starts
+  enforcing it, runs fail. Mitigation to explore before 1.0: smaller slices, less JSON parsing.
+- **Free plan queue ops** grow linearly with profiles × frequency: about 11 profiles at 5
+  minutes per installation. Each person is capped at 10 profiles; with several people, use
+  longer intervals.
