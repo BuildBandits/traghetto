@@ -1,3 +1,4 @@
+import { googleOAuth } from "@calendarbridge/provider-google";
 import { createSecretBox } from "@calendarbridge/security";
 import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@calendarbridge/shared";
 import { env } from "cloudflare:test";
@@ -222,6 +223,57 @@ describe("profiles", () => {
       cookie,
     });
     expect(res.status).toBe(400);
+  });
+
+  it("making the destination account read-only pauses the profile and blocks enabling", async () => {
+    const { app, cookie } = await seedConnections();
+    const profile = await createProfile(app, cookie);
+    await enable(app, cookie, profile.id);
+    const res = await app.request("/api/v1/connections/conn-g/access", {
+      method: "POST",
+      cookie,
+      json: { access: "read" },
+    });
+    expect(res.status).toBe(204);
+    const row = await env.DB.prepare(
+      "SELECT enabled, health_status, health_reason FROM sync_profiles WHERE id = ?",
+    )
+      .bind(profile.id)
+      .first();
+    expect(row).toEqual({ enabled: 0, health_status: "paused", health_reason: "read_only" });
+    const again = await app.request(`/api/v1/sync-profiles/${profile.id}/enable`, {
+      method: "POST",
+      cookie,
+    });
+    expect(again.status).toBe(400);
+    const missing = await app.request("/api/v1/connections/nope/access", {
+      method: "POST",
+      cookie,
+      json: { access: "read" },
+    });
+    expect(missing.status).toBe(404);
+    // No write scopes granted: write access needs a new sign-in.
+    const denied = await app.request("/api/v1/connections/conn-g/access", {
+      method: "POST",
+      cookie,
+      json: { access: "readwrite" },
+    });
+    expect(denied.status).toBe(409);
+    // Write scopes granted at connect: write access comes back without a new sign-in.
+    await env.DB.prepare("UPDATE connections SET granted_scopes = ? WHERE id = 'conn-g'")
+      .bind(googleOAuth.scopesFor("readwrite").join(" "))
+      .run();
+    const back = await app.request("/api/v1/connections/conn-g/access", {
+      method: "POST",
+      cookie,
+      json: { access: "readwrite" },
+    });
+    expect(back.status).toBe(204);
+    const enabled = await app.request(`/api/v1/sync-profiles/${profile.id}/enable`, {
+      method: "POST",
+      cookie,
+    });
+    expect(enabled.status).toBe(200);
   });
 
   it("caps the number of profiles per person", async () => {

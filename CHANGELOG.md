@@ -16,8 +16,18 @@ All notable changes are documented here. The project follows [Semantic Versionin
   run; turning it off leaves two-way copies private. Recurring series already copied by a
   two-way profile get the flag at their next change.
 
+### Changed
+
+- Accounts connect with write access; each connected account has a read and write / read-only
+  switch, saved at once. Read-only pauses the profiles that write to the account; write access
+  comes back without a new sign-in when it was granted before. Profiles shows a warning when no
+  account allows writing, and a profile writing to a read-only account cannot be started.
+- Show calendars toggles to Hide calendars.
+
 ### Fixed
 
+- The setup wizard showed `workers.dev` as the Google authorized domain; it is the account's own
+  `<subdomain>.workers.dev`.
 - Text contrast of status badges (light theme) and primary buttons (dark theme); sign-in screens
   have a main landmark and the second-step setup has a page title.
 - Sign-in attempt limit is atomic; a half-finished password sign-in ends after five wrong codes;
@@ -55,6 +65,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - Free plan measurements from a production installation (`docs/architecture/free-tier.md`).
 - Recurrence compatibility between Microsoft 365 and Google: supported and unsupported patterns,
   what was verified on real calendars (`docs/architecture/recurrence-compatibility.md`).
+- Self-hosting guide: Google on `workers.dev` (authorized domain, unverified consent screen,
+  brand verification), reusing an app registration for a test installation, the access switch,
+  and connecting real accounts verified on a fresh install.
 - Self-hosting guide: `PUBLIC_URL` is a secret; turning off `workers.dev`; HSTS
   `includeSubDomains` note; the sign-in reset touches only the owner; Microsoft consent must be
   removed by hand. ADR 0007 states that key rotation is not implemented.

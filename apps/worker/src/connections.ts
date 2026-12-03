@@ -147,6 +147,36 @@ export const connectionRoutes = new Hono<AppEnv>()
     await removeConnection(c.env, c.var.deps, c.var.userId, conn);
     return c.body(null, 204);
   })
+  // Read-only pauses the profiles that write here. Write access needs write scopes already granted
+  // (any connection made with write access); otherwise 409 and the client starts a new sign-in.
+  .post("/:id/access", async (c) => {
+    const body = await parseBody(c, z.object({ access: z.enum(["read", "readwrite"]) }));
+    if (!body) return apiError(c, 400, "invalid_request", "access must be read or readwrite");
+    const id = c.req.param("id");
+    const conn = await c.env.DB.prepare(
+      "SELECT provider, granted_scopes FROM connections WHERE id = ? AND user_id = ?",
+    )
+      .bind(id, c.var.userId)
+      .first<{ provider: ProviderId; granted_scopes: string }>();
+    if (!conn) return apiError(c, 404, "not_found", "Connection not found");
+    if (
+      body.access === "readwrite" &&
+      missingScopes(adapters[conn.provider].scopesFor("readwrite"), conn.granted_scopes).length > 0
+    ) {
+      return apiError(
+        c,
+        409,
+        "authorization_denied",
+        "Sign in to the account to grant write access",
+      );
+    }
+    const now = c.var.deps.now();
+    await c.env.DB.prepare("UPDATE connections SET access = ?, updated_at = ? WHERE id = ?")
+      .bind(body.access, now, id)
+      .run();
+    if (body.access === "read") await pauseWritersThrough(c.env, c.var.userId, id, now);
+    return c.body(null, 204);
+  })
   .get("/:id/calendars", async (c) => {
     const conn = await c.env.DB.prepare(
       "SELECT id, provider, status FROM connections WHERE id = ? AND user_id = ?",
@@ -276,16 +306,7 @@ export const oauthCallbackRoutes = new Hono<AppEnv>().get("/:provider/callback",
         now,
       ),
     ]);
-    if (tx.access === "read") {
-      // Read-only now: profiles that write through this account stop until changed or reconnected.
-      await c.env.DB.prepare(
-        `UPDATE sync_profiles SET enabled = 0, health_status = 'paused', updated_at = ?1
-          WHERE user_id = ?2 AND (b_connection_id = ?3
-            OR (direction = 'bidirectional' AND a_connection_id = ?3))`,
-      )
-        .bind(now, session.userId, connectionId)
-        .run();
-    }
+    if (tx.access === "read") await pauseWritersThrough(c.env, session.userId, connectionId, now);
     // Profiles waiting for this account to reconnect can run again.
     await c.env.DB.prepare(
       `UPDATE sync_profiles SET health_status = 'unknown', health_reason = NULL, updated_at = ?1
@@ -445,5 +466,22 @@ export async function removeConnection(
   }
   await env.DB.prepare("DELETE FROM connections WHERE id = ? AND user_id = ?")
     .bind(conn.id, userId)
+    .run();
+}
+
+/** A read-only account: profiles that write through it stop until it has write access again. */
+async function pauseWritersThrough(
+  env: AppEnv["Bindings"],
+  userId: string,
+  connectionId: string,
+  now: number,
+): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE sync_profiles SET enabled = 0, health_status = 'paused', health_reason = 'read_only',
+       updated_at = ?1
+      WHERE user_id = ?2 AND (b_connection_id = ?3
+        OR (direction = 'bidirectional' AND a_connection_id = ?3))`,
+  )
+    .bind(now, userId, connectionId)
     .run();
 }

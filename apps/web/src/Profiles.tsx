@@ -33,10 +33,14 @@ export function Profiles() {
     new Map<string, { since: string | null; at: number }>(),
   );
 
+  const [connections, setConnections] = useState<ConnectionSummary[]>([]);
   const load = useCallback(() => {
     api<SyncProfileSummary[]>("/sync-profiles")
       .then(setProfiles)
       .catch(() => setError(t.loadFailed));
+    api<ConnectionSummary[]>("/connections")
+      .then(setConnections)
+      .catch(() => {});
   }, []);
   useEffect(load, [load]);
 
@@ -67,6 +71,7 @@ export function Profiles() {
 
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!profiles) return <p>{strings.loading}</p>;
+  const readOnly = new Set(connections.filter((c) => c.access !== "readwrite").map((c) => c.id));
 
   // Enabled profiles that can start a manual run now.
   const runnable = profiles.filter((p) => p.enabled);
@@ -93,6 +98,11 @@ export function Profiles() {
 
   return (
     <div className="space-y-4">
+      {connections.length > 0 && readOnly.size === connections.length && (
+        <div role="alert" className="rounded-xl border border-warn bg-warn-soft p-3.5 text-sm">
+          {t.noWritableAccount}
+        </div>
+      )}
       {!creating &&
         actions &&
         createPortal(
@@ -114,6 +124,10 @@ export function Profiles() {
         <ProfileCard
           key={p.id}
           profile={p}
+          readOnlyWriter={[
+            p.destination.connectionId,
+            ...(p.direction === "bidirectional" ? [p.source.connectionId] : []),
+          ].some((id) => readOnly.has(id))}
           onChange={load}
           run={runState(p, requested.get(p.id))}
           onRun={() =>
@@ -480,11 +494,14 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
 
 function ProfileCard({
   profile: p,
+  readOnlyWriter,
   onChange,
   run,
   onRun,
 }: {
   profile: SyncProfileSummary;
+  /** An account this profile writes to is read-only: it cannot start. */
+  readOnlyWriter: boolean;
   onChange: () => void;
   run: RunState;
   onRun: () => void;
@@ -618,6 +635,7 @@ function ProfileCard({
         </div>
       )}
       {isStale(p) && <ErrorText>{t.stale(staleMinutes(p))}</ErrorText>}
+      {!p.enabled && readOnlyWriter && <ErrorText>{t.readOnlyBlocked}</ErrorText>}
       {p.enabled && p.healthReason && p.healthReason !== "bulk_delete_confirmation" && (
         <ErrorText>{t.problem(p.healthReason)}</ErrorText>
       )}
@@ -647,7 +665,7 @@ function ProfileCard({
             </Button>
           </>
         ) : p.previewedAt ? (
-          <Button disabled={busy} onClick={() => act("/enable")}>
+          <Button disabled={busy || readOnlyWriter} onClick={() => act("/enable")}>
             {t.enable}
           </Button>
         ) : (

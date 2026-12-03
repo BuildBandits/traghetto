@@ -73,8 +73,8 @@ export const en = {
     askOwner: (provider: string) =>
       `${provider} is not set up on this installation yet. Ask the owner to set it up, then connect your account here.`,
     loadFailed: "Could not load accounts.",
-    allowWrite:
-      "Allow CalendarBridge to create and change events in this account. Leave unticked if this account is only a source.",
+    connectHint:
+      "Connects with permission to read and change events. You can make the account read-only afterwards.",
     connect: (provider: string) => `Connect ${provider}`,
     connectFailed: "Could not start the sign-in. Try again.",
     connected: (provider: string) => `${provider} account connected.`,
@@ -86,8 +86,15 @@ export const en = {
     reauthBadge: "sign-in expired: connect again",
     reauth: "Access to this account has expired or was revoked. Connect it again.",
     showCalendars: "Show calendars",
+    hideCalendars: "Hide calendars",
     calendarsFailed: "Could not load calendars. Try again later.",
     disconnect: "Disconnect",
+    madeReadOnly: "Now read-only. Profiles that write to this account are paused.",
+    changeFailed: "Could not change the access. Try again.",
+    accessLabel: "Access",
+    madeWritable: "Now read and write. Start the paused profiles from Profiles.",
+    readOnlyHint:
+      "Only a source: profiles that write here stay paused. Switching back may ask you to sign in to the account again.",
     oauthErrors: {
       authorization_denied: "Sign-in was cancelled or permission was denied.",
       missing_permissions:
@@ -210,6 +217,10 @@ export const en = {
     runStalled: "The run has not started yet. Try Run now again in a moment.",
     pause: "Pause",
     enable: "Start synchronizing",
+    noWritableAccount:
+      "No connected account allows writing, so no profile can copy events. In Accounts, switch at least one account to read and write.",
+    readOnlyBlocked:
+      "Paused: an account this profile writes to is read-only. Switch it to read and write in Accounts to start it.",
     delete: "Delete profile",
     previewFirst:
       "Show the preview once before starting. Deleting a profile keeps existing copies.",

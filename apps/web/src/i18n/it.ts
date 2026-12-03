@@ -75,8 +75,8 @@ export const it: Strings = {
     askOwner: (provider: string) =>
       `${provider} non è ancora configurato su questa installazione. Chiedi al proprietario di configurarlo, poi collega qui il tuo account.`,
     loadFailed: "Impossibile caricare gli account.",
-    allowWrite:
-      "Consenti a CalendarBridge di creare e modificare eventi in questo account. Lascia vuoto se l'account fa solo da sorgente.",
+    connectHint:
+      "Collega con il permesso di leggere e modificare gli eventi. Dopo puoi mettere l'account in sola lettura.",
     connect: (provider: string) => `Collega ${provider}`,
     connectFailed: "Impossibile avviare l'accesso. Riprova.",
     connected: (provider: string) => `Account ${provider} collegato.`,
@@ -88,8 +88,15 @@ export const it: Strings = {
     reauthBadge: "accesso scaduto: ricollega",
     reauth: "L'accesso a questo account è scaduto o è stato revocato. Ricollegalo.",
     showCalendars: "Mostra calendari",
+    hideCalendars: "Nascondi calendari",
     calendarsFailed: "Impossibile caricare i calendari. Riprova più tardi.",
     disconnect: "Scollega",
+    madeReadOnly: "Ora in sola lettura. I profili che scrivono su questo account sono in pausa.",
+    changeFailed: "Impossibile cambiare l'accesso. Riprova.",
+    accessLabel: "Accesso",
+    madeWritable: "Ora in lettura e scrittura. Riavvia i profili in pausa da Profili.",
+    readOnlyHint:
+      "Solo sorgente: i profili che scrivono qui restano in pausa. Per tornare indietro potrebbe servire un nuovo accesso all'account.",
     oauthErrors: {
       authorization_denied: "L'accesso è stato annullato o il permesso è stato negato.",
       missing_permissions:
@@ -212,6 +219,10 @@ export const it: Strings = {
     runStalled: "L'esecuzione non è ancora partita. Riprova Esegui ora tra poco.",
     pause: "Metti in pausa",
     enable: "Avvia la sincronizzazione",
+    noWritableAccount:
+      "Nessun account collegato consente la scrittura, quindi nessun profilo può copiare eventi. In Account metti almeno un account in lettura e scrittura.",
+    readOnlyBlocked:
+      "In pausa: un account su cui questo profilo scrive è in sola lettura. Mettilo in lettura e scrittura in Account per avviarlo.",
     delete: "Elimina profilo",
     previewFirst:
       "Mostra l'anteprima prima di avviare. Eliminare un profilo non cancella le copie già fatte.",

@@ -65,15 +65,7 @@ export function Accounts() {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         {PROVIDERS.map((p) => (
-          <ProviderCard
-            key={p}
-            provider={p}
-            status={setup[p]}
-            connectedWithWrite={connections.some(
-              (c) => c.provider === p && c.access === "readwrite",
-            )}
-            onChange={load}
-          />
+          <ProviderCard key={p} provider={p} status={setup[p]} onChange={load} />
         ))}
       </div>
       <ConnectionList connections={connections} onChange={load} />
@@ -84,23 +76,16 @@ export function Accounts() {
 function ProviderCard({
   provider,
   status,
-  connectedWithWrite,
   onChange,
 }: {
   provider: ProviderId;
   status: OAuthClientStatus;
-  connectedWithWrite: boolean;
   onChange: () => void;
 }) {
   const guide = guides()[provider];
   const me = useMe();
   const isOwner = me?.role === "owner";
   const [editing, setEditing] = useState(!status.configured);
-  // Start from what is already granted, so reconnecting never silently drops write access.
-  const [write, setWrite] = useState(connectedWithWrite || provider === "google");
-  useEffect(() => {
-    if (connectedWithWrite) setWrite(true);
-  }, [connectedWithWrite]);
   const [error, setError] = useState<string | null>(null);
 
   const connect = async () => {
@@ -108,7 +93,8 @@ function ProviderCard({
     try {
       const { authorizationUrl } = await api<{ authorizationUrl: string }>(
         `/connections/${provider}/authorize`,
-        { method: "POST", json: { access: write ? "readwrite" : "read" } },
+        // Always with write access; the account's row can switch it to read-only afterwards.
+        { method: "POST", json: { access: "readwrite" } },
       );
       location.assign(authorizationUrl);
     } catch {
@@ -121,15 +107,7 @@ function ProviderCard({
       <h2 className="mb-2 text-lg font-semibold">{guide.title}</h2>
       {status.configured && !editing ? (
         <>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={write}
-              onChange={(e) => setWrite(e.target.checked)}
-              className="mt-1"
-            />
-            <span>{strings.accounts.allowWrite}</span>
-          </label>
+          <p className="text-sm text-muted">{strings.accounts.connectHint}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={connect}>{strings.accounts.connect(guide.title)}</Button>
             {status.source === "wizard" && isOwner && (
@@ -340,6 +318,7 @@ function ConnectionItem({
 
   const showCalendars = async () => {
     setError(null);
+    if (calendars) return setCalendars(null);
     try {
       setCalendars(await api<CalendarSummary[]>(`/connections/${c.id}/calendars`));
     } catch (err) {
@@ -356,29 +335,91 @@ function ConnectionItem({
     await api(`/connections/${c.id}`, { method: "DELETE" });
     onChange();
   };
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const setAccess = async (access: ConnectionSummary["access"]) => {
+    if (access === c.access || saving) return;
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      await api(`/connections/${c.id}/access`, { method: "POST", json: { access } });
+      setNotice(access === "read" ? strings.accounts.madeReadOnly : strings.accounts.madeWritable);
+      onChange();
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 409) {
+        // Connected read-only in the past: write access needs a new sign-in to the account.
+        try {
+          const { authorizationUrl } = await api<{ authorizationUrl: string }>(
+            `/connections/${c.provider}/authorize`,
+            { method: "POST", json: { access: "readwrite" } },
+          );
+          location.assign(authorizationUrl);
+          return;
+        } catch {
+          setError(strings.accounts.connectFailed);
+        }
+      } else {
+        setError(strings.accounts.changeFailed);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <li className="rounded-xl border border-line bg-surface p-3.5 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <span className="font-medium">{guides()[c.provider].title}</span>{" "}
-          {c.email ?? c.displayName}
-          <span className="ml-2 text-xs text-muted">
-            {c.access === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
-          </span>
+          <span className="wrap-anywhere">{c.email ?? c.displayName}</span>
           {c.status === "reauth_required" && (
             <span className="ml-2 text-xs text-warn">{strings.accounts.reauthBadge}</span>
           )}
+          {/* Saved on click; read-only pauses the profiles that write here. */}
+          <div
+            role="group"
+            aria-label={strings.accounts.accessLabel}
+            className="mt-1.5 flex w-fit rounded-full bg-brand-soft p-0.5"
+          >
+            {(["readwrite", "read"] as const).map((a) => (
+              <button
+                key={a}
+                type="button"
+                aria-pressed={c.access === a}
+                disabled={saving}
+                onClick={() => setAccess(a)}
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                  c.access === a ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+                }`}
+              >
+                {a === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={showCalendars} disabled={c.status !== "active"}>
-            {strings.accounts.showCalendars}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={showCalendars}
+            disabled={c.status !== "active"}
+            aria-expanded={!!calendars}
+          >
+            {calendars ? strings.accounts.hideCalendars : strings.accounts.showCalendars}
           </Button>
           <Button variant="danger" onClick={disconnect}>
             {strings.accounts.disconnect}
           </Button>
         </div>
       </div>
+      {c.access === "read" && !notice && (
+        <p className="mt-2 text-xs text-muted">{strings.accounts.readOnlyHint}</p>
+      )}
+      {notice && (
+        <p role="status" className="mt-2 text-xs text-ok">
+          {notice}
+        </p>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       {calendars && (
         <ul className="mt-2 list-disc pl-5">
@@ -401,9 +442,15 @@ function PublicUrls({ redirectUri }: { redirectUri: string }) {
     [strings.setup.publicUrls.home, `${url.origin}/`],
     [strings.setup.publicUrls.privacy, `${url.origin}/privacy`],
     [strings.setup.publicUrls.terms, `${url.origin}/terms`],
-    // shortcut: last two labels; wrong for multi-part suffixes (co.uk, workers.dev). Use a public
-    // suffix list if self-hosters report it.
-    [strings.setup.publicUrls.domain, url.hostname.split(".").slice(-2).join(".")],
+    // shortcut: last two labels, three under workers.dev (a public suffix); wrong for other
+    // multi-part suffixes (co.uk). Use a public suffix list if self-hosters report it.
+    [
+      strings.setup.publicUrls.domain,
+      url.hostname
+        .split(".")
+        .slice(url.hostname.endsWith(".workers.dev") ? -3 : -2)
+        .join("."),
+    ],
   ];
   return (
     <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">

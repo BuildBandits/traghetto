@@ -66,13 +66,27 @@ domain, set `PUBLIC_URL` (see below) and update the redirect URIs in both provid
 - Your app is unverified, so Google shows "Google hasn't verified this app" at sign-in. Choose
   Advanced and continue. Unverified apps are limited to 100 users, which is plenty for personal
   use.
+- On a `workers.dev` address the authorized domain is your own subdomain
+  (`<your-subdomain>.workers.dev`, shown in the wizard): `workers.dev` is a public suffix. Google
+  accepts it for a published, unverified app; the consent screen then shows that domain instead
+  of the app name. Brand verification needs every authorized domain verified in Search Console,
+  which is not possible for `workers.dev`: adding it to a project whose branding was verified
+  makes the branding unverified again. For a verified app use a custom domain, and a separate
+  Google Cloud project for test installations.
+- A test installation can reuse an existing app registration: add its redirect URI and create a
+  separate client secret. Accounts that already consented are not asked again.
 
 ## 3. Connect accounts
 
-Back in **Accounts**, use **Connect Microsoft 365** and **Connect Google Calendar**.
-Tick "Allow CalendarBridge to create and change events" only for accounts that will receive
-events. For the common case (work calendar copied to a family Google calendar): Microsoft
-read-only, Google with write access.
+Back in **Accounts**, use **Connect Microsoft 365** and **Connect Google Calendar**. Accounts
+connect with write access. Each connected account has a switch between **read and write** and
+**read-only**, saved at once:
+
+- **Read-only** makes the account a source only. Profiles that write to it are paused and cannot
+  be started until it has write access again. The permissions already granted to CalendarBridge
+  stay; to remove them, revoke the app in the account's settings.
+- **Read and write** comes back without a new sign-in. An account connected read-only by an
+  earlier version asks to sign in again to grant write access.
 
 Permissions requested:
 
@@ -212,7 +226,11 @@ them out and disconnects their accounts, which deletes their profiles; copies al
   separate name: secrets before the first deploy, resource provisioning, all migrations,
   `workers.dev` sign-in, second-step setup, the sign-in reset above and removal.
 - Synchronization with real Microsoft 365 and Google accounts runs daily on the maintainer's
-  instance. Connecting accounts on a brand-new install was not repeated.
-- Not verified yet: the Deploy to Cloudflare button (needs the public repository), and whether
-  Google accepts `*.workers.dev` redirect URIs for an app in production without domain
-  verification.
+  instance.
+- Connecting real accounts on a brand-new `workers.dev` install was run on 2026-12-03: setup
+  wizard with a new Google client and the existing Microsoft registration, both accounts
+  connected, a one-way profile created, previewed and run (copy created, a second run changed
+  nothing), read-only switch pausing and blocking the profile, write access restored at once.
+  Google accepted the `workers.dev` redirect URI and authorized domain for the published,
+  unverified app (see Google above).
+- Not verified yet: the Deploy to Cloudflare button (needs the public repository).
