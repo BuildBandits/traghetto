@@ -53,6 +53,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 ### Documentation
 
 - Free plan measurements from a production installation (`docs/architecture/free-tier.md`).
+- Recurrence compatibility between Microsoft 365 and Google: supported and unsupported patterns,
+  what was verified on real calendars (`docs/architecture/recurrence-compatibility.md`).
 - Self-hosting guide: `PUBLIC_URL` is a secret; turning off `workers.dev`; HSTS
   `includeSubDomains` note; the sign-in reset touches only the owner; Microsoft consent must be
   removed by hand. ADR 0007 states that key rotation is not implemented.

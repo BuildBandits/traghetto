@@ -51,7 +51,7 @@ Milestone 0.9.0 (hardening, validation, docs):
 - [x] Self-hosting guide validated on a fresh install
 - [x] Full security review
 - [x] Free plan measurements
-- [ ] Recurrence compatibility between providers
+- [x] Recurrence compatibility between providers
 - [ ] OAuth app publishing readiness (Google `workers.dev` redirect URIs)
 - [ ] Connecting real accounts on a fresh install
 - [ ] Deploy to Cloudflare button (needs the public repository)
