@@ -5,6 +5,7 @@ import {
   type ProfileSide,
   type SyncJobMessage,
   type SyncProfileSummary,
+  type SyncRunDay,
   type SyncRunSummary,
 } from "@calendarbridge/shared";
 import { Hono } from "hono";
@@ -474,47 +475,66 @@ export const profileRoutes = new Hono<AppEnv>()
     return c.json(summary((await ownedProfile(c))!));
   });
 
-export const syncRunRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
-  const { results } = await c.env.DB.prepare(
-    `SELECT r.*, p.name AS profile_name FROM sync_runs r JOIN sync_profiles p ON p.id = r.profile_id
-      WHERE r.user_id = ? ORDER BY r.started_at DESC LIMIT 100`,
-  )
-    .bind(c.var.userId)
-    .all<{
-      id: string;
-      profile_id: string;
-      profile_name: string;
-      trigger: SyncRunSummary["trigger"];
-      started_at: number;
-      finished_at: number | null;
-      outcome: SyncRunSummary["outcome"];
-      created: number;
-      updated: number;
-      deleted: number;
-      skipped: number;
-      provider_calls: number;
-      error_category: string | null;
-      error_message: string | null;
-    }>();
-  return c.json<SyncRunSummary[]>(
-    results.map((r) => ({
-      id: r.id,
-      profileId: r.profile_id,
-      profileName: r.profile_name,
-      trigger: r.trigger,
-      startedAt: new Date(r.started_at).toISOString(),
-      finishedAt: iso(r.finished_at),
-      outcome: r.outcome,
-      created: r.created,
-      updated: r.updated,
-      deleted: r.deleted,
-      skipped: r.skipped,
-      providerCalls: r.provider_calls,
-      errorCategory: r.error_category,
-      errorMessage: r.error_message,
-    })),
-  );
-});
+export const syncRunRoutes = new Hono<AppEnv>()
+  .use(requireUser)
+  // Per-day totals of every stored run (the retention period), for the summary above the table.
+  // shortcut: days are UTC; group in the user's zone if people near midnight find it confusing.
+  .get("/summary", async (c) => {
+    const { results } = await c.env.DB.prepare(
+      `SELECT date(started_at / 1000, 'unixepoch') AS day, COUNT(*) AS runs,
+          SUM(outcome IN ('succeeded', 'partial')) AS ok, SUM(outcome = 'failed') AS failed,
+          SUM(outcome = 'paused') AS paused, SUM(created) AS created, SUM(updated) AS updated,
+          SUM(deleted) AS deleted
+        FROM sync_runs WHERE user_id = ? GROUP BY day ORDER BY day`,
+    )
+      .bind(c.var.userId)
+      .all<SyncRunDay>();
+    return c.json<SyncRunDay[]>(results);
+  })
+  // Newest first, one page: ?page=1.. &size=1..100 (default 25). The total comes from /summary.
+  .get("/", async (c) => {
+    const size = Math.min(100, Math.max(1, Number(c.req.query("size")) || 25));
+    const page = Math.max(1, Math.floor(Number(c.req.query("page")) || 1));
+    const { results } = await c.env.DB.prepare(
+      `SELECT r.*, p.name AS profile_name FROM sync_runs r JOIN sync_profiles p ON p.id = r.profile_id
+      WHERE r.user_id = ? ORDER BY r.started_at DESC, r.id DESC LIMIT ? OFFSET ?`,
+    )
+      .bind(c.var.userId, size, (page - 1) * size)
+      .all<{
+        id: string;
+        profile_id: string;
+        profile_name: string;
+        trigger: SyncRunSummary["trigger"];
+        started_at: number;
+        finished_at: number | null;
+        outcome: SyncRunSummary["outcome"];
+        created: number;
+        updated: number;
+        deleted: number;
+        skipped: number;
+        provider_calls: number;
+        error_category: string | null;
+        error_message: string | null;
+      }>();
+    return c.json<SyncRunSummary[]>(
+      results.map((r) => ({
+        id: r.id,
+        profileId: r.profile_id,
+        profileName: r.profile_name,
+        trigger: r.trigger,
+        startedAt: new Date(r.started_at).toISOString(),
+        finishedAt: iso(r.finished_at),
+        outcome: r.outcome,
+        created: r.created,
+        updated: r.updated,
+        deleted: r.deleted,
+        skipped: r.skipped,
+        providerCalls: r.provider_calls,
+        errorCategory: r.error_category,
+        errorMessage: r.error_message,
+      })),
+    );
+  });
 
 export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
   const { results } = await c.env.DB.prepare(

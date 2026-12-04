@@ -9,7 +9,7 @@ import { api } from "./api";
 import { type ProfileState, profileState, stateTone } from "./profileState";
 import { ProfileRoute } from "./ProfileRoute";
 import { section, strings } from "./strings";
-import { Button, Card, ErrorText, Pill } from "./ui";
+import { Button, Card, ErrorText, Pill, Stat } from "./ui";
 import { formatWhen, useSettings } from "./userSettings";
 
 const t = section("overview");
@@ -193,15 +193,5 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
         )}
       </Card>
     </>
-  );
-}
-
-function Stat({ label, value, detail }: { label: string; value: number; detail: string }) {
-  return (
-    <Card>
-      <p className="text-xs tracking-wide text-muted uppercase">{label}</p>
-      <p className="font-display text-3xl font-semibold tabular-nums">{value}</p>
-      <p className="text-sm text-muted">{detail}</p>
-    </Card>
   );
 }

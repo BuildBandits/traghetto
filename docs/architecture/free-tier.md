@@ -102,6 +102,10 @@ D1 rows read grew every day: the activity retention cleanup ran on every schedul
 92 % of all rows read. With about 10 profiles at 5 minutes and 30 days of activity it would
 have passed the 5,000,000 rows-a-day limit. Fixed in 0.9.0: one delete per user on the
 `(user_id, started_at)` index, which reads only the rows it deletes.
+Measured after the fix: about 1,800 rows read over most of a day, down from about 320,000.
+
+The Activity summary reads every stored run of the user once per page view (about 8,600 rows
+for one profile at 5 minutes with 30 days of retention); fine for a few views a day.
 
 Scaling from these numbers, per profile:
 

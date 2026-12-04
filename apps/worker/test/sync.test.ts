@@ -803,6 +803,30 @@ describe("run health", () => {
       await app.request("/api/v1/sync-profiles", { cookie })
     ).json()) as SyncProfileSummary[];
     expect(p).toMatchObject({ health: "healthy", healthReason: null });
+
+    // The Activity summary counts both runs in one UTC day.
+    // Paging: one run per page, newest first.
+    const all = (await (await app.request("/api/v1/sync-runs", { cookie })).json()) as {
+      id: string;
+    }[];
+    expect(all).toHaveLength(2);
+    const second = (await (
+      await app.request("/api/v1/sync-runs?page=2&size=1", { cookie })
+    ).json()) as { id: string }[];
+    expect(second.map((r) => r.id)).toEqual([all[1]!.id]);
+    const summary = await (await app.request("/api/v1/sync-runs/summary", { cookie })).json();
+    expect(summary).toEqual([
+      {
+        day: new Date(NOW).toISOString().slice(0, 10),
+        runs: 2,
+        ok: 1,
+        failed: 1,
+        paused: 0,
+        created: 1,
+        updated: 0,
+        deleted: 0,
+      },
+    ]);
   });
 });
 

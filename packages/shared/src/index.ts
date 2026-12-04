@@ -259,6 +259,20 @@ export interface SyncRunSummary {
   errorMessage: string | null;
 }
 
+/** Runs of one UTC day, for the Activity summary. */
+export interface SyncRunDay {
+  /** YYYY-MM-DD (UTC). */
+  day: string;
+  runs: number;
+  /** Finished, or continuing in a next step. */
+  ok: number;
+  failed: number;
+  paused: number;
+  created: number;
+  updated: number;
+  deleted: number;
+}
+
 export interface SyncJobMessage {
   profileId: string;
   trigger: "schedule" | "manual" | "continuation";

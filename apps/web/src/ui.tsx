@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, type ReactNode, useRef, useState } from "react";
+import { strings } from "./strings";
 
 // Fixed height: selects render 1px shorter than inputs with the same padding.
 export const inputClass =
@@ -160,5 +161,118 @@ export function Pill({
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
     </span>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: number | string;
+  detail: string;
+}) {
+  return (
+    <Card>
+      <p className="text-xs tracking-wide text-muted uppercase">{label}</p>
+      <p className="font-display text-3xl font-semibold">{value}</p>
+      <p className="text-sm text-muted">{detail}</p>
+    </Card>
+  );
+}
+
+const PAGE_SIZES = [25, 50, 100];
+
+/** Data-table paging: rows per page, "1–25 of 900", and first/near/last page buttons. */
+export function Pager({
+  page,
+  size,
+  total,
+  onPage,
+  onSize,
+}: {
+  page: number;
+  size: number;
+  total: number;
+  onPage: (page: number) => void;
+  onSize: (size: number) => void;
+}) {
+  const t = strings.pager;
+  const pages = Math.max(1, Math.ceil(total / size));
+  // 1 … 4 5 6 … 36: first, last and the neighbours of the current page.
+  const shown = [...new Set([1, page - 1, page, page + 1, pages])]
+    .filter((p) => p >= 1 && p <= pages)
+    .sort((a, b) => a - b);
+  const btn =
+    "min-w-9 h-9 rounded-lg border px-2 text-sm tabular-nums disabled:opacity-40 disabled:cursor-default";
+  const idle = `${btn} border-line bg-surface hover:enabled:border-brand`;
+  return (
+    <nav
+      aria-label={t.label}
+      className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted"
+    >
+      <div className="flex items-center gap-3">
+        <label className="flex items-center gap-2">
+          {t.perPage}
+          <select
+            value={size}
+            onChange={(e) => onSize(Number(e.target.value))}
+            className="h-9 rounded-lg border border-line bg-surface px-2 text-ink"
+          >
+            {PAGE_SIZES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <span className="tabular-nums">
+          {t.range((page - 1) * size + (total ? 1 : 0), Math.min(page * size, total), total)}
+        </span>
+      </div>
+      <ul className="flex flex-wrap items-center gap-1 text-ink">
+        <li>
+          <button
+            type="button"
+            className={idle}
+            disabled={page <= 1}
+            onClick={() => onPage(page - 1)}
+            aria-label={t.previous}
+          >
+            ‹
+          </button>
+        </li>
+        {shown.map((p, i) => (
+          <li key={p} className="flex items-center gap-1">
+            {i > 0 && p - shown[i - 1]! > 1 && (
+              <span aria-hidden="true" className="px-1 text-muted">
+                …
+              </span>
+            )}
+            <button
+              type="button"
+              className={
+                p === page ? `${btn} border-brand bg-brand font-semibold text-on-brand` : idle
+              }
+              aria-current={p === page ? "page" : undefined}
+              aria-label={t.page(p)}
+              onClick={() => onPage(p)}
+            >
+              {p}
+            </button>
+          </li>
+        ))}
+        <li>
+          <button
+            type="button"
+            className={idle}
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+            aria-label={t.next}
+          >
+            ›
+          </button>
+        </li>
+      </ul>
+    </nav>
   );
 }

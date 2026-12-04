@@ -6,6 +6,10 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- Activity opens with a summary of the retention period: runs, success rate, failures, changes
+  written and a runs-per-day chart (failed runs striped, not only red).
+- Activity is paged like a data table: 25, 50 or 100 rows per page, page numbers and the
+  position in the total (`GET /api/v1/sync-runs?page=&size=`).
 - Deleting a profile asks for confirmation and can also remove the copies it made (ADR 0012,
   migration 0017). Only events still marked as that profile's copies are deleted, on both sides
   for two-way profiles; the removal runs in the background and shows how many copies are left.

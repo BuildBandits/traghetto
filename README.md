@@ -63,8 +63,9 @@ Features and improvements:
 - [ ] Same-provider profiles: Microsoft 365 to Microsoft 365, Google to Google
 - [x] Option to clean up the calendars when deleting a profile, behind a confirmation
 - [ ] Periodic e-mail report of upcoming appointments across connected calendars
-- [ ] Pagination for Activity (later Conflicts)
-- [ ] Activity summary at a glance: runs, outcomes and changes over time, above the table
+- [x] Pagination for Activity
+- [ ] Pagination for Conflicts
+- [x] Activity summary at a glance: runs, outcomes and changes over time, above the table
 - [ ] Replace the authenticator app without removing it first
 - [ ] Hide the sidebar title on desktop
 - [ ] Optional fully self-hosted deployment (container, home lab) besides Cloudflare
