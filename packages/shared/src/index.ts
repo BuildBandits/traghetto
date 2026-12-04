@@ -336,6 +336,12 @@ export interface TwoWayPreview {
   series?: { create: number; update: number; unchecked: number };
 }
 
+/** One page of conflicts, newest first, and how many there are in all. */
+export interface ConflictPage {
+  items: ConflictSummary[];
+  total: number;
+}
+
 /** A same-field conflict resolved by the two-way engine (ADR 0009). */
 export interface ConflictSummary {
   id: string;

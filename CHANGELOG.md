@@ -6,6 +6,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- Conflicts are paged like Activity. `GET /api/v1/conflicts` now returns `{ items, total }` and
+  takes `?page=&size=`.
 - Activity opens with a summary of the retention period: runs, success rate, failures, changes
   written and a runs-per-day chart (failed runs striped, not only red).
 - Activity is paged like a data table: 25, 50 or 100 rows per page, page numbers and the
@@ -38,6 +40,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Fixed
 
+- Overview counted the last 24 hours on only the newest 25 runs after Activity paging; it reads
+  100 again, as before.
 - The setup wizard showed `workers.dev` as the Google authorized domain; it is the account's own
   `<subdomain>.workers.dev`.
 - Text contrast of status badges (light theme) and primary buttons (dark theme); sign-in screens

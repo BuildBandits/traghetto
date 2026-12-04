@@ -1,8 +1,8 @@
-import type { ConflictSummary } from "@calendarbridge/shared";
+import type { ConflictPage, ConflictSummary } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { section, strings } from "./strings";
-import { Card, ErrorText, Pill } from "./ui";
+import { Card, ErrorText, Pager, Pill } from "./ui";
 import { formatWhen, useSettings } from "./userSettings";
 
 const t = section("conflictsPage");
@@ -21,11 +21,13 @@ function show(field: ConflictSummary["field"], value: unknown, timeZone: string 
 
 export function Conflicts() {
   const settings = useSettings();
-  const [items, setItems] = useState<ConflictSummary[] | null>(null);
+  const [data, setData] = useState<ConflictPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(25);
   useEffect(() => {
-    api<ConflictSummary[]>("/conflicts")
-      .then(setItems)
+    api<ConflictPage>(`/conflicts?page=${page}&size=${size}`)
+      .then(setData)
       .catch((err: unknown) =>
         setError(
           err instanceof ApiRequestError
@@ -33,11 +35,12 @@ export function Conflicts() {
             : t.loadFailed,
         ),
       );
-  }, []);
+  }, [page, size]);
 
   if (error) return <ErrorText>{error}</ErrorText>;
-  if (!items) return <p>{strings.loading}</p>;
-  if (items.length === 0) return <p className="text-sm">{t.none}</p>;
+  if (!data) return <p>{strings.loading}</p>;
+  if (data.total === 0) return <p className="text-sm">{t.none}</p>;
+  const items = data.items;
   const tz = settings?.timeZone ?? null;
   return (
     <div className="space-y-3">
@@ -65,6 +68,16 @@ export function Conflicts() {
           </li>
         ))}
       </ul>
+      <Pager
+        page={page}
+        size={size}
+        total={data.total}
+        onPage={setPage}
+        onSize={(s) => {
+          setSize(s);
+          setPage(1);
+        }}
+      />
     </div>
   );
 }

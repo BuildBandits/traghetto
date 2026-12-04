@@ -287,8 +287,12 @@ describe("two-way synchronization", () => {
       other_value: JSON.stringify("From family"),
       resolution: "origin_wins",
     });
-    const listed = (await (await app.request("/api/v1/conflicts", { cookie })).json()) as unknown[];
-    expect(listed).toEqual([
+    const listed = (await (await app.request("/api/v1/conflicts", { cookie })).json()) as {
+      items: unknown[];
+      total: number;
+    };
+    expect(listed.total).toBe(1);
+    expect(listed.items).toEqual([
       expect.objectContaining({
         profileName: "Work and family",
         field: "subject",

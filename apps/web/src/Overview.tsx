@@ -1,9 +1,4 @@
-import type {
-  ConflictSummary,
-  ConnectionSummary,
-  SyncProfileSummary,
-  SyncRunSummary,
-} from "@calendarbridge/shared";
+import type { ConnectionSummary, SyncProfileSummary, SyncRunSummary } from "@calendarbridge/shared";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { type ProfileState, profileState, stateTone } from "./profileState";
@@ -19,7 +14,6 @@ interface Data {
   profiles: SyncProfileSummary[];
   connections: ConnectionSummary[];
   runs: SyncRunSummary[];
-  conflicts: ConflictSummary[];
 }
 
 export function Overview({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -31,12 +25,11 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
     Promise.all([
       api<SyncProfileSummary[]>("/sync-profiles"),
       api<ConnectionSummary[]>("/connections"),
-      api<SyncRunSummary[]>("/sync-runs"),
-      api<ConflictSummary[]>("/conflicts"),
+      // shortcut: the last-24-hours tiles see at most the newest 100 runs (as before paging);
+      // count them on the server if installations run more than that a day.
+      api<SyncRunSummary[]>("/sync-runs?size=100"),
     ])
-      .then(([profiles, connections, runs, conflicts]) =>
-        setData({ profiles, connections, runs, conflicts }),
-      )
+      .then(([profiles, connections, runs]) => setData({ profiles, connections, runs }))
       .catch(() => setError(t.loadFailed));
   }, []);
 

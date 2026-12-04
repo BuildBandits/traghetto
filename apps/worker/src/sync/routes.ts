@@ -1,5 +1,6 @@
 import { DEFAULT_COPY_OPTIONS, ProviderError } from "@calendarbridge/core";
 import {
+  type ConflictPage,
   type ConflictSummary,
   DEFAULT_SYNC_INTERVAL,
   type ProfileSide,
@@ -536,14 +537,22 @@ export const syncRunRoutes = new Hono<AppEnv>()
     );
   });
 
+// Newest first, one page: ?page=1.. &size=1..100 (default 25), with the total for the pager.
+// shortcut: a start/end pair shown as one "Time" item can fall across a page boundary and show
+// as two items; page by event if that confuses people.
 export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async (c) => {
+  const size = Math.min(100, Math.max(1, Number(c.req.query("size")) || 25));
+  const page = Math.max(1, Math.floor(Number(c.req.query("page")) || 1));
+  const total = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM sync_conflicts WHERE user_id = ?")
+    .bind(c.var.userId)
+    .first<number>("n");
   const { results } = await c.env.DB.prepare(
     `SELECT k.id, k.a_event_id, k.field, k.origin_value, k.other_value, k.resolution, k.created_at,
             p.name AS profile_name
        FROM sync_conflicts k JOIN sync_profiles p ON p.id = k.profile_id
-      WHERE k.user_id = ? ORDER BY k.created_at DESC, k.a_event_id LIMIT 100`,
+      WHERE k.user_id = ? ORDER BY k.created_at DESC, k.a_event_id LIMIT ? OFFSET ?`,
   )
-    .bind(c.var.userId)
+    .bind(c.var.userId, size, (page - 1) * size)
     .all<{
       id: string;
       a_event_id: string;
@@ -555,8 +564,9 @@ export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async
       profile_name: string;
     }>();
   const parse = (v: string | null): unknown => (v === null ? null : JSON.parse(v));
-  return c.json<ConflictSummary[]>(
-    results.map((r) => ({
+  return c.json<ConflictPage>({
+    total: total ?? 0,
+    items: results.map((r) => ({
       id: r.id,
       profileName: r.profile_name,
       eventKey: r.a_event_id,
@@ -566,5 +576,5 @@ export const conflictRoutes = new Hono<AppEnv>().use(requireUser).get("/", async
       resolution: r.resolution,
       createdAt: new Date(r.created_at).toISOString(),
     })),
-  );
+  });
 });

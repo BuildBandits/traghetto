@@ -64,7 +64,7 @@ Features and improvements:
 - [x] Option to clean up the calendars when deleting a profile, behind a confirmation
 - [ ] Periodic e-mail report of upcoming appointments across connected calendars
 - [x] Pagination for Activity
-- [ ] Pagination for Conflicts
+- [x] Pagination for Conflicts
 - [x] Activity summary at a glance: runs, outcomes and changes over time, above the table
 - [ ] Replace the authenticator app without removing it first
 - [ ] Hide the sidebar title on desktop
