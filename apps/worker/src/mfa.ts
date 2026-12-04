@@ -176,42 +176,62 @@ export const mfaRoutes = new Hono<AppEnv>()
     });
   })
 
-  /** Starts authenticator-app setup: a new unconfirmed secret replaces any unconfirmed one. */
+  /**
+   * Starts authenticator-app setup: a new unconfirmed secret replaces any unconfirmed one. With an
+   * app already set up, the new secret waits as pending_secret and the current app keeps working.
+   */
   .post("/totp", requireUserOrEnrolling, requireRecentSignIn, async (c) => {
     const userId = c.var.userId;
     const now = c.var.deps.now();
     const existing = await c.env.DB.prepare("SELECT confirmed_at FROM auth_totp WHERE user_id = ?")
       .bind(userId)
       .first<{ confirmed_at: number | null }>();
-    if (existing?.confirmed_at) {
-      return apiError(c, 400, "invalid_request", "The authenticator app is already set up");
-    }
     const secret = newTotpSecret();
     const sealed = await (await secretBox(c.env)).encrypt(secret, "mfa", aad(userId));
-    await c.env.DB.prepare(
-      `INSERT INTO auth_totp (user_id, secret, created_at) VALUES (?1, ?2, ?3)
-       ON CONFLICT (user_id) DO UPDATE SET secret = ?2, created_at = ?3, last_step = 0`,
-    )
-      .bind(userId, sealed, now)
-      .run();
+    await (
+      existing?.confirmed_at
+        ? c.env.DB.prepare("UPDATE auth_totp SET pending_secret = ? WHERE user_id = ?").bind(
+            sealed,
+            userId,
+          )
+        : c.env.DB.prepare(
+            `INSERT INTO auth_totp (user_id, secret, created_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (user_id) DO UPDATE SET secret = ?2, created_at = ?3, last_step = 0`,
+          ).bind(userId, sealed, now)
+    ).run();
     const account = new URL(appOrigin(c)).host;
     return c.json<TotpEnrollment>({ secret, uri: totpUri(secret, "CalendarBridge", account) });
   })
 
-  /** Confirms setup with a first code; issues recovery codes. */
+  /**
+   * Confirms setup with a first code from the new app and issues recovery codes. A replacement
+   * swaps in the pending secret and keeps the recovery codes (the response lists none).
+   */
   .post("/totp/confirm", requireUserOrEnrolling, requireRecentSignIn, async (c) => {
     const userId = c.var.userId;
     const now = c.var.deps.now();
     const body = await parseBody(c, CodeBody);
     const row = await c.env.DB.prepare(
-      "SELECT secret FROM auth_totp WHERE user_id = ? AND confirmed_at IS NULL",
+      `SELECT secret, pending_secret FROM auth_totp
+        WHERE user_id = ? AND (confirmed_at IS NULL OR pending_secret IS NOT NULL)`,
     )
       .bind(userId)
-      .first<{ secret: string }>();
+      .first<{ secret: string; pending_secret: string | null }>();
     if (!body || !row) return apiError(c, 400, "invalid_request", "Start the setup again");
-    const secret = await (await secretBox(c.env)).decrypt(row.secret, "mfa", aad(userId));
+    const sealed = row.pending_secret ?? row.secret;
+    const secret = await (await secretBox(c.env)).decrypt(sealed, "mfa", aad(userId));
     const step = await verifyTotp(secret, body.code.trim(), now, 0);
     if (step === null) return apiError(c, 400, "invalid_request", "Wrong code");
+    if (row.pending_secret) {
+      // Only if the pending secret is still the one checked (a parallel restart replaces it).
+      await c.env.DB.prepare(
+        `UPDATE auth_totp SET secret = pending_secret, pending_secret = NULL, confirmed_at = ?1,
+            last_step = ?2 WHERE user_id = ?3 AND pending_secret = ?4`,
+      )
+        .bind(now, step, userId, row.pending_secret)
+        .run();
+      return c.json<RecoveryCodes>({ recoveryCodes: [] });
+    }
     await c.env.DB.prepare("UPDATE auth_totp SET confirmed_at = ?, last_step = ? WHERE user_id = ?")
       .bind(now, step, userId)
       .run();

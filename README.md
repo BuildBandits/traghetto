@@ -66,8 +66,8 @@ Features and improvements:
 - [x] Pagination for Activity
 - [x] Pagination for Conflicts
 - [x] Activity summary at a glance: runs, outcomes and changes over time, above the table
-- [ ] Replace the authenticator app without removing it first
-- [ ] Hide the sidebar title on desktop
+- [x] Replace the authenticator app without removing it first
+- [x] Hide the sidebar title on desktop
 - [ ] Optional fully self-hosted deployment (container, home lab) besides Cloudflare
 
 ## Local development

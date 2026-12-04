@@ -71,6 +71,8 @@ The owner can invite additional users (for example a family member) to the same 
 ## Consequences
 
 - New tables: passkeys, TOTP secret, recovery codes, auth challenges.
+- Replacing the app (migration 0018): the new secret waits in `pending_secret` until a code from
+  it is entered, so the current app never stops working half-way.
 - The password stays the bootstrap credential for the first sign-in and for installations that
   never enroll a second factor.
 - Hosted multi-user sign-in can reuse the passkey and TOTP building blocks later.

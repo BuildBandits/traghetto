@@ -212,6 +212,68 @@ describe("second factor", () => {
     expect(methods.status).toBe(401);
   });
 
+  it("replaces the app: the old one works until the new one is confirmed", async () => {
+    let now = 1_800_000_000_000;
+    const app = testApp(undefined, () => now);
+    const { cookie, secret: oldSecret, recoveryCodes } = await enroll(app, () => now);
+    const start = await app.request("/api/v1/auth/totp", { method: "POST", cookie });
+    expect(start.status).toBe(200);
+    const { secret: newSecret } = (await start.json()) as { secret: string };
+    expect(newSecret).not.toBe(oldSecret);
+
+    // Not confirmed yet: the old app still signs in, the new one does not.
+    now += 2 * TOTP_STEP_SECONDS * 1000;
+    const notYet = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code: await codeAt(newSecret, now) },
+    });
+    expect(notYet.status).toBe(401);
+    const old = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code: await codeAt(oldSecret, now) },
+    });
+    expect(old.status).toBe(204);
+
+    // A code from the old app does not confirm the new one.
+    now += 2 * TOTP_STEP_SECONDS * 1000;
+    const wrong = await app.request("/api/v1/auth/totp/confirm", {
+      method: "POST",
+      cookie,
+      json: { code: await codeAt(oldSecret, now) },
+    });
+    expect(wrong.status).toBe(400);
+    const confirm = await app.request("/api/v1/auth/totp/confirm", {
+      method: "POST",
+      cookie,
+      json: { code: await codeAt(newSecret, now) },
+    });
+    expect(confirm.status).toBe(200);
+    expect(await confirm.json()).toEqual({ recoveryCodes: [] });
+
+    // Now only the new app signs in, and the recovery codes still work.
+    now += 2 * TOTP_STEP_SECONDS * 1000;
+    const oldAfter = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code: await codeAt(oldSecret, now) },
+    });
+    expect(oldAfter.status).toBe(401);
+    const newAfter = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code: await codeAt(newSecret, now) },
+    });
+    expect(newAfter.status).toBe(204);
+    const recovery = await app.request("/api/v1/auth/login/verify", {
+      method: "POST",
+      cookie: await passwordStep(app),
+      json: { code: recoveryCodes[0] },
+    });
+    expect(recovery.status).toBe(204);
+  });
+
   it("keeps at least one second factor", async () => {
     const now = 1_800_000_000_000;
     const app = testApp(undefined, () => now);

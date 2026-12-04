@@ -203,6 +203,8 @@ In **Settings → Sign-in security** you can add passkeys and an authenticator a
 - Once any of them is set up, the password must be followed by a second step: a passkey, a
   6-digit code, or one of the ten recovery codes shown at setup.
 - With at least one passkey, the owner can turn password sign-in off.
+- **Replace** moves the authenticator app to a new phone or app: the current one keeps working
+  until a code from the new one confirms it, and the recovery codes stay the same.
 - Changing sign-in methods needs a sign-in from the last 15 minutes.
 
 If you lose your second factors and recovery codes, whoever controls the Cloudflare account can

@@ -331,6 +331,10 @@ export const it: Strings = {
     on: "Attiva",
     setUp: "Configura",
     remove: "Rimuovi",
+    replace: "Sostituisci",
+    replacing:
+      "Inquadra il codice con la nuova app e inserisci un codice generato da lei. Fino ad allora l'app attuale continua a funzionare.",
+    replaced: "La nuova app è attiva. I codici di recupero restano gli stessi.",
     scan: "Inquadra questo codice QR con l'app di autenticazione, poi inserisci il codice che mostra.",
     manual: "Oppure inserisci questa chiave a mano:",
     qrLabel: "Codice QR per l'app di autenticazione",

@@ -324,6 +324,10 @@ export const en = {
     on: "On",
     setUp: "Set up",
     remove: "Remove",
+    replace: "Replace",
+    replacing:
+      "Scan the code with the new app and enter a code from it. Until then the current app keeps working.",
+    replaced: "The new app is active. Your recovery codes are unchanged.",
     scan: "Scan this QR code with your authenticator app, then enter the code it shows.",
     manual: "Or enter this key by hand:",
     qrLabel: "QR code for the authenticator app",

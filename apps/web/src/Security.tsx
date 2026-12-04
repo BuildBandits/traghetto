@@ -30,6 +30,7 @@ export function Security({
   const [methods, setMethods] = useState<SignInMethods | null>(null);
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
+  const [replaced, setReplaced] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [passkeyName, setPasskeyName] = useState("");
@@ -196,43 +197,65 @@ export function Security({
         >
           <div className="min-w-0">
             <b>{t.totp}</b>
-            <p className="text-sm text-muted">{methods.totp ? t.totpOn : t.totpHelp}</p>
+            <p className="text-sm text-muted">
+              {!methods.totp ? t.totpHelp : enrollment ? t.replacing : t.totpOn}
+            </p>
+            {replaced && (
+              <p role="status" className="text-sm text-ok">
+                {t.replaced}
+              </p>
+            )}
           </div>
-          {methods.totp ? (
-            <Button
-              variant="danger"
-              // Password sign-in always needs a second step: keep the app until a passkey exists.
-              disabled={busy || locked || methods.passkeys.length === 0}
-              onClick={() =>
-                run(async () => {
-                  await api("/auth/totp", { method: "DELETE" });
-                  setCodes(null);
-                  load();
-                })
-              }
-            >
-              {t.remove}
-            </Button>
-          ) : (
-            !enrollment && (
-              <Button
-                variant={enrolling ? "secondary" : "primary"}
-                disabled={busy || locked}
-                onClick={() =>
-                  run(async () =>
-                    setEnrollment(await api<TotpEnrollment>("/auth/totp", { method: "POST" })),
-                  )
-                }
-              >
-                {t.setUp}
-              </Button>
-            )
-          )}
+          {methods.totp
+            ? !enrollment && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={busy || locked}
+                    onClick={() =>
+                      run(async () => {
+                        setReplaced(false);
+                        setEnrollment(await api<TotpEnrollment>("/auth/totp", { method: "POST" }));
+                      })
+                    }
+                  >
+                    {t.replace}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    // Password sign-in always needs a second step: keep the app until a passkey exists.
+                    disabled={busy || locked || methods.passkeys.length === 0}
+                    onClick={() =>
+                      run(async () => {
+                        await api("/auth/totp", { method: "DELETE" });
+                        setCodes(null);
+                        load();
+                      })
+                    }
+                  >
+                    {t.remove}
+                  </Button>
+                </div>
+              )
+            : !enrollment && (
+                <Button
+                  variant={enrolling ? "secondary" : "primary"}
+                  disabled={busy || locked}
+                  onClick={() =>
+                    run(async () =>
+                      setEnrollment(await api<TotpEnrollment>("/auth/totp", { method: "POST" })),
+                    )
+                  }
+                >
+                  {t.setUp}
+                </Button>
+              )}
           {enrollment && (
             <div className="sm:col-span-2">
               <ConfirmTotp
                 enrollment={enrollment}
                 busy={busy}
+                confirmLabel={methods.totp ? t.replace : undefined}
                 onConfirm={(code) =>
                   run(async () => {
                     const res = await api<RecoveryCodes>("/auth/totp/confirm", {
@@ -240,7 +263,9 @@ export function Security({
                       json: { code },
                     });
                     setEnrollment(null);
-                    setCodes(res.recoveryCodes);
+                    // A replacement keeps the current recovery codes and returns none.
+                    if (res.recoveryCodes.length) setCodes(res.recoveryCodes);
+                    else setReplaced(true);
                     load();
                   })
                 }
@@ -538,10 +563,12 @@ function ConfirmIdentity({
 function ConfirmTotp({
   enrollment,
   busy,
+  confirmLabel = t.confirm,
   onConfirm,
   onCancel,
 }: {
   enrollment: TotpEnrollment;
+  confirmLabel?: string | undefined;
   busy: boolean;
   onConfirm: (code: string) => void;
   onCancel: () => void;
@@ -578,7 +605,7 @@ function ConfirmTotp({
         </label>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy || code.length !== 6}>
-            {t.confirm}
+            {confirmLabel}
           </Button>
           <Button variant="secondary" onClick={onCancel}>
             {strings.setup.cancel}

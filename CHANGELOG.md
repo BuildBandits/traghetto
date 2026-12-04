@@ -6,6 +6,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- Replace the authenticator app without removing it first: the current app keeps working until
+  the new one is confirmed, and the recovery codes stay (migration 0018).
 - Conflicts are paged like Activity. `GET /api/v1/conflicts` now returns `{ items, total }` and
   takes `?page=&size=`.
 - Activity opens with a summary of the retention period: runs, success rate, failures, changes
@@ -28,6 +30,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Changed
 
+- On desktop the sidebar no longer repeats the name at the top; the logo and name stay at the
+  bottom.
 - Accounts connect with write access; each connected account has a read and write / read-only
   switch, saved at once. Read-only pauses the profiles that write to the account; write access
   comes back without a new sign-in when it was granted before. Profiles shows a warning when no

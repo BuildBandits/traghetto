@@ -198,14 +198,15 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
   return (
     <div className="min-h-screen md:grid md:grid-cols-[232px_minmax(0,1fr)]">
       <aside className="sticky top-0 z-10 flex flex-col gap-4 border-b border-line bg-surface px-4 py-3 md:h-screen md:border-r md:border-b-0 md:px-3.5 md:py-5">
-        <div className="flex items-center justify-between gap-2">
+        {/* Mobile header only: on desktop the logo and name sit at the bottom of the sidebar. */}
+        <div className="flex items-center justify-between gap-2 md:hidden">
           <p className="flex items-center gap-2 font-display text-lg font-semibold">
-            <img src="/icon-192.png" alt="" width={28} height={28} className="md:hidden" />
+            <img src="/icon-192.png" alt="" width={28} height={28} />
             <Wordmark />
           </p>
           <button
             type="button"
-            className="rounded-lg border border-line p-1.5 md:hidden"
+            className="rounded-lg border border-line p-1.5"
             aria-expanded={menuOpen}
             aria-controls="main-nav"
             aria-label={strings.account.menu}
