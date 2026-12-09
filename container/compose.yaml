@@ -4,7 +4,8 @@ services:
     build:
       context: ..
       dockerfile: container/Dockerfile
-    image: traghetto:local
+    # Published image; `docker compose up -d --build` builds it from this clone instead.
+    image: ghcr.io/buildbandits/traghetto:latest
     restart: unless-stopped
     # Reachable only from this host: the reverse proxy sets CF-Connecting-IP, clients must not.
     ports:

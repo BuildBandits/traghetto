@@ -32,9 +32,13 @@ connections cannot be decrypted.
 
 ```sh
 cd container
-docker compose up -d --build
+docker compose pull      # the published image, ghcr.io/buildbandits/traghetto
+docker compose up -d
 docker compose logs -f
 ```
+
+Images: `latest` and `X.Y.Z` / `X.Y` come from releases, `dev` from the main branch, for
+x86-64 and arm64. To build from your clone instead: `docker compose up -d --build`.
 
 On the first start the database is created and all migrations are applied
 (`migration_applied` lines in the log). Every start applies the migrations a new version brings.
@@ -64,10 +68,14 @@ wizard use `PUBLIC_URL`.
 ## Update
 
 ```sh
-git pull
 cd container
-docker compose up -d --build
+git pull                 # new compose file and docs
+docker compose pull
+docker compose up -d
 ```
+
+Pin a version instead of `latest` (for example `ghcr.io/buildbandits/traghetto:0.7`) to update
+only when you choose. Read `CHANGELOG.md` first.
 
 ## Backup and restore
 
