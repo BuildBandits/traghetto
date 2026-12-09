@@ -16,11 +16,15 @@ export interface SocketLike {
   close(): Promise<void>;
 }
 
-/** An SMTP failure. `code` is the server reply code, 0 for network or protocol errors. */
+/**
+ * An SMTP failure. `code` is the server reply code, 0 when there was none; then `kind` says why:
+ * network (timeout, closed), protocol (malformed reply) or local (our own config or input).
+ */
 export class SmtpError extends Error {
   constructor(
     readonly code: number,
     message: string,
+    readonly kind?: "network" | "protocol" | "local",
   ) {
     super(message);
     this.name = "SmtpError";
@@ -48,7 +52,10 @@ class Conversation {
       while ((i = this.buffer.indexOf("\r\n")) < 0) {
         let timer: number | null = null;
         const timeout = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new SmtpError(0, "SMTP server timed out")), TIMEOUT_MS);
+          timer = setTimeout(
+            () => reject(new SmtpError(0, "SMTP server timed out", "network")),
+            TIMEOUT_MS,
+          );
         });
         let read: ReadableStreamReadResult<Uint8Array>;
         try {
@@ -56,7 +63,7 @@ class Conversation {
         } finally {
           clearTimeout(timer);
         }
-        if (read.done) throw new SmtpError(0, "SMTP connection closed");
+        if (read.done) throw new SmtpError(0, "SMTP connection closed", "network");
         this.buffer += this.decoder.decode(read.value, { stream: true });
       }
       const line = this.buffer.slice(0, i);
@@ -65,7 +72,7 @@ class Conversation {
       if (line[3] !== "-") break;
     }
     const last = lines.at(-1)!;
-    if (!/^\d{3}/.test(last)) throw new SmtpError(0, "Malformed SMTP reply");
+    if (!/^\d{3}/.test(last)) throw new SmtpError(0, "Malformed SMTP reply", "protocol");
     const code = Number(last.slice(0, 3));
     // The server's own text, never our input: safe to surface (no secrets in it).
     if (!ok.includes(code)) throw new SmtpError(code, lines.at(-1)!.slice(0, 200));
@@ -78,7 +85,7 @@ class Conversation {
 
   /** Swaps the streams after STARTTLS. */
   upgrade(): void {
-    if (!this.socket.startTls) throw new SmtpError(0, "STARTTLS not supported here");
+    if (!this.socket.startTls) throw new SmtpError(0, "STARTTLS not supported here", "local");
     this.reader.releaseLock();
     this.writer.releaseLock();
     this.socket = this.socket.startTls();
@@ -103,7 +110,7 @@ export async function sendSmtp(
   const to = addressOf(mail.to);
   // Validate before any byte is written: these go into MAIL FROM / RCPT TO verbatim.
   for (const a of [from, to]) {
-    if (!/^[^\s<>@]+@[^\s<>@]+$/.test(a)) throw new SmtpError(0, "Invalid address");
+    if (!/^[^\s<>@]+@[^\s<>@]+$/.test(a)) throw new SmtpError(0, "Invalid address", "local");
   }
   const c = new Conversation(
     open(config.host, config.port, config.tls === "implicit" ? "on" : "starttls"),

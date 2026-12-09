@@ -63,13 +63,15 @@ export async function mailSender(
 const email = z
   .string()
   .check(z.trim(), z.maxLength(254), z.regex(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/));
-// "Name <addr>" or "addr"; no line breaks (header injection).
+// "Name <addr>" or a bare "addr"; the name has no quotes, commas, angle brackets or line breaks.
 const mailbox = z
   .string()
   .check(
     z.trim(),
     z.maxLength(254),
-    z.regex(/^([^\r\n<>]{1,80} )?<?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/),
+    z.regex(
+      /^([^\r\n"<>,]{1,80} <[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/,
+    ),
   );
 
 const Body = z.union([
@@ -127,6 +129,9 @@ export const mailChannelRoutes = new Hono<AppEnv>()
         } satisfies StoredChannel),
         now,
       );
+      await c.env.DB.prepare("DELETE FROM instance_settings WHERE key = ?")
+        .bind(SMTP_SECRET_KEY)
+        .run();
       return c.json<MailChannelStatus>(await status(c.env));
     }
     const { password, ...smtp } = body.smtp;
@@ -154,7 +159,13 @@ export const mailChannelRoutes = new Hono<AppEnv>()
     const body = await parseBody(c, z.object({ to: email }));
     if (!body) return apiError(c, 400, "invalid_request", "Invalid address");
     const now = c.var.deps.now();
-    const sender = await mailSender(c.env, new Date(now));
+    let sender: MailSender | null;
+    try {
+      sender = await mailSender(c.env, new Date(now));
+    } catch {
+      await setChannelReady(c.env, false, now);
+      return apiError(c, 502, "provider_unavailable", "The stored mail settings could not be read");
+    }
     if (!sender) return apiError(c, 409, "invalid_request", "No mail channel configured");
     try {
       await sender.send({

@@ -24,7 +24,8 @@ export function setMailTransportForTests(fn: ((m: OutgoingMail) => Promise<void>
   testTransport = fn;
 }
 
-function fromSmtpError(err: SmtpError): MailError {
+export function fromSmtpError(err: SmtpError): MailError {
+  if (err.code === 0 && err.kind === "local") return new MailError("config", err.message);
   if (err.code === 0 || (err.code >= 400 && err.code < 500))
     return new MailError("temporary", err.message);
   if (err.code === 535 || err.code === 534 || err.code === 530)
