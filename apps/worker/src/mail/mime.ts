@@ -13,6 +13,27 @@ export const b64 = (s: string) => {
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin);
 };
+/** RFC 2047 encoded-words of <= 42 UTF-8 bytes each (<= 68 chars), never splitting a character. */
+function encodeWords(text: string): string {
+  const words: string[] = [];
+  let chunk = "";
+  for (const ch of text) {
+    if (new TextEncoder().encode(chunk + ch).length > 42) {
+      words.push(`=?UTF-8?B?${b64(chunk)}?=`);
+      chunk = "";
+    }
+    chunk += ch;
+  }
+  if (chunk) words.push(`=?UTF-8?B?${b64(chunk)}?=`);
+  return words.join("\r\n ");
+}
+
+/** "Name <addr>" with a non-ASCII display name encoded; other mailboxes unchanged. */
+function encodeMailbox(mailbox: string): string {
+  const m = /^(.*?)\s*<([^>]+)>$/.exec(mailbox);
+  return m?.[1] && /\P{ASCII}/u.test(m[1]) ? `${encodeWords(m[1])} <${m[2]}>` : mailbox;
+}
+
 const wrap = (s: string) => s.match(/.{1,76}/g)?.join("\r\n") ?? "";
 const crlf = (s: string) => s.replace(/\r?\n/g, "\r\n");
 
@@ -24,9 +45,9 @@ export function buildMime(m: OutgoingMail & { messageIdDomain: string; date: Dat
   }
   const boundary = `tg-${crypto.randomUUID()}`;
   return [
-    `From: ${m.from}`,
-    `To: ${m.to}`,
-    `Subject: =?UTF-8?B?${b64(m.subject)}?=`,
+    `From: ${encodeMailbox(m.from)}`,
+    `To: ${encodeMailbox(m.to)}`,
+    `Subject: ${encodeWords(m.subject)}`,
     `Date: ${m.date.toUTCString()}`,
     `Message-ID: <${crypto.randomUUID()}@${m.messageIdDomain}>`,
     "MIME-Version: 1.0",

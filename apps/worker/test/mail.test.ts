@@ -19,6 +19,31 @@ describe("buildMime", () => {
     expect(raw.split("\r\n").every((l) => l.length <= 998)).toBe(true);
     expect(raw).not.toMatch(/[^\r]\n/);
   });
+  it("folds a long subject into encoded-words and round-trips it", () => {
+    const subject =
+      "Traghetto: i tuoi appuntamenti di oggi e domani, già confermati per la società è più";
+    const raw = buildMime({ ...mail, subject, messageIdDomain: "contoso.com", date: new Date(0) });
+    const head = raw.split("\r\n\r\n")[0]!;
+    const full = /Subject: (?:=\?UTF-8\?B\?[^?]+\?=(?:\r\n )?)+/.exec(head)![0];
+    expect(full.split("\r\n").every((l) => l.length <= 78)).toBe(true);
+    const block = full.slice("Subject: ".length);
+    const words = [...block.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)];
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((w) => w[0].length <= 75)).toBe(true);
+    const bytes = Uint8Array.from(
+      words.flatMap((w) => [...atob(w[1]!)].map((c) => c.charCodeAt(0))),
+    );
+    expect(new TextDecoder().decode(bytes)).toBe(subject);
+  });
+  it("encodes a non-ASCII display name as an encoded-word", () => {
+    const raw = buildMime({
+      ...mail,
+      from: "Società <report@contoso.com>",
+      messageIdDomain: "contoso.com",
+      date: new Date(0),
+    });
+    expect(raw).toContain(`From: =?UTF-8?B?${btoa("Societ\xC3\xA0")}?= <report@contoso.com>`);
+  });
   it("refuses CR or LF in from, to and subject (header injection)", () => {
     const base = { ...mail, messageIdDomain: "contoso.com", date: new Date(0) };
     for (const k of ["from", "to", "subject"] as const) {
@@ -75,7 +100,7 @@ const config = {
 };
 
 describe("sendSmtp", () => {
-  it("authenticates, sends and dot-stuffs the body", async () => {
+  it("authenticates and sends the envelope", async () => {
     const { socket, received } = fakeServer({
       EHLO: "250-smtp.example.com\r\n250 AUTH PLAIN LOGIN",
       AUTH: "235 ok",
@@ -119,5 +144,43 @@ describe("sendSmtp", () => {
     await sendSmtp({ ...config, port: 587, tls: "starttls" }, mail, () => socket, new Date(0));
     expect(upgraded).toBe(true);
     expect(received.filter((l) => l.startsWith("EHLO"))).toHaveLength(2);
+  });
+  it("rejects a malformed recipient before opening a connection", async () => {
+    let opened = false;
+    const open = () => {
+      opened = true;
+      return fakeServer({}).socket;
+    };
+    for (const to of [
+      "alice@contoso.com>\r\nRCPT TO:<x@external.example",
+      "alice contoso.com",
+      "no-at-sign",
+    ]) {
+      const err = await sendSmtp(config, { ...mail, to }, open, new Date(0)).catch((e) => e);
+      expect(err).toBeInstanceOf(SmtpError);
+      expect((err as SmtpError).code).toBe(0);
+    }
+    expect(opened).toBe(false);
+  });
+  it("rejects a malformed reply code as a protocol error", async () => {
+    const { socket } = fakeServer({}, "hello there");
+    const err = await sendSmtp(config, mail, () => socket, new Date(0)).catch((e) => e);
+    expect(err).toBeInstanceOf(SmtpError);
+    expect((err as SmtpError).code).toBe(0);
+  });
+  it("stops before AUTH when STARTTLS is refused", async () => {
+    const { socket, received } = fakeServer({
+      EHLO: "250 STARTTLS",
+      STARTTLS: "454 TLS not available",
+    });
+    const err = await sendSmtp(
+      { ...config, port: 587, tls: "starttls" },
+      mail,
+      () => socket,
+      new Date(0),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(SmtpError);
+    expect((err as SmtpError).code).toBe(454);
+    expect(received.some((l) => l.startsWith("AUTH"))).toBe(false);
   });
 });

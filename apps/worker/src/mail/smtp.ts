@@ -33,6 +33,7 @@ class Conversation {
   private reader: ReadableStreamDefaultReader<Uint8Array>;
   private writer: WritableStreamDefaultWriter<Uint8Array>;
   private buffer = "";
+  private decoder = new TextDecoder();
 
   constructor(private socket: SocketLike) {
     this.reader = socket.readable.getReader();
@@ -56,14 +57,16 @@ class Conversation {
           clearTimeout(timer);
         }
         if (read.done) throw new SmtpError(0, "SMTP connection closed");
-        this.buffer += new TextDecoder().decode(read.value);
+        this.buffer += this.decoder.decode(read.value, { stream: true });
       }
       const line = this.buffer.slice(0, i);
       this.buffer = this.buffer.slice(i + 2);
       lines.push(line);
       if (line[3] !== "-") break;
     }
-    const code = Number(lines.at(-1)!.slice(0, 3));
+    const last = lines.at(-1)!;
+    if (!/^\d{3}/.test(last)) throw new SmtpError(0, "Malformed SMTP reply");
+    const code = Number(last.slice(0, 3));
     // The server's own text, never our input: safe to surface (no secrets in it).
     if (!ok.includes(code)) throw new SmtpError(code, lines.at(-1)!.slice(0, 200));
     return lines.join("\n");
@@ -97,6 +100,11 @@ export async function sendSmtp(
   now: Date,
 ): Promise<void> {
   const from = addressOf(mail.from);
+  const to = addressOf(mail.to);
+  // Validate before any byte is written: these go into MAIL FROM / RCPT TO verbatim.
+  for (const a of [from, to]) {
+    if (!/^[^\s<>@]+@[^\s<>@]+$/.test(a)) throw new SmtpError(0, "Invalid address");
+  }
   const c = new Conversation(
     open(config.host, config.port, config.tls === "implicit" ? "on" : "starttls"),
   );
@@ -117,7 +125,7 @@ export async function sendSmtp(
     await c.reply(235);
     await c.send(`MAIL FROM:<${from}>`);
     await c.reply(250);
-    await c.send(`RCPT TO:<${addressOf(mail.to)}>`);
+    await c.send(`RCPT TO:<${to}>`);
     await c.reply(250, 251);
     await c.send("DATA");
     await c.reply(354);
