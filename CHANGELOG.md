@@ -38,6 +38,7 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - The project is now called **Traghetto** (formerly CalendarBridge) and lives at
   `github.com/BuildBandits/traghetto`. Copies made under the old name keep their markers and
   stay recognized; stored secrets stay readable.
+- New app icon: a calendar with two-way arrows and a ferry, for the new name.
 - On desktop the sidebar no longer repeats the name at the top; the logo and name stay at the
   bottom.
 - Accounts connect with write access; each connected account has a read and write / read-only
