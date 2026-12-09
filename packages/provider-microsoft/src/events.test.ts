@@ -51,6 +51,20 @@ describe("Microsoft event reading", () => {
     expect(url.searchParams.get("startDateTime")).toBe("2026-11-10T00:00:00Z");
   });
 
+  it("maps the online meeting join link", () => {
+    const join = "https://teams.microsoft.com/l/meetup-join/abc";
+    expect(
+      fromGraphEvent("cal", graphEvent({ onlineMeeting: { joinUrl: join } }) as never)
+        .onlineMeetingUrl,
+    ).toBe(join);
+    expect(
+      fromGraphEvent(
+        "cal",
+        graphEvent({ onlineMeeting: { joinUrl: "http://x.example" } }) as never,
+      ),
+    ).not.toHaveProperty("onlineMeetingUrl");
+  });
+
   it("keeps all-day events date-only with an exclusive end", () => {
     const e = fromGraphEvent(
       "cal",

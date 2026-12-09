@@ -321,6 +321,8 @@ interface GoogleEventResource {
   transparency?: "opaque" | "transparent";
   visibility?: "default" | "public" | "private" | "confidential";
   location?: string;
+  hangoutLink?: string;
+  conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
   eventType?: string;
   iCalUID?: string;
   updated?: string;
@@ -335,7 +337,7 @@ interface GoogleEventResource {
 const EVENT_FIELDS =
   "id,status,summary,start,end,recurringEventId,extendedProperties/private,transparency,visibility," +
   "location,eventType,iCalUID,updated,etag,attendees(self,responseStatus),organizer/self," +
-  "originalStartTime,recurrence";
+  "originalStartTime,recurrence,hangoutLink,conferenceData/entryPoints(entryPointType,uri)";
 const EVENT_LIST_FIELDS = `items(${EVENT_FIELDS}),nextPageToken`;
 
 function fromGoogleTime(t: GoogleEventResource["start"]): EventTime | null {
@@ -377,6 +379,12 @@ export function fromGoogleEvent(calendarId: string, e: GoogleEventResource): Cal
       }),
     subject: e.summary ?? "",
     ...(e.location && { location: e.location }),
+    ...(() => {
+      const url =
+        e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri ??
+        e.hangoutLink;
+      return url?.startsWith("https://") ? { onlineMeetingUrl: url } : {};
+    })(),
     start: toUtcInstant(start),
     end: toUtcInstant(end),
     availability:

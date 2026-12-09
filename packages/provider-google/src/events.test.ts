@@ -108,6 +108,23 @@ describe("Google as a source", () => {
     ).toMatchObject({ start: { kind: "date", date: "2026-12-24" } });
   });
 
+  it("maps the Meet link, preferring the video entry point", () => {
+    const e = fromGoogleEvent("fam", {
+      ...base,
+      hangoutLink: "https://meet.google.com/aaa-bbbb-ccc",
+      conferenceData: {
+        entryPoints: [
+          { entryPointType: "phone", uri: "tel:+1-555-0100" },
+          { entryPointType: "video", uri: "https://meet.google.com/aaa-bbbb-ccc" },
+        ],
+      },
+    });
+    expect(e?.onlineMeetingUrl).toBe("https://meet.google.com/aaa-bbbb-ccc");
+    expect(fromGoogleEvent("fam", { ...base, hangoutLink: "http://x.example" })).not.toHaveProperty(
+      "onlineMeetingUrl",
+    );
+  });
+
   it("maps privacy, free time, out of office, declines and series instances", () => {
     expect(
       fromGoogleEvent("fam", {

@@ -61,6 +61,8 @@ export interface CalendarEvent {
   subject: string;
   description?: string;
   location?: string;
+  /** Join link of an online meeting (Teams, Meet), https only. Read-only: never copied. */
+  onlineMeetingUrl?: string;
   start: EventTime;
   end: EventTime;
   availability: Availability;

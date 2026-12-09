@@ -165,6 +165,7 @@ interface GraphEvent {
   type?: "singleInstance" | "occurrence" | "exception" | "seriesMaster";
   seriesMasterId?: string | null;
   location?: { displayName?: string };
+  onlineMeeting?: { joinUrl?: string } | null;
   isOrganizer?: boolean;
   originalStart?: string;
   singleValueExtendedProperties?: { id: string; value: string }[];
@@ -178,7 +179,7 @@ interface GraphEvent {
 }
 
 const EVENT_FIELDS =
-  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location,isOrganizer,originalStart";
+  "id,subject,start,end,isAllDay,isCancelled,showAs,sensitivity,type,seriesMasterId,iCalUId,lastModifiedDateTime,changeKey,responseStatus,location,isOrganizer,originalStart,onlineMeeting";
 
 // Graph returns date-times without offset in the zone named by the Prefer header; we ask for UTC.
 const UTC_HEADERS = (token: string) => ({
@@ -233,6 +234,9 @@ export function fromGraphEvent(calendarId: string, e: GraphEvent): CalendarEvent
     }),
     subject: e.subject ?? "",
     ...(e.location?.displayName && { location: e.location.displayName }),
+    ...(e.onlineMeeting?.joinUrl?.startsWith("https://") && {
+      onlineMeetingUrl: e.onlineMeeting.joinUrl,
+    }),
     // Only meetings have another organizer, so isOrganizer alone avoids fetching attendee lists.
     ...(e.isOrganizer === false && { protectedMeeting: true }),
     ...(e.singleValueExtendedProperties?.[0]?.value && {
