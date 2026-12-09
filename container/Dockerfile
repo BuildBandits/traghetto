@@ -2,9 +2,10 @@
 # Build from the repository root: docker build -f container/Dockerfile .
 FROM node:26-slim AS build
 WORKDIR /src
-RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile \
+# Node 25+ ships without corepack: install the pnpm version package.json pins.
+RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
+ && pnpm install --frozen-lockfile \
  && pnpm --filter @traghetto/web build \
  && pnpm exec wrangler deploy --dry-run --env="" --outdir /out apps/worker/src/container.ts \
  && cp node_modules/.pnpm/@cloudflare+workerd-linux-*/node_modules/@cloudflare/workerd-linux-*/bin/workerd /out/workerd
