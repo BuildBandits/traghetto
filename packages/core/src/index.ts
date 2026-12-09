@@ -7,3 +7,4 @@ export * from "./plan";
 export * from "./twoway";
 export * from "./recurrence";
 export * from "./twowaySeries";
+export * from "./report";
