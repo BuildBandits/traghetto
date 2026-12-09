@@ -48,8 +48,10 @@ const body = {
 
 describe("report settings", () => {
   let sent: OutgoingMail[];
+  let clock: number;
   beforeEach(async () => {
     await resetDb();
+    clock = Date.now();
     sent = [];
     setMailTransportForTests(async (m) => {
       sent.push(m);
@@ -57,7 +59,7 @@ describe("report settings", () => {
   });
 
   async function setup() {
-    const app = testApp();
+    const app = testApp(undefined, () => clock);
     const cookie = await login(app);
     const user = await env.DB.prepare("SELECT id FROM users LIMIT 1").first<{ id: string }>();
     await connection(user!.id);
@@ -192,6 +194,7 @@ describe("report settings", () => {
     await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
     expect(await row()).toMatchObject({ status: "active", last_sent_period: "2026-12-01" });
     sent = [];
+    clock += 61_000;
     await app.request("/api/v1/report", {
       method: "PUT",
       cookie,
@@ -210,11 +213,59 @@ describe("report settings", () => {
     expect((await app.request("/api/v1/report/resend", { method: "POST", cookie })).status).toBe(
       429,
     );
-    await env.DB.prepare("UPDATE email_reports SET updated_at = updated_at - 61000").run();
+    clock += 61_000;
     sent = [];
     expect((await app.request("/api/v1/report/resend", { method: "POST", cookie })).status).toBe(
       204,
     );
     expect(sent).toHaveLength(1);
+  });
+
+  it("does not activate with a code that was replaced while confirming", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
+    const codeA = /\b(\d{6})\b/.exec(sent.at(-1)!.text)![1]!;
+    clock += 61_000;
+    await app.request("/api/v1/report", {
+      method: "PUT",
+      cookie,
+      json: { ...body, address: "bob@contoso.com" },
+    });
+    const res = await app.request("/api/v1/report/confirm", {
+      method: "POST",
+      cookie,
+      json: { code: codeA },
+    });
+    expect(res.status).not.toBe(200);
+    const row = await env.DB.prepare("SELECT status, address FROM email_reports").first();
+    expect(row).toMatchObject({ status: "pending", address: "bob@contoso.com" });
+  });
+
+  it("rate-limits address changes to one per minute", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    const put = (address: string) =>
+      app.request("/api/v1/report", { method: "PUT", cookie, json: { ...body, address } });
+    expect((await put("alice@contoso.com")).status).toBe(200);
+    expect((await put("bob@contoso.com")).status).toBe(429);
+    clock += 61_000;
+    expect((await put("bob@contoso.com")).status).toBe(200);
+  });
+
+  it("lets an hour-only change through and does not block a resend after a minute", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
+    clock += 61_000;
+    const hourOnly = await app.request("/api/v1/report", {
+      method: "PUT",
+      cookie,
+      json: { ...body, hour: 9 },
+    });
+    expect(hourOnly.status).toBe(200);
+    expect((await app.request("/api/v1/report/resend", { method: "POST", cookie })).status).toBe(
+      204,
+    );
   });
 });

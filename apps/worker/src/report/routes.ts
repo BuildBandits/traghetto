@@ -10,6 +10,11 @@ import { readSettings } from "../settings";
 const CODE_TTL_MS = 30 * 60_000;
 const MAX_ATTEMPTS = 5;
 const RESEND_GAP_MS = 60_000;
+
+// Bound to the user so a hash from one account is useless in another.
+const codeHash = (userId: string, code: string) => sha256Hex(`${userId}:${code}`);
+// The code mail is sent right after confirm_expires_at is set, so this is its send time.
+const codeSentAt = (row: ReportRow) => (row.confirm_expires_at ?? 0) - CODE_TTL_MS;
 export const MAX_REPORT_CALENDARS = 10;
 
 export interface ReportRow {
@@ -136,6 +141,8 @@ export const reportRoutes = new Hono<AppEnv>()
     const now = c.var.deps.now();
     const current = await readReport(c.env, c.var.userId);
     const addressChanged = current?.address.toLowerCase() !== body.address.toLowerCase();
+    if (addressChanged && current && now - codeSentAt(current) < RESEND_GAP_MS)
+      return apiError(c, 429, "rate_limited", "Wait a minute");
     const code = addressChanged ? newCode() : null;
     const status = addressChanged
       ? "pending"
@@ -164,7 +171,7 @@ export const reportRoutes = new Hono<AppEnv>()
         body.hour,
         body.language,
         body.address,
-        code ? await sha256Hex(code) : null,
+        code ? await codeHash(c.var.userId, code) : null,
         code ? now + CODE_TTL_MS : null,
         JSON.stringify(body.calendars),
         now,
@@ -196,19 +203,27 @@ export const reportRoutes = new Hono<AppEnv>()
     }
     // Count the attempt atomically before comparing (parallel guesses).
     const counted = await c.env.DB.prepare(
-      "UPDATE email_reports SET confirm_attempts = confirm_attempts + 1 WHERE user_id = ? AND confirm_attempts < ?",
+      "UPDATE email_reports SET confirm_attempts = confirm_attempts + 1 WHERE user_id = ? AND confirm_code_hash = ? AND confirm_attempts < ?",
     )
-      .bind(c.var.userId, MAX_ATTEMPTS)
+      .bind(c.var.userId, row.confirm_code_hash, MAX_ATTEMPTS)
       .run();
-    if (counted.meta.changes === 0) return apiError(c, 429, "rate_limited", "Too many attempts");
-    if ((await sha256Hex(body.code)) !== row.confirm_code_hash) {
+    if (counted.meta.changes === 0) {
+      // Either the attempts ran out or the code was replaced after we read the row.
+      const fresh = await readReport(c.env, c.var.userId);
+      return fresh?.confirm_code_hash === row.confirm_code_hash
+        ? apiError(c, 429, "rate_limited", "Too many attempts")
+        : apiError(c, 409, "invalid_request", "The address changed: confirm the new code");
+    }
+    if ((await codeHash(c.var.userId, body.code)) !== row.confirm_code_hash) {
       return apiError(c, 400, "invalid_request", "Wrong code");
     }
-    await c.env.DB.prepare(
-      "UPDATE email_reports SET status = 'active', confirm_code_hash = NULL, confirm_expires_at = NULL, updated_at = ? WHERE user_id = ?",
+    const activated = await c.env.DB.prepare(
+      "UPDATE email_reports SET status = 'active', confirm_code_hash = NULL, confirm_expires_at = NULL, updated_at = ? WHERE user_id = ? AND confirm_code_hash = ?",
     )
-      .bind(now, c.var.userId)
+      .bind(now, c.var.userId, row.confirm_code_hash)
       .run();
+    if (activated.meta.changes === 0)
+      return apiError(c, 409, "invalid_request", "The address changed: confirm the new code");
     return c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId)));
   })
   .post("/resend", async (c) => {
@@ -216,13 +231,13 @@ export const reportRoutes = new Hono<AppEnv>()
     if (!row || row.status !== "pending")
       return apiError(c, 400, "invalid_request", "Nothing to confirm");
     const now = c.var.deps.now();
-    if (now - row.updated_at < RESEND_GAP_MS)
+    if (now - codeSentAt(row) < RESEND_GAP_MS)
       return apiError(c, 429, "rate_limited", "Wait a minute");
     const code = newCode();
     await c.env.DB.prepare(
       "UPDATE email_reports SET confirm_code_hash = ?, confirm_expires_at = ?, confirm_attempts = 0, updated_at = ? WHERE user_id = ?",
     )
-      .bind(await sha256Hex(code), now + CODE_TTL_MS, now, c.var.userId)
+      .bind(await codeHash(c.var.userId, code), now + CODE_TTL_MS, now, c.var.userId)
       .run();
     try {
       await sendCode(c.env, now, row.address, row.language, code);
