@@ -120,7 +120,9 @@ docs/              Architecture notes and ADRs
 - [Free plan analysis](docs/architecture/free-tier.md)
 - [Self-hosting guide](docs/deployment/self-hosting.md)
 - [Architecture decision records](docs/adr/)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) ·
+  [Governance](GOVERNANCE.md) · [Maintainers](MAINTAINERS.md) · [Trademark](TRADEMARK.md) ·
+  [Changelog](CHANGELOG.md)
 
 ## License
 

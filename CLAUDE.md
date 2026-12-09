@@ -20,6 +20,7 @@ A hosted multi-user instance must stay possible from the same codebase, but is n
   bindings, crons, or per-request work.
 - Significant architectural choices get an ADR in `docs/adr/`.
 - `docs/private/` is local-only and gitignored. Never reference it from public files.
+- Contribution rules (DCO sign-off, changelog, PR checklist) are in `CONTRIBUTING.md`.
 
 ## Layout
 
