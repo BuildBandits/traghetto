@@ -116,6 +116,39 @@ describe("composeReport", () => {
     expect(r.text.indexOf("Planning")).toBeLessThan(r.text.indexOf("Dentist"));
     expect(r.html).toContain("Room 4");
   });
+  it("orders timed lines by instant across offset formats", () => {
+    // Google keeps the zone offset (09:30+01:00 = 08:30Z); Microsoft sends UTC (08:45Z).
+    const r = composeReport({
+      ...base,
+      events: [
+        {
+          calendarName: "Home",
+          event: ev({
+            subject: "Google",
+            start: {
+              kind: "dateTime",
+              dateTime: "2026-12-10T09:30:00+01:00",
+              timeZone: "Europe/Rome",
+            },
+            end: {
+              kind: "dateTime",
+              dateTime: "2026-12-10T10:00:00+01:00",
+              timeZone: "Europe/Rome",
+            },
+          }),
+        },
+        {
+          calendarName: "Work",
+          event: ev({
+            subject: "Microsoft",
+            start: { kind: "dateTime", dateTime: "2026-12-10T08:45:00Z", timeZone: "UTC" },
+            end: { kind: "dateTime", dateTime: "2026-12-10T09:15:00Z", timeZone: "UTC" },
+          }),
+        },
+      ],
+    });
+    expect(r.text.indexOf("Google")).toBeLessThan(r.text.indexOf("Microsoft"));
+  });
   it("drops copies, cancelled events, and hides private ones", () => {
     const r = composeReport({
       ...base,
@@ -128,6 +161,31 @@ describe("composeReport", () => {
     expect(r.text).not.toContain("Copy");
     expect(r.text).not.toContain("Gone");
     expect(r.text).not.toContain("Secret");
+    expect(r.text).toContain("Busy");
+  });
+  it("keeps location and meeting link of private and confidential events out of the report", () => {
+    const hidden = {
+      location: "Secret Room 9",
+      onlineMeetingUrl: "https://meet.contoso.com/private-x",
+    };
+    const r = composeReport({
+      ...base,
+      events: [
+        {
+          calendarName: "Work",
+          event: ev({ subject: "Secret A", visibility: "private", ...hidden }),
+        },
+        {
+          calendarName: "Work",
+          event: ev({ subject: "Secret B", visibility: "confidential", ...hidden }),
+        },
+      ],
+    });
+    for (const out of [r.text, r.html]) {
+      expect(out).not.toContain("Secret");
+      expect(out).not.toContain("Room 9");
+      expect(out).not.toContain("meet.contoso.com");
+    }
     expect(r.text).toContain("Busy");
   });
   it("shows all-day events first and an empty agenda explicitly", () => {

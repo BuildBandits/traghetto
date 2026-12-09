@@ -187,7 +187,9 @@ export function composeReport(input: {
       });
     }
   }
-  lines.sort((a, b) => (a.day + a.sort).localeCompare(b.day + b.sort));
+  // Instants, not strings: Google keeps the zone offset, Microsoft sends UTC. All-day lines first.
+  const instant = (l: Line) => (l.sort ? Date.parse(l.sort) : Number.MIN_SAFE_INTEGER);
+  lines.sort((a, b) => a.day.localeCompare(b.day) || instant(a) - instant(b));
 
   const dayTitle = (day: string) =>
     new Intl.DateTimeFormat(t.locale, {
