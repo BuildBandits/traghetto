@@ -4,7 +4,18 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+### Known limitations
+
+- The container target is experimental: validated on Linux (x86-64) with real accounts, not yet
+  in long-term use. Cloudflare Workers stays the reference deployment.
+- The Deploy to Cloudflare button is not verified yet: it needs the public repository.
+
 ### Added
+
+- Community files: Code of Conduct, governance, maintainers, trademark policy, issue and pull
+  request templates. Contributions need a DCO sign-off (`git commit -s`).
 
 - Experimental container target (ADR 0013): the same Worker runs in Docker with `workerd`,
   which provides D1, the queue, the cron and the static assets; migrations are applied at start.
@@ -22,7 +33,6 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - Deleting a profile asks for confirmation and can also remove the copies it made (ADR 0012,
   migration 0017). Only events still marked as that profile's copies are deleted, on both sides
   for two-way profiles; the removal runs in the background and shows how many copies are left.
-
 - Accessibility checks (axe, WCAG 2.2 AA) in the end-to-end tests for every page, light and
   dark, desktop and mobile width.
 - Self-hosting guide: creating a sync profile, updating, removing Traghetto, verification

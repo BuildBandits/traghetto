@@ -1,6 +1,7 @@
 # Self-hosting Traghetto
 
-Status: covers 0.6.0 (one-way and two-way sync, recurring series, passkeys, invitations).
+Status: covers 0.7.0 (one-way and two-way sync, recurring series, passkeys, invitations). For
+Docker, see [container.md](container.md).
 
 You need a Cloudflare account (the free plan is enough), and accounts you can use to register an
 app with Microsoft and Google. Plan for about 10 minutes per provider, once.
