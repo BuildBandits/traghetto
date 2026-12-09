@@ -38,6 +38,8 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 4. Create a sync profile, check its preview, start it.
 
 Full guide: [docs/deployment/self-hosting.md](docs/deployment/self-hosting.md).
+No Cloudflare account? Running it in a container on your own server is experimental:
+[docs/deployment/container.md](docs/deployment/container.md).
 
 ## Roadmap
 

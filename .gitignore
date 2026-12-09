@@ -170,3 +170,4 @@ test-results/
 
 # Wrangler dry-run output
 dist-worker/
+.data/

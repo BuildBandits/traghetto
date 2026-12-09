@@ -6,6 +6,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- Experimental container target (ADR 0013): the same Worker runs in Docker with `workerd`,
+  which provides D1, the queue, the cron and the static assets; migrations are applied at start.
+  Guide: `docs/deployment/container.md`.
 - Replace the authenticator app without removing it first: the current app keeps working until
   the new one is confirmed, and the recovery codes stay (migration 0018).
 - Conflicts are paged like Activity. `GET /api/v1/conflicts` now returns `{ items, total }` and
