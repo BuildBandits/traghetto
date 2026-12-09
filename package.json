@@ -25,15 +25,15 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.10.2",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^10.0.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "^24.0.0",
-    "eslint": "10.15.0",
-    "prettier": "3.10.1",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "wrangler": "4.168.0"
+    "wrangler": "4.171.0"
   },
   "cloudflare": {
     "bindings": {
