@@ -104,7 +104,9 @@ test("privacy policy and terms are public", async ({ page }) => {
 test("time zone can be chosen in Settings", async ({ page }) => {
   await signIn(page);
   await expect(page.getByText("Set your time zone before starting a sync")).toBeVisible();
-  await page.getByRole("button", { name: "Open Settings" }).click();
+  // One click for the browser's zone, or Settings for another one.
+  await expect(page.getByRole("button", { name: /^Use / })).toBeVisible();
+  await page.getByRole("button", { name: "Choose another" }).click();
   // Saved as soon as it changes.
   await page.getByLabel("Time zone").selectOption("Europe/Rome");
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();

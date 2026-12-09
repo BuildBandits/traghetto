@@ -469,7 +469,9 @@ export const en = {
     saved: "Saved.",
     saveFailed: "Saving failed. Try again.",
     notice: "Set your time zone before starting a sync so copies show the right zone.",
-    openSettings: "Open Settings",
+    detected: (tz: string) => `This browser is set to ${tz}.`,
+    useZone: (tz: string) => `Use ${tz}`,
+    otherZone: "Choose another",
   },
   conflictsPage: {
     loadFailed: "Could not load conflicts.",
@@ -519,8 +521,8 @@ export const en = {
     max: (n: number) => `Top: ${n} runs`,
     chartLabel: (runs: number, ok: number, failed: number, days: number) =>
       `Runs per day over the last ${days} days: ${runs} in all, ${ok} succeeded, ${failed} failed.`,
-    dayTooltip: (day: string, ok: number, failed: number) =>
-      `${day}: ${ok} succeeded, ${failed} failed`,
+    dayRuns: (runs: number, ok: number, failed: number) =>
+      `${runs} ${runs === 1 ? "run" : "runs"}: ${ok} succeeded, ${failed} failed`,
     columns: [
       "Started",
       "Profile",

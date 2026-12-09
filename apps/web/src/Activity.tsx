@@ -139,9 +139,12 @@ function Summary({ data, days }: { data: SyncRunDay[]; days: number }) {
   const byDay = new Map(data.map((d) => [d.day, d]));
   const columns = Array.from({ length: days }, (_, i) => {
     const day = new Date(today - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
-    return byDay.get(day) ?? { day, runs: 0, ok: 0, failed: 0 };
+    return byDay.get(day) ?? { day, runs: 0, ok: 0, failed: 0, created: 0, updated: 0, deleted: 0 };
   });
   const max = Math.max(1, ...columns.map((d) => d.ok + d.failed));
+  // Column under the pointer (or the last one tapped), shown in the tooltip.
+  const [active, setActive] = useState<number | null>(null);
+  const shown = active === null ? undefined : columns[active];
   const label = (day: string) =>
     new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
       day: "numeric",
@@ -178,31 +181,50 @@ function Summary({ data, days }: { data: SyncRunDay[]; days: number }) {
             </li>
           </ul>
         </div>
-        <div
-          role="img"
-          aria-label={t.chartLabel(runs, ok, failed, days)}
-          className="flex h-32 items-end gap-0.5 border-b border-line"
-        >
-          {columns.map((d) => (
+        <div className="relative" onPointerLeave={() => setActive(null)}>
+          {shown && (
+            // Visual aid only: the chart's label already gives screen readers the totals.
             <div
-              key={d.day}
-              title={t.dayTooltip(label(d.day), d.ok, d.failed)}
-              className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5 hover:bg-brand-soft"
+              aria-hidden="true"
+              style={{
+                left: `clamp(7rem, ${((active! + 0.5) / days) * 100}%, calc(100% - 7rem))`,
+              }}
+              className="pointer-events-none absolute top-0 z-20 w-56 -translate-x-1/2 rounded-lg bg-ink px-2.5 py-2 text-xs text-page shadow-md"
             >
-              {d.failed > 0 && (
-                <div
-                  className={`rounded-t ${FAILED_FILL}`}
-                  style={{ height: `${(d.failed / max) * 100}%` }}
-                />
-              )}
-              {d.ok > 0 && (
-                <div
-                  className={`bg-ok ${d.failed ? "" : "rounded-t"}`}
-                  style={{ height: `${(d.ok / max) * 100}%` }}
-                />
+              <p className="font-semibold">{label(shown.day)}</p>
+              <p>{t.dayRuns(shown.runs, shown.ok, shown.failed)}</p>
+              {shown.created + shown.updated + shown.deleted > 0 && (
+                <p>{t.changes(shown.created, shown.updated, shown.deleted)}</p>
               )}
             </div>
-          ))}
+          )}
+          <div
+            role="img"
+            aria-label={t.chartLabel(runs, ok, failed, days)}
+            className="flex h-32 items-end gap-0.5 border-b border-line"
+          >
+            {columns.map((d, i) => (
+              <div
+                key={d.day}
+                onPointerEnter={() => setActive(i)}
+                onClick={() => setActive(i)}
+                className={`flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5 hover:bg-brand-soft ${active === i ? "bg-brand-soft" : ""}`}
+              >
+                {d.failed > 0 && (
+                  <div
+                    className={`rounded-t ${FAILED_FILL}`}
+                    style={{ height: `${(d.failed / max) * 100}%` }}
+                  />
+                )}
+                {d.ok > 0 && (
+                  <div
+                    className={`bg-ok ${d.failed ? "" : "rounded-t"}`}
+                    style={{ height: `${(d.ok / max) * 100}%` }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
         </div>
         <div className="mt-1 flex justify-between text-xs text-muted">
           <span>{label(columns[0]!.day)}</span>

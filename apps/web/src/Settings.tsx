@@ -223,13 +223,43 @@ function YourData() {
 /** Reminder shown until the user picks a time zone. */
 export function TimeZoneNotice({ onOpenSettings }: { onOpenSettings: () => void }) {
   const settings = useSettings();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (!settings || settings.timeZone) return null;
+  const zone = browserTimeZone();
+  const applyBrowserZone = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      // Saving hides the notice: useSettings listeners get the new value.
+      await saveSettings({ timeZone: zone });
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
   return (
-    <p role="status" className="rounded-xl border border-warn bg-warn-soft p-3 text-sm">
-      {t.notice}{" "}
-      <button type="button" className="underline" onClick={onOpenSettings}>
-        {t.openSettings}
-      </button>
-    </p>
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-warn bg-warn-soft p-3 text-sm"
+    >
+      <p className="min-w-0 flex-1 basis-64">
+        {t.notice} {t.detected(zone)}
+        {failed && <span className="block text-bad">{t.saveFailed}</span>}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="warn"
+          disabled={busy}
+          onClick={() => void applyBrowserZone()}
+        >
+          {t.useZone(zone)}
+        </Button>
+        <button type="button" className="underline" onClick={onOpenSettings}>
+          {t.otherZone}
+        </button>
+      </div>
+    </div>
   );
 }

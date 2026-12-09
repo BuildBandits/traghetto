@@ -479,7 +479,9 @@ export const it: Strings = {
     saveFailed: "Salvataggio non riuscito. Riprova.",
     notice:
       "Imposta il fuso orario prima di avviare una sync, così le copie mostrano il fuso giusto.",
-    openSettings: "Apri Impostazioni",
+    detected: (tz: string) => `Questo browser usa ${tz}.`,
+    useZone: (tz: string) => `Usa ${tz}`,
+    otherZone: "Scegline un altro",
   },
   conflictsPage: {
     loadFailed: "Impossibile caricare i conflitti.",
@@ -529,8 +531,8 @@ export const it: Strings = {
     max: (n: number) => `Massimo: ${n} esecuzioni`,
     chartLabel: (runs: number, ok: number, failed: number, days: number) =>
       `Esecuzioni al giorno negli ultimi ${days} giorni: ${runs} in tutto, ${ok} riuscite, ${failed} fallite.`,
-    dayTooltip: (day: string, ok: number, failed: number) =>
-      `${day}: ${ok} riuscite, ${failed} fallite`,
+    dayRuns: (runs: number, ok: number, failed: number) =>
+      `${runs} ${runs === 1 ? "esecuzione" : "esecuzioni"}: ${ok} riuscite, ${failed} fallite`,
     columns: [
       "Avvio",
       "Profilo",

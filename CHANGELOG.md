@@ -4,6 +4,13 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- Activity: pointing at (or tapping) a day in the runs-per-day chart shows its numbers: runs,
+  succeeded, failed and changes written.
+- The time zone reminder offers the browser's zone in one click (for example "Use
+  Europe/Rome"), or another one in Settings.
+
 ## [0.7.0] - 2026-12-09
 
 ### Known limitations
