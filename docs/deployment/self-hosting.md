@@ -115,7 +115,20 @@ the profile writes to in read and write mode.
 
 ## Updating
 
-From your clone:
+Installed with the Deploy to Cloudflare button: the button copied this repository into your
+GitHub or GitLab account and connected the copy to Workers Builds, so a push to its main branch
+builds and deploys (the `deploy` script applies new D1 migrations first). Your copy is not a
+fork and does not follow this repository by itself. To update, pull the new version into it:
+
+```sh
+git clone <your copy>
+cd <your copy>
+git remote add upstream https://github.com/BuildBandits/calendarbridge.git
+git pull upstream main
+git push
+```
+
+From a clone (option B):
 
 ```sh
 git pull
@@ -241,4 +254,5 @@ them out and disconnects their accounts, which deletes their profiles; copies al
   nothing), read-only switch pausing and blocking the profile, write access restored at once.
   Google accepted the `workers.dev` redirect URI and authorized domain for the published,
   unverified app (see Google above).
-- Not verified yet: the Deploy to Cloudflare button (needs the public repository).
+- Not verified yet: the Deploy to Cloudflare button and the update steps for an installation
+  made with it (both need the public repository).
