@@ -23,7 +23,7 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 - Accessibility checks (axe, WCAG 2.2 AA) in the end-to-end tests for every page, light and
   dark, desktop and mobile width.
-- Self-hosting guide: creating a sync profile, updating, removing CalendarBridge, verification
+- Self-hosting guide: creating a sync profile, updating, removing Traghetto, verification
   status.
 - Private copies: a profile option per destination calendar marks the copies written there as
   private (Outlook "Private", Google "Private"). People who can see that calendar see only the
@@ -33,6 +33,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Changed
 
+- The project is now called **Traghetto** (formerly CalendarBridge) and lives at
+  `github.com/BuildBandits/traghetto`. Copies made under the old name keep their markers and
+  stay recognized; stored secrets stay readable.
 - On desktop the sidebar no longer repeats the name at the top; the logo and name stay at the
   bottom.
 - Accounts connect with write access; each connected account has a read and write / read-only

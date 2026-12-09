@@ -1,4 +1,4 @@
-import type { SyncProfileSummary } from "@calendarbridge/shared";
+import type { SyncProfileSummary } from "@traghetto/shared";
 
 /** "Work → Family" with provider color dots; ⇄ for two-way profiles. */
 export function ProfileRoute({ profile: p }: { profile: SyncProfileSummary }) {

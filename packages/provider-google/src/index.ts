@@ -15,8 +15,8 @@ import {
   ProviderError,
   providerErrorFromResponse,
   requestToken,
-} from "@calendarbridge/core";
-import { decodeJwtPayload } from "@calendarbridge/security";
+} from "@traghetto/core";
+import { decodeJwtPayload } from "@traghetto/security";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -164,7 +164,8 @@ async function googleError(res: Response, what: string): Promise<ProviderError> 
   return providerErrorFromResponse(res, what);
 }
 
-/** Private extended property keys that mark CalendarBridge copies. */
+/** Private extended property keys that mark Traghetto copies. */
+// Historical keys from the old name (CalendarBridge): existing copies carry them, never rename.
 export const COPY_MARKER = { profile: "calendarbridgeProfile", source: "calendarbridgeSource" };
 
 /**
@@ -304,7 +305,7 @@ export interface GoogleEventSummary {
   subject: string;
   start: EventTime;
   end: EventTime;
-  /** Set when the event carries CalendarBridge's private marker. */
+  /** Set when the event carries Traghetto's private marker. */
   copyOfProfile?: string;
   recurring: boolean;
 }

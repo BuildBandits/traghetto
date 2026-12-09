@@ -1,4 +1,4 @@
-# CalendarBridge
+# Traghetto
 
 Open-source, cloud-native calendar synchronization between Microsoft 365 and Google Calendar,
 running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on PC.
@@ -26,7 +26,7 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 ### Self-hosting
 
 <!-- Enable when the repository is public:
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/BuildBandits/calendarbridge)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/BuildBandits/traghetto)
 -->
 
 1. Deploy to your Cloudflare account (Deploy to Cloudflare button once the repository is public,

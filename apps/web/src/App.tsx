@@ -1,7 +1,7 @@
 import { Invite } from "./Invite";
 import { useMe } from "./me";
 import { type Theme, useTheme } from "./theme";
-import type { InstanceStatus } from "@calendarbridge/shared";
+import type { InstanceStatus } from "@traghetto/shared";
 import { useEffect, useRef, useState } from "react";
 import { Accounts } from "./Accounts";
 import { Activity } from "./Activity";

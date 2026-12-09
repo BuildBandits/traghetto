@@ -1,6 +1,6 @@
 # Recurrence compatibility between providers
 
-Which recurring series CalendarBridge copies as real series between Microsoft 365 (Graph
+Which recurring series Traghetto copies as real series between Microsoft 365 (Graph
 `patternedRecurrence`) and Google Calendar (RFC 5545 `RRULE` lines), and what happens to the
 rest. Design: ADR 0010; two-way behavior: `two-way-series.md`. Conversion code:
 `packages/core/src/recurrence.ts`.

@@ -26,7 +26,7 @@ test.describe("signed out", () => {
     expect(res?.headers()["x-frame-options"]).toBe("DENY");
     await expect(page.getByLabel("Password")).toBeVisible();
     expect(errors).toEqual([]);
-    // The signed-out home explains what CalendarBridge is and links the legal pages.
+    // The signed-out home explains what Traghetto is and links the legal pages.
     await expect(page.getByRole("heading", { level: 1 })).toContainText("in sync");
     await expect(page.getByRole("link", { name: "Privacy" })).toBeVisible();
   });

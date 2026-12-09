@@ -1,5 +1,5 @@
-import { base64UrlDecode, base64UrlEncode, randomToken, sha256Hex } from "@calendarbridge/security";
-import type { PasskeyCreated } from "@calendarbridge/shared";
+import { base64UrlDecode, base64UrlEncode, randomToken, sha256Hex } from "@traghetto/security";
+import type { PasskeyCreated } from "@traghetto/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import * as z from "zod/mini";
@@ -89,9 +89,9 @@ export const passkeyRoutes = new Hono<AppEnv>()
       .bind(c.var.userId)
       .first<{ display_name: string | null }>();
     const options = await generateRegistrationOptions({
-      rpName: "CalendarBridge",
+      rpName: "Traghetto",
       rpID: rpId(c),
-      userName: user?.display_name ?? `CalendarBridge (${rpId(c)})`,
+      userName: user?.display_name ?? `Traghetto (${rpId(c)})`,
       userID: new Uint8Array(new TextEncoder().encode(c.var.userId)),
       attestationType: "none",
       excludeCredentials: existing.results.map((p) => ({

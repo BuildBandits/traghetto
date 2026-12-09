@@ -1,4 +1,4 @@
-import { base64UrlDecode, base64UrlEncode } from "@calendarbridge/security";
+import { base64UrlDecode, base64UrlEncode } from "@traghetto/security";
 import { ORIGIN } from "./helpers";
 
 // A minimal software authenticator (ES256, "none" attestation) to drive real verification.

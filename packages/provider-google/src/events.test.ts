@@ -1,4 +1,4 @@
-import { queuedFetch } from "@calendarbridge/core/test-utils";
+import { queuedFetch } from "@traghetto/core/test-utils";
 import { describe, expect, it } from "vitest";
 import {
   createGoogleCopy,

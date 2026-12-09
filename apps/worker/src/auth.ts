@@ -1,5 +1,5 @@
-import { randomToken, secretEquals, sha256Hex } from "@calendarbridge/security";
-import type { LoginResponse } from "@calendarbridge/shared";
+import { randomToken, secretEquals, sha256Hex } from "@traghetto/security";
+import type { LoginResponse } from "@traghetto/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import * as z from "zod/mini";

@@ -5,7 +5,7 @@
 
 ## Context
 
-CalendarBridge needs a Worker backend, a browser dashboard, and a sync engine that can be tested
+Traghetto needs a Worker backend, a browser dashboard, and a sync engine that can be tested
 without provider credentials. Hosted and self-hosted installs must share one codebase.
 
 ## Decision

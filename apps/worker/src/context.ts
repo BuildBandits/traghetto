@@ -1,4 +1,4 @@
-import type { ApiError } from "@calendarbridge/shared";
+import type { ApiError } from "@traghetto/shared";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type * as z from "zod/mini";

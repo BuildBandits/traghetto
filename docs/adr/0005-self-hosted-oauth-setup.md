@@ -33,5 +33,5 @@ has its own URL. Alternatives were evaluated:
   expire after 7 days and unattended sync stops. An unverified app in production shows a warning
   screen and is limited to 100 users, which is fine for personal use.
 - Microsoft: corporate tenants may block user consent to unverified multi-tenant apps. The
-  wizard and docs explain how to request admin consent. CalendarBridge does not work around
+  wizard and docs explain how to request admin consent. Traghetto does not work around
   tenant policy.

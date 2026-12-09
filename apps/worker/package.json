@@ -1,5 +1,5 @@
 {
-  "name": "@calendarbridge/worker",
+  "name": "@traghetto/worker",
   "version": "0.6.0",
   "private": true,
   "type": "module",
@@ -9,12 +9,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@calendarbridge/core": "workspace:*",
-    "@calendarbridge/database": "workspace:*",
-    "@calendarbridge/provider-google": "workspace:*",
-    "@calendarbridge/provider-microsoft": "workspace:*",
-    "@calendarbridge/security": "workspace:*",
-    "@calendarbridge/shared": "workspace:*",
+    "@traghetto/core": "workspace:*",
+    "@traghetto/database": "workspace:*",
+    "@traghetto/provider-google": "workspace:*",
+    "@traghetto/provider-microsoft": "workspace:*",
+    "@traghetto/security": "workspace:*",
+    "@traghetto/shared": "workspace:*",
     "@simplewebauthn/server": "14.1.0",
     "hono": "4.13.22",
     "zod": "4.6.7"

@@ -1,4 +1,4 @@
-import type { PasskeyCreated } from "@calendarbridge/shared";
+import type { PasskeyCreated } from "@traghetto/shared";
 import {
   type PublicKeyCredentialCreationOptionsJSON,
   startRegistration,

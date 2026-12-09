@@ -1,4 +1,4 @@
-import type { ApiError } from "@calendarbridge/shared";
+import type { ApiError } from "@traghetto/shared";
 
 export class ApiRequestError extends Error {
   constructor(

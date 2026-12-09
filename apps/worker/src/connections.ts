@@ -4,15 +4,11 @@ import {
   type ProviderId,
   ProviderError,
   ReauthRequiredError,
-} from "@calendarbridge/core";
-import {
-  googleOAuth,
-  listGoogleCalendars,
-  revokeGoogleToken,
-} from "@calendarbridge/provider-google";
-import { listMicrosoftCalendars, microsoftOAuth } from "@calendarbridge/provider-microsoft";
-import { createPkcePair, randomToken, sha256Hex } from "@calendarbridge/security";
-import type { ConnectionSummary } from "@calendarbridge/shared";
+} from "@traghetto/core";
+import { googleOAuth, listGoogleCalendars, revokeGoogleToken } from "@traghetto/provider-google";
+import { listMicrosoftCalendars, microsoftOAuth } from "@traghetto/provider-microsoft";
+import { createPkcePair, randomToken, sha256Hex } from "@traghetto/security";
+import type { ConnectionSummary } from "@traghetto/shared";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import * as z from "zod/mini";

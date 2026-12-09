@@ -1,7 +1,7 @@
 // Entry point for the optional container target (ADR 0013): the same Worker, run by workerd.
 // workerd does not apply D1 migrations, so this applies the pending ones before the first event.
 // The container's start script passes them in CB_MIGRATIONS (vars), read from migrations/.
-import type { SyncJobMessage } from "@calendarbridge/shared";
+import type { SyncJobMessage } from "@traghetto/shared";
 import handler from "./index";
 
 type Migration = { name: string; sql: string };

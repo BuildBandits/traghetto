@@ -1,5 +1,5 @@
 {
-  "name": "calendarbridge",
+  "name": "traghetto",
   "version": "0.6.0",
   "private": true,
   "description": "Open-source calendar synchronization for Microsoft 365 and Google Calendar on Cloudflare Workers.",
@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --filter @calendarbridge/web build && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev": "pnpm --filter @traghetto/web build && pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm -r build",
     "deploy": "node scripts/deploy.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
@@ -41,7 +41,7 @@
         "description": "At least 32 random characters, used to encrypt stored credentials. Generate one with `openssl rand -base64 32` and keep a copy: losing it means reconnecting all accounts."
       },
       "ADMIN_PASSWORD": {
-        "description": "Password for signing in to your CalendarBridge dashboard (at least 12 characters)."
+        "description": "Password for signing in to your Traghetto dashboard (at least 12 characters)."
       },
       "APP_ENV": {
         "description": "Deployment environment name, e.g. `production`."

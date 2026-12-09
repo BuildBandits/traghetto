@@ -1,4 +1,4 @@
-import type { InvitationCreated, PeopleSummary } from "@calendarbridge/shared";
+import type { InvitationCreated, PeopleSummary } from "@traghetto/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { saveDisplayName, useMe } from "./me";

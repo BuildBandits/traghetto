@@ -23,8 +23,8 @@ import {
   sideFields,
   syncedFields,
   type TwoWayMapping,
-} from "@calendarbridge/core";
-import { sha256Hex } from "@calendarbridge/security";
+} from "@traghetto/core";
+import { sha256Hex } from "@traghetto/security";
 import type { DestAdapter, SeriesMaster, SourceAdapter } from "./adapters";
 import type { Budget } from "./engine";
 import { syncSeries } from "./series";

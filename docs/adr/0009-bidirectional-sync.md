@@ -38,7 +38,7 @@ After a write, the baseline is taken from the provider's response, so provider-s
 normalization (trimmed text, rounded times) does not look like a user change on the next run.
 Timestamps are never used to decide what changed.
 
-**Loop prevention.** Copies carry the CalendarBridge marker (Google private extended property,
+**Loop prevention.** Copies carry the Traghetto marker (Google private extended property,
 Microsoft named property). An unmapped event with this profile's marker is never treated as a
 new source event; it is reported as an orphan copy.
 

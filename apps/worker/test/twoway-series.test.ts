@@ -1,5 +1,5 @@
-import { createSecretBox } from "@calendarbridge/security";
-import type { SyncJobMessage, SyncProfileSummary, TwoWayPreview } from "@calendarbridge/shared";
+import { createSecretBox } from "@traghetto/security";
+import type { SyncJobMessage, SyncProfileSummary, TwoWayPreview } from "@traghetto/shared";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { processSyncMessage } from "../src/sync/jobs";
@@ -20,7 +20,7 @@ interface Series {
   subject: string;
   firstMs: number; // first occurrence start (UTC)
   count: number;
-  marker?: string | undefined; // CalendarBridge marker value (`profileId:sourceId`) when it is a copy
+  marker?: string | undefined; // Traghetto marker value (`profileId:sourceId`) when it is a copy
   organizer?: boolean; // Graph: false = organized by someone else (protected when attendees)
   rrule?: string[]; // Google: recurrence lines returned instead of the generated rule
   overrides: Map<number, Override>; // by occurrence index

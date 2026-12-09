@@ -5,8 +5,8 @@ import {
   type EventTime,
   isUnsupported,
   toCopy,
-} from "@calendarbridge/core";
-import { sha256Hex } from "@calendarbridge/security";
+} from "@traghetto/core";
+import { sha256Hex } from "@traghetto/security";
 import type { DestAdapter, SourceAdapter } from "./adapters";
 
 /**

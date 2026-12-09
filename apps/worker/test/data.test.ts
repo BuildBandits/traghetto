@@ -1,4 +1,4 @@
-import { createSecretBox } from "@calendarbridge/security";
+import { createSecretBox } from "@traghetto/security";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { dispatchDueProfiles } from "../src/sync/jobs";
@@ -50,7 +50,7 @@ describe("your data", () => {
     await seed(app, cookie);
     const res = await app.request("/api/v1/data/export", { cookie });
     expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Disposition")).toContain("calendarbridge-export.json");
+    expect(res.headers.get("Content-Disposition")).toContain("traghetto-export.json");
     const text = await res.text();
     expect(text).not.toContain("secret-rt");
     expect(text).not.toContain("v1.k1.");

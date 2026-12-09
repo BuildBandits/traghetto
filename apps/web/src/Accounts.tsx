@@ -5,7 +5,7 @@ import type {
   OAuthClientStatus,
   OAuthSetupStatus,
   ProviderId,
-} from "@calendarbridge/shared";
+} from "@traghetto/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { StepUp } from "./Security";

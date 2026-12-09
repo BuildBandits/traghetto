@@ -1,5 +1,5 @@
 /* global process, console */
-// Deploys CalendarBridge: build, apply D1 migrations, then deploy the Worker.
+// Deploys Traghetto: build, apply D1 migrations, then deploy the Worker.
 // Migrations run first so new code never meets an old schema. On the very first deploy the D1
 // database does not exist yet (wrangler deploy provisions it), so deploy first and migrate after.
 import { spawnSync } from "node:child_process";

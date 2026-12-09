@@ -1,6 +1,6 @@
 /** English UI strings: the source of truth. Every other language must have the same shape. */
 export const en = {
-  appName: "CalendarBridge",
+  appName: "Traghetto",
   loading: "Loading…",
   nav: {
     overview: "Overview",
@@ -24,7 +24,7 @@ export const en = {
     "Start in Accounts: set up Microsoft 365 and Google once, then connect both accounts.",
   apiStatus: "API status",
   apiChecking: "Checking…",
-  apiUnreachable: "The CalendarBridge API is unreachable.",
+  apiUnreachable: "The Traghetto API is unreachable.",
   signIn: {
     title: "Sign in",
     password: "Password",
@@ -50,7 +50,7 @@ export const en = {
       ADMIN_PASSWORD: "the password you will use to sign in (at least 12 characters).",
     },
     secretsHow:
-      "Add them in the Cloudflare dashboard (Workers → calendarbridge → Settings → Variables and Secrets, type Secret) or with Wrangler:",
+      "Add them in the Cloudflare dashboard (Workers → traghetto → Settings → Variables and Secrets, type Secret) or with Wrangler:",
     copy: "Copy",
     copied: "Copied",
     save: "Save",
@@ -100,14 +100,14 @@ export const en = {
       missing_permissions:
         "Calendar permissions were not granted. Connect again and allow all requested permissions.",
       invalid_state: "The sign-in link expired or was already used. Start again.",
-      authentication_required: "Your CalendarBridge session ended. Sign in and start again.",
+      authentication_required: "Your Traghetto session ended. Sign in and start again.",
       instance_not_configured: "This provider is not set up yet.",
       default: "Connecting the account failed. Try again.",
     },
   },
   overview: {
     loadFailed: "Could not load the overview.",
-    welcomeTitle: "Welcome to CalendarBridge",
+    welcomeTitle: "Welcome to Traghetto",
     goToAccounts: "Set up accounts",
     open: "Open",
     attention: {
@@ -175,7 +175,7 @@ export const en = {
     skipDeclined: "Skip meetings I declined",
     copyLocation: "Copy the location",
     occurrencesNote:
-      "Copies contain the subject and times only, without attendees, descriptions or meeting links. CalendarBridge only changes or deletes copies it created.",
+      "Copies contain the subject and times only, without attendees, descriptions or meeting links. Traghetto only changes or deletes copies it created.",
     save: "Create profile",
     createFailed: "Could not create the profile.",
     actionFailed: "The action failed. Try again.",
@@ -236,7 +236,7 @@ export const en = {
       all_day: "all-day",
       private: "private",
       series_master: "series",
-      copy: "copies made by CalendarBridge",
+      copy: "copies made by Traghetto",
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",
     findDuplicates: "Find duplicates",
@@ -259,7 +259,7 @@ export const en = {
         ? "Also remove the copies this profile made"
         : `Also remove the copies this profile made (${n})`,
     deleteCopiesHelp:
-      "Only events CalendarBridge created and still marked as copies are deleted, also outside the window; originals are never touched. Large calendars take a few minutes.",
+      "Only events Traghetto created and still marked as copies are deleted, also outside the window; originals are never touched. Large calendars take a few minutes.",
     deleteCopiesReadOnly:
       "Not available: an account this profile writes to is read-only. Switch it to read and write in Accounts first.",
     deleteWithCopies: "Delete profile and copies",
@@ -301,7 +301,7 @@ export const en = {
     duplicatesIntro: (pairs: number, unmatched: number) =>
       `${pairs} copies have an identical event that already existed in the destination (same subject and times). ${unmatched} copies have no match.`,
     adoptExplain:
-      "Adopting keeps the existing event and removes the CalendarBridge copy. From then on CalendarBridge updates the existing event when the source changes, replacing its notes and reminders. Nothing else is touched.",
+      "Adopting keeps the existing event and removes the Traghetto copy. From then on Traghetto updates the existing event when the source changes, replacing its notes and reminders. Nothing else is touched.",
     recurringExisting: "part of a recurring series",
     adoptSelected: (n: number) => `Adopt ${n} selected`,
     adopted: (n: number) => `${n} events adopted.`,
@@ -386,7 +386,7 @@ export const en = {
   landing: {
     headline: "Your Microsoft 365 and Google calendars, in sync.",
     intro:
-      "CalendarBridge copies events between Microsoft 365 and Google Calendar, so each calendar shows where you are busy.",
+      "Traghetto copies events between Microsoft 365 and Google Calendar, so each calendar shows where you are busy.",
     points: [
       [
         "One way or both ways",
@@ -409,9 +409,9 @@ export const en = {
     terms: "Terms",
   },
   invite: {
-    title: "Join CalendarBridge",
+    title: "Join Traghetto",
     intro:
-      "You were invited to this CalendarBridge installation. Choose how your name appears, then create a passkey: you sign in with it from now on, no password needed.",
+      "You were invited to this Traghetto installation. Choose how your name appears, then create a passkey: you sign in with it from now on, no password needed.",
     yourName: "Your name",
     join: "Create passkey and join",
     passkeyName: "First passkey",
@@ -464,7 +464,7 @@ export const en = {
     language: "Language",
     timeZone: "Time zone",
     timeZoneHelp:
-      "Used to show times in CalendarBridge and written on the copies in your destination calendar. Changing it updates existing copies once.",
+      "Used to show times in Traghetto and written on the copies in your destination calendar. Changing it updates existing copies once.",
     suggested: (tz: string) => `Not saved yet. Suggested from this browser: ${tz}.`,
     saved: "Saved.",
     saveFailed: "Saving failed. Try again.",

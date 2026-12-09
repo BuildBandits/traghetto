@@ -1,4 +1,4 @@
-# Self-hosting CalendarBridge
+# Self-hosting Traghetto
 
 Status: covers 0.6.0 (one-way and two-way sync, recurring series, passkeys, invitations).
 
@@ -36,7 +36,7 @@ Before the first deploy, `wrangler secret put` offers to create the Worker: answ
 
 ## 2. Sign in and run the setup wizard
 
-Open the Worker URL (for example `https://calendarbridge.<your-subdomain>.workers.dev`), sign in
+Open the Worker URL (for example `https://traghetto.<your-subdomain>.workers.dev`), sign in
 with `ADMIN_PASSWORD`, and go to **Accounts**. Each provider card walks you through registering
 your own OAuth app and shows the exact redirect URI for your installation.
 
@@ -53,7 +53,7 @@ domain, set `PUBLIC_URL` (see below) and update the redirect URIs in both provid
 - Copy the Application (client) ID and a client secret **value**. Client secrets expire (at most
   24 months); create a new one before expiry and enter it in the wizard.
 - Many organizations require an administrator to approve third-party apps. If sign-in says
-  admin approval is required, an administrator must grant consent. CalendarBridge does not
+  admin approval is required, an administrator must grant consent. Traghetto does not
   bypass tenant policy.
 
 ### Google
@@ -83,7 +83,7 @@ connect with write access. Each connected account has a switch between **read an
 **read-only**, saved at once:
 
 - **Read-only** makes the account a source only. Profiles that write to it are paused and cannot
-  be started until it has write access again. The permissions already granted to CalendarBridge
+  be started until it has write access again. The permissions already granted to Traghetto
   stay; to remove them, revoke the app in the account's settings.
 - **Read and write** comes back without a new sign-in. An account connected read-only by an
   earlier version asks to sign in again to grant write access.
@@ -106,7 +106,7 @@ preview lists what will be created, changed or removed; nothing is written befor
 shows each run; **Conflicts** lists the automatic decisions of two-way profiles.
 
 Deleting a profile asks for confirmation. By default the copies it already made stay. Tick
-"Also remove the copies this profile made" to delete them first: only events CalendarBridge
+"Also remove the copies this profile made" to delete them first: only events Traghetto
 created and still marked as this profile's copies are deleted, on both sides for a two-way
 profile, also outside the window; originals and events adopted by Find duplicates are never
 touched. The removal runs in the background (about 20 copies per step, a few minutes for a large
@@ -123,7 +123,7 @@ fork and does not follow this repository by itself. To update, pull the new vers
 ```sh
 git clone <your copy>
 cd <your copy>
-git remote add upstream https://github.com/BuildBandits/calendarbridge.git
+git remote add upstream https://github.com/BuildBandits/traghetto.git
 git pull upstream main
 git push
 ```
@@ -140,7 +140,7 @@ Migrations run before the new code is deployed, so the new code never meets an o
 Read the release notes in `CHANGELOG.md` first: "Known limitations" lists what changed in
 behavior.
 
-## Removing CalendarBridge
+## Removing Traghetto
 
 1. In **Accounts**, disconnect each account. This revokes the stored tokens where the provider
    allows it (Google). Microsoft has no revocation endpoint for one app's tokens: remove
@@ -151,10 +151,10 @@ behavior.
    from your clone:
 
    ```sh
-   npx wrangler queues consumer remove calendarbridge-sync calendarbridge
+   npx wrangler queues consumer remove traghetto-sync traghetto
    npx wrangler delete
-   npx wrangler queues delete calendarbridge-sync
-   npx wrangler d1 delete calendarbridge
+   npx wrangler queues delete traghetto-sync
+   npx wrangler d1 delete traghetto
    ```
 
 3. Delete the app registrations in the Microsoft Entra admin center and in the Google Cloud
@@ -198,7 +198,7 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
   without a session, and some of them write a row to D1 for each request. The app limits failed
   attempts per IP address, but requests from many addresses can still use up the D1 Free plan's
   daily write limit, which stops synchronization until the limit resets. If you serve
-  CalendarBridge on a custom domain, add a Cloudflare WAF rate limiting rule for that zone
+  Traghetto on a custom domain, add a Cloudflare WAF rate limiting rule for that zone
   (Security → WAF → Rate limiting rules). The Free plan allows one rule, counted per IP over
   10 seconds. For example: URI path starts with `/api/v1/auth/` or `/api/v1/invitations/`, more
   than 20 requests in 10 seconds, block for 10 seconds. Rate limiting rules are configured per
@@ -224,7 +224,7 @@ If you lose your second factors and recovery codes, whoever controls the Cloudfl
 reset sign-in (ADR 0011). Run from a clone of the repository:
 
 ```sh
-pnpm exec wrangler d1 execute calendarbridge --remote --command "DELETE FROM auth_totp WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM auth_recovery_codes WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM auth_passkeys WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM instance_settings WHERE key = 'password_sign_in';"
+pnpm exec wrangler d1 execute traghetto --remote --command "DELETE FROM auth_totp WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM auth_recovery_codes WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM auth_passkeys WHERE user_id = (SELECT value FROM instance_settings WHERE key = 'owner_user_id'); DELETE FROM instance_settings WHERE key = 'password_sign_in';"
 ```
 
 Keep the command on one line: on Windows, `pnpm exec` rejects arguments that span lines. It

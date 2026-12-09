@@ -12,7 +12,7 @@ The first sync use case copies a Microsoft 365 work calendar into a Google calen
   (checked 2026-11-25, <https://learn.microsoft.com/en-us/graph/api/event-delta>).
 - Google sync tokens cannot be combined with `timeMin`/`timeMax`.
 - Free plan: 10 ms CPU and 50 external subrequests per invocation (ADR 0003).
-- Spec: never touch events CalendarBridge did not create, never infer deletion from an
+- Spec: never touch events Traghetto did not create, never infer deletion from an
   incomplete response, do not silently flatten recurring events.
 
 ## Decision

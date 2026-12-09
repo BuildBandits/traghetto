@@ -1,7 +1,7 @@
 import type { CalendarEvent, EventTime } from "./model";
 import type { RuleWithWeekStart } from "./recurrence";
 
-/** The fields CalendarBridge writes to a destination copy. Everything else is never written. */
+/** The fields Traghetto writes to a destination copy. Everything else is never written. */
 export interface CopyEvent {
   subject: string;
   start: EventTime;

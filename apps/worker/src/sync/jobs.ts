@@ -1,6 +1,6 @@
-import { ProviderError } from "@calendarbridge/core";
-import { acquireJobLease, releaseJobLease } from "@calendarbridge/database";
-import type { SyncJobMessage } from "@calendarbridge/shared";
+import { ProviderError } from "@traghetto/core";
+import { acquireJobLease, releaseJobLease } from "@traghetto/database";
+import type { SyncJobMessage } from "@traghetto/shared";
 import { type Deps, randomId } from "../context";
 import { runCleanup } from "./cleanup";
 import { type ProfileRow, recordRun, runProfile } from "./engine";

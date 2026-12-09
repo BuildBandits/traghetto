@@ -9,7 +9,7 @@ import {
   type TwoWayPreview,
   DEFAULT_SYNC_INTERVAL,
   SYNC_INTERVAL_PRESETS,
-} from "@calendarbridge/shared";
+} from "@traghetto/shared";
 import {
   type FormEvent,
   type ReactNode,

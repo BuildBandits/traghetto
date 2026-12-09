@@ -1,10 +1,10 @@
-import type { EventTime, ProviderContext } from "@calendarbridge/core";
+import type { EventTime, ProviderContext } from "@traghetto/core";
 import {
   deleteGoogleCopy,
   type GoogleEventSummary,
   listGoogleEventsPage,
-} from "@calendarbridge/provider-google";
-import type { DuplicatePair, DuplicateScan } from "@calendarbridge/shared";
+} from "@traghetto/provider-google";
+import type { DuplicatePair, DuplicateScan } from "@traghetto/shared";
 import { getAccessToken } from "../connections";
 import type { Deps } from "../context";
 import { type ProfileRow, syncWindow } from "./engine";
@@ -33,7 +33,7 @@ async function destContext(env: Env, deps: Deps, profile: ProfileRow): Promise<P
 }
 
 /**
- * Pairs each CalendarBridge copy with at most one pre-existing destination event that looks
+ * Pairs each Traghetto copy with at most one pre-existing destination event that looks
  * identical. Read-only. Copies of other profiles are never candidates.
  */
 export async function scanDuplicates(
@@ -90,7 +90,7 @@ export async function scanDuplicates(
 }
 
 /**
- * Adopts confirmed pairs: deletes the CalendarBridge copy and points the mapping at the existing
+ * Adopts confirmed pairs: deletes the Traghetto copy and points the mapping at the existing
  * event. Only pairs found again by a fresh scan are accepted. The stored content hash is kept, so
  * the adopted event is rewritten only when its source changes.
  */

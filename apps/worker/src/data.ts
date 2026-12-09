@@ -1,4 +1,4 @@
-import type { DataExport, ProviderId } from "@calendarbridge/shared";
+import type { DataExport, ProviderId } from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import pkg from "../package.json";
@@ -58,7 +58,7 @@ export const dataRoutes = new Hono<AppEnv>()
         created_at: new Date(p.created_at as number).toISOString(),
       })),
     };
-    c.header("Content-Disposition", 'attachment; filename="calendarbridge-export.json"');
+    c.header("Content-Disposition", 'attachment; filename="traghetto-export.json"');
     return c.json(body);
   })
 

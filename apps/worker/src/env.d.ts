@@ -2,12 +2,12 @@
 // or prompted by the Deploy to Cloudflare flow from .dev.vars.example).
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merging
-  interface Env extends CalendarBridgeSecrets {}
+  interface Env extends TraghettoSecrets {}
   namespace Cloudflare {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merging
-    interface Env extends CalendarBridgeSecrets {}
+    interface Env extends TraghettoSecrets {}
   }
-  interface CalendarBridgeSecrets {
+  interface TraghettoSecrets {
     /** Root secret for encryption at rest (ADR 0007). Required. */
     ENCRYPTION_KEY?: string;
     /** Identifier stored with ciphertexts. Defaults to "k1". */

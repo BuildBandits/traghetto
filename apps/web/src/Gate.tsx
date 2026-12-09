@@ -1,5 +1,5 @@
-import type { LoginResponse } from "@calendarbridge/shared";
-import type { InstanceStatus } from "@calendarbridge/shared";
+import type { LoginResponse } from "@traghetto/shared";
+import type { InstanceStatus } from "@traghetto/shared";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { passkeysSupported, signInWithPasskey } from "./passkey";
@@ -219,7 +219,7 @@ function SignIn({
   );
 }
 
-/** Signed-out home: what CalendarBridge is, with the sign-in (or invitation) card beside it. */
+/** Signed-out home: what Traghetto is, with the sign-in (or invitation) card beside it. */
 export function Landing({ children }: { children: ReactNode }) {
   const l = strings.landing;
   return (

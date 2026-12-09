@@ -43,16 +43,16 @@ queue(): acquire D1 lease on profile ──> run bounded slice ──> checkpoin
 
 ## Packages
 
-| Package                    | Depends on     | Notes                                                          |
-| -------------------------- | -------------- | -------------------------------------------------------------- |
-| `@calendarbridge/shared`   | —              | Types, error categories                                        |
-| `@calendarbridge/database` | —              | D1 helpers (job leases today; ownership-checked queries later) |
-| `@calendarbridge/security` | —              | Web Crypto: AES-GCM secret box, HKDF, PKCE, tokens             |
-| `@calendarbridge/core`     | —              | Canonical model, provider and OAuth contracts, mock provider   |
-| `provider-microsoft`       | core, security | Entra ID OAuth, Microsoft Graph calendars                      |
-| `provider-google`          | core, security | Google OAuth, Calendar API v3                                  |
-| `apps/worker`              | all packages   | Hono app and handlers                                          |
-| `apps/web`                 | shared         | React SPA                                                      |
+| Package               | Depends on     | Notes                                                          |
+| --------------------- | -------------- | -------------------------------------------------------------- |
+| `@traghetto/shared`   | —              | Types, error categories                                        |
+| `@traghetto/database` | —              | D1 helpers (job leases today; ownership-checked queries later) |
+| `@traghetto/security` | —              | Web Crypto: AES-GCM secret box, HKDF, PKCE, tokens             |
+| `@traghetto/core`     | —              | Canonical model, provider and OAuth contracts, mock provider   |
+| `provider-microsoft`  | core, security | Entra ID OAuth, Microsoft Graph calendars                      |
+| `provider-google`     | core, security | Google OAuth, Calendar API v3                                  |
+| `apps/worker`         | all packages   | Hono app and handlers                                          |
+| `apps/web`            | shared         | React SPA                                                      |
 
 Present: `shared`, `database`, `security`, `core` (model and contracts), `provider-microsoft`,
 `provider-google`, `apps/worker`, `apps/web`. The sync engine joins `core` in 0.3.0.

@@ -71,7 +71,7 @@ export interface CalendarEvent {
   myResponse?: "accepted" | "declined" | "tentative" | "none";
   /** A meeting organized by someone else, with attendees: never written. */
   protectedMeeting?: boolean;
-  /** Profile id from the CalendarBridge copy marker, when the event is one of our copies. */
+  /** Profile id from the Traghetto copy marker, when the event is one of our copies. */
   copyOf?: string;
   organizer?: Person;
   attendees?: (Person & { response?: "accepted" | "declined" | "tentative" | "none" })[];

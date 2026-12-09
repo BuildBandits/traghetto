@@ -1,9 +1,9 @@
-// CalendarBridge Worker configuration.
+// Traghetto Worker configuration.
 // Resource IDs are intentionally omitted: Wrangler and the "Deploy to Cloudflare" flow
 // provision the D1 database and queue in the deploying account.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "calendarbridge",
+  "name": "traghetto",
   "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-11-01",
   // Smaller bundle = less code to parse on every cold start (Free plan CPU budget).
@@ -19,32 +19,30 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "calendarbridge",
+      "database_name": "traghetto",
       "migrations_dir": "migrations",
     },
   ],
   "queues": {
-    "producers": [{ "binding": "SYNC_QUEUE", "queue": "calendarbridge-sync" }],
-    "consumers": [{ "queue": "calendarbridge-sync", "max_batch_size": 1, "max_retries": 3 }],
+    "producers": [{ "binding": "SYNC_QUEUE", "queue": "traghetto-sync" }],
+    "consumers": [{ "queue": "traghetto-sync", "max_batch_size": 1, "max_retries": 3 }],
   },
   // One central scheduler for all profiles (ADR 0003).
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": { "APP_ENV": "production" },
   "env": {
     "staging": {
-      "name": "calendarbridge-staging",
+      "name": "traghetto-staging",
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "calendarbridge-staging",
+          "database_name": "traghetto-staging",
           "migrations_dir": "migrations",
         },
       ],
       "queues": {
-        "producers": [{ "binding": "SYNC_QUEUE", "queue": "calendarbridge-sync-staging" }],
-        "consumers": [
-          { "queue": "calendarbridge-sync-staging", "max_batch_size": 1, "max_retries": 3 },
-        ],
+        "producers": [{ "binding": "SYNC_QUEUE", "queue": "traghetto-sync-staging" }],
+        "consumers": [{ "queue": "traghetto-sync-staging", "max_batch_size": 1, "max_retries": 3 }],
       },
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": { "APP_ENV": "staging" },

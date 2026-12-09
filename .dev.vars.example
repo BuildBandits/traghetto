@@ -3,5 +3,5 @@
 
 # At least 32 random characters. Encrypts stored OAuth credentials. Example: openssl rand -base64 32
 ENCRYPTION_KEY=
-# Password for signing in to your CalendarBridge dashboard. At least 12 characters.
+# Password for signing in to your Traghetto dashboard. At least 12 characters.
 ADMIN_PASSWORD=

@@ -1,4 +1,4 @@
-import type { SyncProfileSummary } from "@calendarbridge/shared";
+import type { SyncProfileSummary } from "@traghetto/shared";
 
 /** Minutes since the last run, measured from when the profile was enabled if it never ran. */
 export function staleMinutes(p: SyncProfileSummary): number {

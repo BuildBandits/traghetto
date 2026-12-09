@@ -1,5 +1,5 @@
-import { createSecretBox } from "@calendarbridge/security";
-import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@calendarbridge/shared";
+import { createSecretBox } from "@traghetto/security";
+import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@traghetto/shared";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { processSyncMessage } from "../src/sync/jobs";

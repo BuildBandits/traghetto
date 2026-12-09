@@ -6,7 +6,7 @@ import type {
   CopyWriteResult,
   ProviderContext,
   ProviderId,
-} from "@calendarbridge/core";
+} from "@traghetto/core";
 import {
   createGoogleCopy,
   deleteGoogleCopy,
@@ -19,7 +19,7 @@ import {
   listGoogleSourcePage,
   patchGoogleCopy,
   patchGoogleFields,
-} from "@calendarbridge/provider-google";
+} from "@traghetto/provider-google";
 import {
   createMicrosoftCopy,
   deleteMicrosoftCopy,
@@ -31,7 +31,7 @@ import {
   microsoftCopyStatus,
   patchMicrosoftCopy,
   patchMicrosoftFields,
-} from "@calendarbridge/provider-microsoft";
+} from "@traghetto/provider-microsoft";
 
 type Window = { timeMin: string; timeMax: string };
 

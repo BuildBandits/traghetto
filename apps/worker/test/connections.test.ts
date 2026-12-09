@@ -1,4 +1,4 @@
-import { fakeJwt } from "@calendarbridge/core/test-utils";
+import { fakeJwt } from "@traghetto/core/test-utils";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { login, ORIGIN, resetDb, stubFetch, testApp } from "./helpers";

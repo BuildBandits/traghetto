@@ -1,4 +1,4 @@
-import type { ApiError, HealthResponse, InstanceStatus } from "@calendarbridge/shared";
+import type { ApiError, HealthResponse, InstanceStatus } from "@traghetto/shared";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";

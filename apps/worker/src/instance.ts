@@ -1,5 +1,5 @@
-import type { OAuthClientCredentials, ProviderId } from "@calendarbridge/core";
-import { createSecretBox, MIN_ROOT_SECRET_LENGTH, type SecretBox } from "@calendarbridge/security";
+import type { OAuthClientCredentials, ProviderId } from "@traghetto/core";
+import { createSecretBox, MIN_ROOT_SECRET_LENGTH, type SecretBox } from "@traghetto/security";
 
 export const MIN_ADMIN_PASSWORD_LENGTH = 12;
 

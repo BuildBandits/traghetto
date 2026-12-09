@@ -1,5 +1,5 @@
 /* global process, console */
-// Starts CalendarBridge under workerd (ADR 0013, optional container target).
+// Starts Traghetto under workerd (ADR 0013, optional container target).
 // workerd reads a wrangler.json but not environment variables or .dev.vars, so this writes one
 // from the environment, then replaces itself with `workerd serve`.
 import { spawn } from "node:child_process";
@@ -40,7 +40,7 @@ for (const name of SECRETS) if (env[name]) vars[name] = env[name];
 
 // Mirrors wrangler.jsonc; workerd refuses fields it does not know (minify, observability, env).
 const config = {
-  name: "calendarbridge",
+  name: "traghetto",
   main: env.CB_MAIN ?? join(root, "apps/worker/src/container.ts"),
   compatibility_date: "2026-11-01",
   vars,
@@ -50,10 +50,10 @@ const config = {
     not_found_handling: "single-page-application",
     run_worker_first: ["/api/*"],
   },
-  d1_databases: [{ binding: "DB", database_name: "calendarbridge" }],
+  d1_databases: [{ binding: "DB", database_name: "traghetto" }],
   queues: {
-    producers: [{ binding: "SYNC_QUEUE", queue: "calendarbridge-sync" }],
-    consumers: [{ queue: "calendarbridge-sync", max_batch_size: 1, max_retries: 3 }],
+    producers: [{ binding: "SYNC_QUEUE", queue: "traghetto-sync" }],
+    consumers: [{ queue: "traghetto-sync", max_batch_size: 1, max_retries: 3 }],
   },
   triggers: { crons: ["*/5 * * * *"] },
 };

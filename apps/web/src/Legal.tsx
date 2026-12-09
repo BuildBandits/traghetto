@@ -3,9 +3,9 @@ import { Wordmark } from "./ui";
 
 // Public policy pages for a self-hosted installation. Google requires a privacy policy and terms
 // URL on the OAuth consent screen before an app can be published. The installation's operator
-// is the person who deployed it; CalendarBridge's authors do not operate or access it.
+// is the person who deployed it; Traghetto's authors do not operate or access it.
 
-const PROJECT_URL = "https://github.com/BuildBandits/calendarbridge";
+const PROJECT_URL = "https://github.com/BuildBandits/traghetto";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -24,7 +24,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
         {children}
         <p className="mt-8 text-xs text-muted">
           <a href="/" className="underline">
-            CalendarBridge
+            Traghetto
           </a>{" "}
           ·{" "}
           <a href="/privacy" className="underline">
@@ -44,10 +44,10 @@ export function PrivacyPolicy() {
   return (
     <Page title="Privacy policy">
       <p>
-        This is a self-hosted installation of CalendarBridge, open-source software that copies
-        events between Microsoft 365 and Google calendars. It is run by its operator, the person who
-        deployed it, for themselves and people they invite. The authors of CalendarBridge do not
-        operate this installation and have no access to its data.
+        This is a self-hosted installation of Traghetto, open-source software that copies events
+        between Microsoft 365 and Google calendars. It is run by its operator, the person who
+        deployed it, for themselves and people they invite. The authors of Traghetto do not operate
+        this installation and have no access to its data.
       </p>
       <h2>What is processed</h2>
       <ul>
@@ -76,8 +76,7 @@ export function PrivacyPolicy() {
       </p>
       <h2>Google user data</h2>
       <p>
-        CalendarBridge&apos;s use and transfer of information received from Google APIs adheres to
-        the{" "}
+        Traghetto&apos;s use and transfer of information received from Google APIs adheres to the{" "}
         <a
           className="underline"
           href="https://developers.google.com/terms/api-services-user-data-policy"
@@ -90,8 +89,8 @@ export function PrivacyPolicy() {
       <h2>Your control</h2>
       <ul>
         <li>
-          Disconnecting an account in CalendarBridge deletes its stored tokens; for Google the grant
-          is also revoked.
+          Disconnecting an account in Traghetto deletes its stored tokens; for Google the grant is
+          also revoked.
         </li>
         <li>
           You can revoke access at any time from your Google account (Security → Third-party access)
@@ -115,7 +114,7 @@ export function TermsOfService() {
   return (
     <Page title="Terms of use">
       <p>
-        This installation of CalendarBridge is operated privately by the person who deployed it, for
+        This installation of Traghetto is operated privately by the person who deployed it, for
         themselves and people they invite. Access requires the operator&apos;s permission.
       </p>
       <h2>Use</h2>
@@ -128,7 +127,7 @@ export function TermsOfService() {
       </ul>
       <h2>No warranty</h2>
       <p>
-        CalendarBridge is free software provided under the GNU Affero General Public License v3.0,
+        Traghetto is free software provided under the GNU Affero General Public License v3.0,
         without any warranty. Keep your own backups of important calendars.
       </p>
       <h2>Changes</h2>

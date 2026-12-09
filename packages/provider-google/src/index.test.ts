@@ -1,4 +1,4 @@
-import { fakeJwt, queuedFetch } from "@calendarbridge/core/test-utils";
+import { fakeJwt, queuedFetch } from "@traghetto/core/test-utils";
 import { describe, expect, it } from "vitest";
 import { googleOAuth, listGoogleCalendars } from "./index";
 

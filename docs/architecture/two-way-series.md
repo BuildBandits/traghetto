@@ -185,7 +185,7 @@ Order inside a run: deletion decisions, series, single events, creations. Budget
 - **Switching a two-way profile from occurrences to series:** mandatory preview. Per-occurrence
   copies of convertible series are removed from the copy side and the series is created from the
   origin master. This can trigger the bulk-delete confirmation, as in one-way.
-- **Copy detection:** copy series carry the CalendarBridge marker on the master; pairing of
+- **Copy detection:** copy series carry the Traghetto marker on the master; pairing of
   instances relies on the mapping, not on markers of individual instances.
 
 ## Code layout

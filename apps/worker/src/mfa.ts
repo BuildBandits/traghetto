@@ -5,13 +5,13 @@ import {
   sha256Hex,
   totpUri,
   verifyTotp,
-} from "@calendarbridge/security";
+} from "@traghetto/security";
 import type {
   RecoveryCodes,
   SessionSummary,
   SignInMethods,
   TotpEnrollment,
-} from "@calendarbridge/shared";
+} from "@traghetto/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as z from "zod/mini";
@@ -200,7 +200,7 @@ export const mfaRoutes = new Hono<AppEnv>()
           ).bind(userId, sealed, now)
     ).run();
     const account = new URL(appOrigin(c)).host;
-    return c.json<TotpEnrollment>({ secret, uri: totpUri(secret, "CalendarBridge", account) });
+    return c.json<TotpEnrollment>({ secret, uri: totpUri(secret, "Traghetto", account) });
   })
 
   /**

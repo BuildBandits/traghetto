@@ -301,7 +301,7 @@ export interface DataExport {
   profiles: unknown[];
 }
 
-/** A CalendarBridge copy and a pre-existing destination event that look identical. */
+/** A Traghetto copy and a pre-existing destination event that look identical. */
 export interface DuplicatePair {
   sourceEventId: string;
   copyId: string;

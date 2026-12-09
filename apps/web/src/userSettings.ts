@@ -1,4 +1,4 @@
-import type { UserSettings } from "@calendarbridge/shared";
+import type { UserSettings } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 

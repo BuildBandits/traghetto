@@ -2,7 +2,7 @@ import type { Strings } from "./en";
 
 /** Italian UI strings. Typed against the English shape, so a missing or extra key fails typecheck. */
 export const it: Strings = {
-  appName: "CalendarBridge",
+  appName: "Traghetto",
   loading: "Caricamento…",
   nav: {
     overview: "Panoramica",
@@ -26,7 +26,7 @@ export const it: Strings = {
     "Inizia da Account: configura Microsoft 365 e Google una volta sola, poi collega entrambi gli account.",
   apiStatus: "Stato dell'API",
   apiChecking: "Verifica in corso…",
-  apiUnreachable: "L'API di CalendarBridge non è raggiungibile.",
+  apiUnreachable: "L'API di Traghetto non è raggiungibile.",
   signIn: {
     title: "Accedi",
     password: "Password",
@@ -52,7 +52,7 @@ export const it: Strings = {
       ADMIN_PASSWORD: "la password con cui accederai (almeno 12 caratteri).",
     },
     secretsHow:
-      "Aggiungili nella dashboard di Cloudflare (Workers → calendarbridge → Settings → Variables and Secrets, tipo Secret) oppure con Wrangler:",
+      "Aggiungili nella dashboard di Cloudflare (Workers → traghetto → Settings → Variables and Secrets, tipo Secret) oppure con Wrangler:",
     copy: "Copia",
     copied: "Copiato",
     save: "Salva",
@@ -102,14 +102,14 @@ export const it: Strings = {
       missing_permissions:
         "I permessi sul calendario non sono stati concessi. Ricollega l'account e consenti tutti i permessi richiesti.",
       invalid_state: "Il link di accesso è scaduto o è già stato usato. Ricomincia.",
-      authentication_required: "La sessione di CalendarBridge è terminata. Accedi e ricomincia.",
+      authentication_required: "La sessione di Traghetto è terminata. Accedi e ricomincia.",
       instance_not_configured: "Questo provider non è ancora configurato.",
       default: "Collegamento dell'account non riuscito. Riprova.",
     },
   },
   overview: {
     loadFailed: "Impossibile caricare la panoramica.",
-    welcomeTitle: "Benvenuto in CalendarBridge",
+    welcomeTitle: "Benvenuto in Traghetto",
     goToAccounts: "Configura gli account",
     open: "Apri",
     attention: {
@@ -177,7 +177,7 @@ export const it: Strings = {
     skipDeclined: "Salta le riunioni che ho rifiutato",
     copyLocation: "Copia il luogo",
     occurrencesNote:
-      "Le copie contengono solo oggetto e orari, senza partecipanti, descrizioni o link alle riunioni. CalendarBridge modifica o cancella solo le copie che ha creato.",
+      "Le copie contengono solo oggetto e orari, senza partecipanti, descrizioni o link alle riunioni. Traghetto modifica o cancella solo le copie che ha creato.",
     save: "Crea profilo",
     createFailed: "Impossibile creare il profilo.",
     actionFailed: "Operazione non riuscita. Riprova.",
@@ -238,7 +238,7 @@ export const it: Strings = {
       all_day: "giornata intera",
       private: "privati",
       series_master: "serie",
-      copy: "copie di CalendarBridge",
+      copy: "copie di Traghetto",
     },
     previewBulk: "Applicando ora verrebbero cancellate molte copie: ti verrà chiesta conferma.",
     findDuplicates: "Trova doppioni",
@@ -263,7 +263,7 @@ export const it: Strings = {
         ? "Rimuovi anche le copie create da questo profilo"
         : `Rimuovi anche le copie create da questo profilo (${n})`,
     deleteCopiesHelp:
-      "Vengono cancellati solo gli eventi creati da CalendarBridge e ancora marcati come copie, anche fuori dalla finestra; gli originali non vengono mai toccati. Con molti eventi servono alcuni minuti.",
+      "Vengono cancellati solo gli eventi creati da Traghetto e ancora marcati come copie, anche fuori dalla finestra; gli originali non vengono mai toccati. Con molti eventi servono alcuni minuti.",
     deleteCopiesReadOnly:
       "Non disponibile: un account su cui questo profilo scrive è in sola lettura. Mettilo prima in lettura e scrittura in Account.",
     deleteWithCopies: "Elimina profilo e copie",
@@ -307,7 +307,7 @@ export const it: Strings = {
     duplicatesIntro: (pairs: number, unmatched: number) =>
       `${pairs} copie hanno un evento identico già presente nella destinazione (stesso oggetto e orari). ${unmatched} copie non hanno corrispondenze.`,
     adoptExplain:
-      "Adottando, l'evento esistente resta e la copia di CalendarBridge viene rimossa. Da quel momento CalendarBridge aggiorna l'evento esistente quando cambia la sorgente, sostituendone note e promemoria. Nient'altro viene toccato.",
+      "Adottando, l'evento esistente resta e la copia di Traghetto viene rimossa. Da quel momento Traghetto aggiorna l'evento esistente quando cambia la sorgente, sostituendone note e promemoria. Nient'altro viene toccato.",
     recurringExisting: "parte di una serie ricorrente",
     adoptSelected: (n: number) => `Adotta ${n} selezionati`,
     adopted: (n: number) => `${n} eventi adottati.`,
@@ -394,7 +394,7 @@ export const it: Strings = {
   landing: {
     headline: "I tuoi calendari Microsoft 365 e Google, sincronizzati.",
     intro:
-      "CalendarBridge copia gli eventi tra Microsoft 365 e Google Calendar, così ogni calendario mostra quando sei impegnato.",
+      "Traghetto copia gli eventi tra Microsoft 365 e Google Calendar, così ogni calendario mostra quando sei impegnato.",
     points: [
       [
         "In una direzione o in entrambe",
@@ -417,9 +417,9 @@ export const it: Strings = {
     terms: "Termini",
   },
   invite: {
-    title: "Entra in CalendarBridge",
+    title: "Entra in Traghetto",
     intro:
-      "Sei stato invitato in questa installazione di CalendarBridge. Scegli come appare il tuo nome, poi crea una passkey: da ora accedi con quella, senza password.",
+      "Sei stato invitato in questa installazione di Traghetto. Scegli come appare il tuo nome, poi crea una passkey: da ora accedi con quella, senza password.",
     yourName: "Il tuo nome",
     join: "Crea passkey ed entra",
     passkeyName: "Prima passkey",
@@ -473,7 +473,7 @@ export const it: Strings = {
     language: "Lingua",
     timeZone: "Fuso orario",
     timeZoneHelp:
-      "Usato per mostrare gli orari in CalendarBridge e scritto sulle copie nel calendario di destinazione. Se lo cambi, le copie esistenti vengono aggiornate una volta.",
+      "Usato per mostrare gli orari in Traghetto e scritto sulle copie nel calendario di destinazione. Se lo cambi, le copie esistenti vengono aggiornate una volta.",
     suggested: (tz: string) => `Non ancora salvato. Suggerito da questo browser: ${tz}.`,
     saved: "Salvato.",
     saveFailed: "Salvataggio non riuscito. Riprova.",

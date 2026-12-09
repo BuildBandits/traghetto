@@ -21,7 +21,7 @@ describe("scheduled and queue handlers", () => {
   });
 
   it("queue consumer acknowledges messages for unknown profiles", async () => {
-    const batch = createMessageBatch("calendarbridge-sync", [
+    const batch = createMessageBatch("traghetto-sync", [
       {
         id: "m1",
         timestamp: new Date(),

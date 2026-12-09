@@ -1,4 +1,4 @@
-import { ACTIVITY_RETENTION_DAYS, type UserSettings } from "@calendarbridge/shared";
+import { ACTIVITY_RETENTION_DAYS, type UserSettings } from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import { requireUser } from "./auth";

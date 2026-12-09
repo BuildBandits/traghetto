@@ -1,4 +1,4 @@
-# CalendarBridge — agent instructions
+# Traghetto — agent instructions
 
 This file is the single source of instructions for AI coding agents. `AGENTS.md` points here.
 

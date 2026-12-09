@@ -1,4 +1,4 @@
-import type { SyncRunDay, SyncRunSummary } from "@calendarbridge/shared";
+import type { SyncRunDay, SyncRunSummary } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { formatWhen, useSettings } from "./userSettings";

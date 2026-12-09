@@ -1,4 +1,4 @@
-import type { Me } from "@calendarbridge/shared";
+import type { Me } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 

@@ -84,6 +84,7 @@ export async function createSecretBox(rootSecret: string, keyId: string): Promis
         {
           name: "HKDF",
           hash: "SHA-256",
+          // Old project name (CalendarBridge): changing the salt makes stored secrets unreadable.
           salt: encoder.encode("calendarbridge/v1"),
           info: encoder.encode(purpose),
         },

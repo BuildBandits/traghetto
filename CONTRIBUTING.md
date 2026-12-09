@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest. CalendarBridge is in early development; expect large changes.
+Thanks for your interest. Traghetto is in early development; expect large changes.
 
 ## Setup
 

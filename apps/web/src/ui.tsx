@@ -89,14 +89,9 @@ export function Chevron({ open }: { open: boolean }) {
   );
 }
 
-/** The product name in the icon's two colors. A brand name, so it is not translated. */
+/** The product name in the icon's blue. A brand name, so it is not translated. */
 export function Wordmark() {
-  return (
-    <span>
-      <span className="text-logo-blue">Calendar</span>
-      <span className="text-logo-green">Bridge</span>
-    </span>
-  );
+  return <span className="text-logo-blue">Traghetto</span>;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {

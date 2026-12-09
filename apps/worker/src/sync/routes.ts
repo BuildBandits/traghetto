@@ -1,4 +1,4 @@
-import { DEFAULT_COPY_OPTIONS, ProviderError } from "@calendarbridge/core";
+import { DEFAULT_COPY_OPTIONS, ProviderError } from "@traghetto/core";
 import {
   type ConflictPage,
   type ConflictSummary,
@@ -8,7 +8,7 @@ import {
   type SyncProfileSummary,
   type SyncRunDay,
   type SyncRunSummary,
-} from "@calendarbridge/shared";
+} from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import { requireUser } from "../auth";

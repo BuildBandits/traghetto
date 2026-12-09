@@ -5,7 +5,7 @@
 
 ## Context
 
-Cloudflare Workers stays the default target (ADR 0002). Some people want to run CalendarBridge
+Cloudflare Workers stays the default target (ADR 0002). Some people want to run Traghetto
 on their own machine, NAS or home server, without a Cloudflare account. Docker must stay
 optional: nobody on Cloudflare should need it.
 

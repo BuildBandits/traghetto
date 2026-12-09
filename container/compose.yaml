@@ -1,10 +1,10 @@
 # Optional container target (ADR 0013). Put a reverse proxy with HTTPS in front of it.
 services:
-  calendarbridge:
+  traghetto:
     build:
       context: ..
       dockerfile: container/Dockerfile
-    image: calendarbridge:local
+    image: traghetto:local
     restart: unless-stopped
     # Reachable only from this host: the reverse proxy sets CF-Connecting-IP, clients must not.
     ports:
@@ -12,7 +12,7 @@ services:
     # ENCRYPTION_KEY and ADMIN_PASSWORD are required; see .dev.vars.example for the others.
     env_file: .env
     volumes:
-      - calendarbridge-data:/data
+      - traghetto-data:/data
 
 volumes:
-  calendarbridge-data:
+  traghetto-data:

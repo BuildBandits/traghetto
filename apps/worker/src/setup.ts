@@ -1,5 +1,5 @@
-import type { ProviderId } from "@calendarbridge/core";
-import type { OAuthSetupStatus } from "@calendarbridge/shared";
+import type { ProviderId } from "@traghetto/core";
+import type { OAuthSetupStatus } from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import { requireOwner, requireRecentSignIn, requireUser } from "./auth";

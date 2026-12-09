@@ -15,8 +15,8 @@ import {
   syncedFields,
   toCopy,
   type TwoWayMapping,
-} from "@calendarbridge/core";
-import type { TwoWayPreview } from "@calendarbridge/shared";
+} from "@traghetto/core";
+import type { TwoWayPreview } from "@traghetto/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
 import { destAdapter, sourceAdapter } from "./adapters";

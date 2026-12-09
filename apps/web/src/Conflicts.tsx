@@ -1,4 +1,4 @@
-import type { ConflictPage, ConflictSummary } from "@calendarbridge/shared";
+import type { ConflictPage, ConflictSummary } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { section, strings } from "./strings";

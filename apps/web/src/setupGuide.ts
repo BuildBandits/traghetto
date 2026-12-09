@@ -1,4 +1,4 @@
-import type { ProviderId } from "@calendarbridge/shared";
+import type { ProviderId } from "@traghetto/shared";
 import { language } from "./strings";
 
 // Step-by-step provider registration guides shown in the setup wizard (ADR 0005).
@@ -29,7 +29,7 @@ const en: Record<ProviderId, ProviderGuide> = {
   microsoft: {
     title: "Microsoft 365",
     intro:
-      "Register CalendarBridge as an application in Microsoft Entra ID. Use an account that is allowed to register applications: your work account if your organization permits it, or a separate free Microsoft Entra tenant.",
+      "Register Traghetto as an application in Microsoft Entra ID. Use an account that is allowed to register applications: your work account if your organization permits it, or a separate free Microsoft Entra tenant.",
     steps: [
       {
         text: "Open App registrations in the Microsoft Entra admin center and choose New registration.",
@@ -39,7 +39,7 @@ const en: Record<ProviderId, ProviderGuide> = {
         },
       },
       {
-        text: 'Name it "CalendarBridge". Under Supported account types, choose "Accounts in this organizational directory only" if you will only connect accounts from that directory (recommended for a work account), or "Accounts in any organizational directory and personal Microsoft accounts" otherwise.',
+        text: 'Name it "Traghetto". Under Supported account types, choose "Accounts in this organizational directory only" if you will only connect accounts from that directory (recommended for a work account), or "Accounts in any organizational directory and personal Microsoft accounts" otherwise.',
       },
       {
         text: 'Under Redirect URI select the platform "Web" and paste this address exactly:',
@@ -57,7 +57,7 @@ const en: Record<ProviderId, ProviderGuide> = {
     clientSecretLabel: "Client secret value",
     tenantLabel: "Directory (tenant) ID — only for single-tenant registrations",
     notes: [
-      "Your organization may require an administrator to approve CalendarBridge before you can connect a work account. If sign-in reports that admin approval is required, ask your IT department; CalendarBridge cannot bypass this.",
+      "Your organization may require an administrator to approve Traghetto before you can connect a work account. If sign-in reports that admin approval is required, ask your IT department; Traghetto cannot bypass this.",
     ],
   },
   google: {
@@ -80,7 +80,7 @@ const en: Record<ProviderId, ProviderGuide> = {
         },
       },
       {
-        text: 'Open Google Auth Platform and choose Get started. Enter "CalendarBridge" as the app name and your e-mail address, choose the audience "External", and finish.',
+        text: 'Open Google Auth Platform and choose Get started. Enter "Traghetto" as the app name and your e-mail address, choose the audience "External", and finish.',
         link: {
           label: "Google Auth Platform",
           href: "https://console.cloud.google.com/auth/overview",
@@ -109,7 +109,7 @@ const en: Record<ProviderId, ProviderGuide> = {
     clientSecretLabel: "Client secret",
     notes: [
       'Publishing matters: while the app is in "Testing", Google expires access after 7 days and synchronization stops.',
-      'Because your app is not verified by Google, the sign-in page shows "Google hasn\'t verified this app". This is expected for a personal installation: choose Advanced, then continue to CalendarBridge.',
+      'Because your app is not verified by Google, the sign-in page shows "Google hasn\'t verified this app". This is expected for a personal installation: choose Advanced, then continue to Traghetto.',
     ],
   },
 };
@@ -118,7 +118,7 @@ const it: Record<ProviderId, ProviderGuide> = {
   microsoft: {
     title: "Microsoft 365",
     intro:
-      "Registra CalendarBridge come applicazione in Microsoft Entra ID. Usa un account che può registrare applicazioni: il tuo account di lavoro se l'organizzazione lo consente, oppure un tenant Microsoft Entra gratuito separato.",
+      "Registra Traghetto come applicazione in Microsoft Entra ID. Usa un account che può registrare applicazioni: il tuo account di lavoro se l'organizzazione lo consente, oppure un tenant Microsoft Entra gratuito separato.",
     steps: [
       {
         text: "Apri «App registrations» nel Microsoft Entra admin center e scegli «New registration».",
@@ -128,7 +128,7 @@ const it: Record<ProviderId, ProviderGuide> = {
         },
       },
       {
-        text: "Chiamala «CalendarBridge». In «Supported account types» scegli «Accounts in this organizational directory only» se collegherai solo account di quella directory (consigliato per un account di lavoro), altrimenti «Accounts in any organizational directory and personal Microsoft accounts».",
+        text: "Chiamala «Traghetto». In «Supported account types» scegli «Accounts in this organizational directory only» se collegherai solo account di quella directory (consigliato per un account di lavoro), altrimenti «Accounts in any organizational directory and personal Microsoft accounts».",
       },
       {
         text: "In «Redirect URI» seleziona la piattaforma «Web» e incolla esattamente questo indirizzo:",
@@ -146,7 +146,7 @@ const it: Record<ProviderId, ProviderGuide> = {
     clientSecretLabel: "Valore del client secret",
     tenantLabel: "Directory (tenant) ID: solo per registrazioni single-tenant",
     notes: [
-      "La tua organizzazione può richiedere che un amministratore approvi CalendarBridge prima di poter collegare un account di lavoro. Se l'accesso segnala che serve l'approvazione di un amministratore, rivolgiti al tuo reparto IT: CalendarBridge non può aggirare questo controllo.",
+      "La tua organizzazione può richiedere che un amministratore approvi Traghetto prima di poter collegare un account di lavoro. Se l'accesso segnala che serve l'approvazione di un amministratore, rivolgiti al tuo reparto IT: Traghetto non può aggirare questo controllo.",
     ],
   },
   google: {
@@ -166,7 +166,7 @@ const it: Record<ProviderId, ProviderGuide> = {
         },
       },
       {
-        text: "Apri «Google Auth Platform» e scegli «Get started». Inserisci «CalendarBridge» come nome dell'app e il tuo indirizzo e-mail, scegli il pubblico «External» e completa.",
+        text: "Apri «Google Auth Platform» e scegli «Get started». Inserisci «Traghetto» come nome dell'app e il tuo indirizzo e-mail, scegli il pubblico «External» e completa.",
         link: {
           label: "Google Auth Platform",
           href: "https://console.cloud.google.com/auth/overview",
@@ -195,7 +195,7 @@ const it: Record<ProviderId, ProviderGuide> = {
     clientSecretLabel: "Client secret",
     notes: [
       "La pubblicazione è importante: finché l'app è in «Testing», Google fa scadere l'accesso dopo 7 giorni e la sincronizzazione si ferma.",
-      "Dato che la tua app non è verificata da Google, la pagina di accesso mostra «Google non ha verificato questa app». Per un'installazione personale è normale: scegli «Avanzate» e prosegui verso CalendarBridge.",
+      "Dato che la tua app non è verificata da Google, la pagina di accesso mostra «Google non ha verificato questa app». Per un'installazione personale è normale: scegli «Avanzate» e prosegui verso Traghetto.",
     ],
   },
 };

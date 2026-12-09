@@ -1,11 +1,11 @@
-import { randomToken, sha256Hex } from "@calendarbridge/security";
+import { randomToken, sha256Hex } from "@traghetto/security";
 import type {
   InvitationCreated,
   Me,
   PasskeyCreated,
   PeopleSummary,
   UserRole,
-} from "@calendarbridge/shared";
+} from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import { isOwner, requireOwner, requireRecentSignIn, requireUser, startSession } from "./auth";
@@ -217,7 +217,7 @@ export const invitationRoutes = new Hono<AppEnv>()
     }
     const { generateRegistrationOptions } = await webauthn();
     const options = await generateRegistrationOptions({
-      rpName: "CalendarBridge",
+      rpName: "Traghetto",
       rpID: rpId(c),
       userName: body.displayName,
       userID: new Uint8Array(new TextEncoder().encode(userId)),

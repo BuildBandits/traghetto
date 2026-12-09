@@ -1,6 +1,6 @@
-import { googleOAuth } from "@calendarbridge/provider-google";
-import { createSecretBox } from "@calendarbridge/security";
-import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@calendarbridge/shared";
+import { googleOAuth } from "@traghetto/provider-google";
+import { createSecretBox } from "@traghetto/security";
+import type { SyncJobMessage, SyncPreview, SyncProfileSummary } from "@traghetto/shared";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchDueProfiles, processSyncMessage } from "../src/sync/jobs";

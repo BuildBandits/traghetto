@@ -1,4 +1,4 @@
-import { base32Decode, totpCode, TOTP_STEP_SECONDS } from "@calendarbridge/security";
+import { base32Decode, totpCode, TOTP_STEP_SECONDS } from "@traghetto/security";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { login, PASSWORD, resetDb, testApp } from "./helpers";
@@ -14,7 +14,7 @@ async function enroll(app: ReturnType<typeof testApp>, now: () => number, cookie
   const setup = await app.request("/api/v1/auth/totp", { method: "POST", cookie });
   expect(setup.status).toBe(200);
   const { secret, uri } = (await setup.json()) as { secret: string; uri: string };
-  expect(uri).toMatch(/^otpauth:\/\/totp\/CalendarBridge:/);
+  expect(uri).toMatch(/^otpauth:\/\/totp\/Traghetto:/);
   const confirm = await app.request("/api/v1/auth/totp/confirm", {
     method: "POST",
     cookie,

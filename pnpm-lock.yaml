@@ -218,9 +218,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@calendarbridge/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0
@@ -230,6 +227,9 @@ importers:
       '@simplewebauthn/browser':
         specifier: 14.0.0
         version: 14.0.0
+      '@traghetto/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       qrcode-generator:
         specifier: 2.0.4
         version: 2.0.4
@@ -261,27 +261,27 @@ importers:
 
   apps/worker:
     dependencies:
-      '@calendarbridge/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@calendarbridge/database':
-        specifier: workspace:*
-        version: link:../../packages/database
-      '@calendarbridge/provider-google':
-        specifier: workspace:*
-        version: link:../../packages/provider-google
-      '@calendarbridge/provider-microsoft':
-        specifier: workspace:*
-        version: link:../../packages/provider-microsoft
-      '@calendarbridge/security':
-        specifier: workspace:*
-        version: link:../../packages/security
-      '@calendarbridge/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@simplewebauthn/server':
         specifier: 14.1.0
         version: 14.1.0
+      '@traghetto/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@traghetto/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@traghetto/provider-google':
+        specifier: workspace:*
+        version: link:../../packages/provider-google
+      '@traghetto/provider-microsoft':
+        specifier: workspace:*
+        version: link:../../packages/provider-microsoft
+      '@traghetto/security':
+        specifier: workspace:*
+        version: link:../../packages/security
+      '@traghetto/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       hono:
         specifier: 4.13.22
         version: 4.13.22
@@ -310,10 +310,10 @@ importers:
 
   packages/provider-google:
     dependencies:
-      '@calendarbridge/core':
+      '@traghetto/core':
         specifier: workspace:*
         version: link:../core
-      '@calendarbridge/security':
+      '@traghetto/security':
         specifier: workspace:*
         version: link:../security
     devDependencies:
@@ -323,10 +323,10 @@ importers:
 
   packages/provider-microsoft:
     dependencies:
-      '@calendarbridge/core':
+      '@traghetto/core':
         specifier: workspace:*
         version: link:../core
-      '@calendarbridge/security':
+      '@traghetto/security':
         specifier: workspace:*
         version: link:../security
     devDependencies:

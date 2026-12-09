@@ -1,4 +1,4 @@
-import { acquireJobLease, releaseJobLease } from "@calendarbridge/database";
+import { acquireJobLease, releaseJobLease } from "@traghetto/database";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 

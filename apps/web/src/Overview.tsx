@@ -1,4 +1,4 @@
-import type { ConnectionSummary, SyncProfileSummary, SyncRunSummary } from "@calendarbridge/shared";
+import type { ConnectionSummary, SyncProfileSummary, SyncRunSummary } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { type ProfileState, profileState, stateTone } from "./profileState";

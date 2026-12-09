@@ -16,8 +16,8 @@ import {
   ProviderError,
   providerErrorFromResponse,
   requestToken,
-} from "@calendarbridge/core";
-import { decodeJwtPayload, sha256Hex } from "@calendarbridge/security";
+} from "@traghetto/core";
+import { decodeJwtPayload, sha256Hex } from "@traghetto/security";
 import { ianaTimeZone, windowsTimeZone } from "./windowsZones";
 
 export { ianaTimeZone, windowsTimeZone } from "./windowsZones";
@@ -318,9 +318,10 @@ export async function getMicrosoftEvent(
 }
 
 /**
- * Named MAPI property (PS_PUBLIC_STRINGS) marking CalendarBridge copies with "<profile>:<source>".
+ * Named MAPI property (PS_PUBLIC_STRINGS) marking Traghetto copies with "<profile>:<source>".
  * Lets a retry find a copy whose mapping write was lost.
  */
+// "CalendarBridgeSource" is the old project name: existing copies carry it, never rename.
 const MARKER_PROPERTY = "String {00020329-0000-0000-C000-000000000046} Name CalendarBridgeSource";
 const MARKER_EXPAND = `singleValueExtendedProperties($filter=id eq '${MARKER_PROPERTY}')`;
 

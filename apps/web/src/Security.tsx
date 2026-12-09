@@ -4,7 +4,7 @@ import {
   type SessionSummary,
   type SignInMethods,
   type TotpEnrollment,
-} from "@calendarbridge/shared";
+} from "@traghetto/shared";
 import qrcode from "qrcode-generator";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";

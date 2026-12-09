@@ -1,6 +1,6 @@
 # Free plan analysis
 
-CalendarBridge targets the Cloudflare Workers Free plan for normal personal use. This is an
+Traghetto targets the Cloudflare Workers Free plan for normal personal use. This is an
 engineering requirement to measure, not a guarantee.
 
 Figures checked on 2026-11-25. Always confirm against the official pages:
@@ -13,7 +13,7 @@ Figures checked on 2026-11-25. Always confirm against the official pages:
 
 ## Relevant limits (Workers Free)
 
-| Resource                       | Limit                                                 | Consequence for CalendarBridge                                 |
+| Resource                       | Limit                                                 | Consequence for Traghetto                                      |
 | ------------------------------ | ----------------------------------------------------- | -------------------------------------------------------------- |
 | Requests                       | 100,000 / day                                         | Dashboard + API traffic only; static assets do not count       |
 | CPU time                       | 10 ms per request, per cron run, per queue invocation | JSON parsing of large provider pages must be sliced            |

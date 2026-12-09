@@ -1,5 +1,5 @@
 {
-  "name": "@calendarbridge/provider-google",
+  "name": "@traghetto/provider-google",
   "version": "0.6.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@calendarbridge/core": "workspace:*",
-    "@calendarbridge/security": "workspace:*"
+    "@traghetto/core": "workspace:*",
+    "@traghetto/security": "workspace:*"
   },
   "devDependencies": {
     "vitest": "5.1.1"

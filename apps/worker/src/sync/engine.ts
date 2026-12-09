@@ -10,8 +10,8 @@ import {
   type ProviderId,
   startKey,
   type SyncPlan,
-} from "@calendarbridge/core";
-import type { SyncJobMessage, SyncPreview } from "@calendarbridge/shared";
+} from "@traghetto/core";
+import type { SyncJobMessage, SyncPreview } from "@traghetto/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
 import { type DestAdapter, destAdapter, type SourceAdapter, sourceAdapter } from "./adapters";

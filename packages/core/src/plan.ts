@@ -1,7 +1,7 @@
 import { type CopyEvent, type CopyOptions, copyHash, type SkipReason, toCopy } from "./copy";
 import type { CalendarEvent, EventTime } from "./model";
 
-/** A stored link between a source event and the copy CalendarBridge created (ADR 0008). */
+/** A stored link between a source event and the copy Traghetto created (ADR 0008). */
 export interface MappingState {
   sourceEventId: string;
   destEventId: string;

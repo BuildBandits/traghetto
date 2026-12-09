@@ -1,8 +1,4 @@
-import {
-  ACTIVITY_RETENTION_DAYS,
-  type DataExport,
-  type UserSettings,
-} from "@calendarbridge/shared";
+import { ACTIVITY_RETENTION_DAYS, type DataExport, type UserSettings } from "@traghetto/shared";
 import { type FormEvent, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { icons } from "./icons";
@@ -145,7 +141,7 @@ function YourData() {
       );
       const a = document.createElement("a");
       a.href = url;
-      a.download = `calendarbridge-export-${data.exportedAt.slice(0, 10)}.json`;
+      a.download = `traghetto-export-${data.exportedAt.slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {

@@ -1,4 +1,4 @@
-import { type ProviderContext, ProviderError, type ProviderId } from "@calendarbridge/core";
+import { type ProviderContext, ProviderError, type ProviderId } from "@traghetto/core";
 import { getAccessToken } from "../connections";
 import type { Deps } from "../context";
 import { destAdapter, sourceAdapter } from "./adapters";

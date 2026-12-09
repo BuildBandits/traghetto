@@ -5,7 +5,7 @@ WORKDIR /src
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile \
- && pnpm --filter @calendarbridge/web build \
+ && pnpm --filter @traghetto/web build \
  && pnpm exec wrangler deploy --dry-run --env="" --outdir /out apps/worker/src/container.ts \
  && cp node_modules/.pnpm/@cloudflare+workerd-linux-*/node_modules/@cloudflare/workerd-linux-*/bin/workerd /out/workerd
 

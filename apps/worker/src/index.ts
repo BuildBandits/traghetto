@@ -1,4 +1,4 @@
-import type { SyncJobMessage } from "@calendarbridge/shared";
+import type { SyncJobMessage } from "@traghetto/shared";
 import { createApp } from "./app";
 import type { Deps } from "./context";
 import { dispatchDueProfiles, processSyncMessage } from "./sync/jobs";
