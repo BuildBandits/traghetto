@@ -1,6 +1,8 @@
 import type { QueueMessage, SyncJobMessage } from "@traghetto/shared";
 import { createApp } from "./app";
 import type { Deps } from "./context";
+import { MailError } from "./mail/sender";
+import { dispatchDueReports, processReportMessage } from "./report/jobs";
 import { dispatchDueProfiles, processSyncMessage } from "./sync/jobs";
 
 const deps: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now() };
@@ -12,7 +14,14 @@ const handler: ExportedHandler<Env, QueueMessage> = {
   // Central scheduler (ADR 0003): dispatches due profiles to the queue.
   async scheduled(_controller, env) {
     const dispatched = await dispatchDueProfiles(env, deps.now());
-    console.log(JSON.stringify({ event: "scheduler_tick", dispatched }));
+    let reports = 0;
+    try {
+      reports = await dispatchDueReports(env, deps.now());
+    } catch {
+      // Never details: they could contain addresses.
+      console.log(JSON.stringify({ event: "report_dispatch_failed" }));
+    }
+    console.log(JSON.stringify({ event: "scheduler_tick", dispatched, reports }));
   },
 
   // One bounded run per message (ADR 0008). Errors are recorded, then the message is acked.
@@ -20,7 +29,16 @@ const handler: ExportedHandler<Env, QueueMessage> = {
     for (const message of batch.messages) {
       const body = message.body;
       if ("kind" in body) {
-        // Wired in Task 8.
+        try {
+          await processReportMessage(env, deps, body);
+        } catch (err) {
+          // Only a temporary send failure is retried; anything else is acked below.
+          if (err instanceof MailError && err.kind === "temporary") {
+            message.retry();
+            continue;
+          }
+          console.log(JSON.stringify({ event: "report_job_failed" }));
+        }
       } else {
         await processSyncMessage(env, deps, body satisfies SyncJobMessage);
       }

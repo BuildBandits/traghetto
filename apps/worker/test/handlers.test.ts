@@ -6,11 +6,13 @@ import {
   getQueueResult,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { resetDb } from "./helpers";
+import { MailError, setMailTransportForTests } from "../src/mail/sender";
+import { login, resetDb, testApp } from "./helpers";
 
 beforeEach(resetDb);
+afterEach(() => setMailTransportForTests(null));
 
 describe("scheduled and queue handlers", () => {
   it("scheduler tick with no profiles dispatches nothing", async () => {
@@ -33,5 +35,68 @@ describe("scheduled and queue handlers", () => {
     await worker.queue!(batch, env, ctx);
     const result = await getQueueResult(batch, ctx);
     expect(result.explicitAcks).toEqual(["m1"]);
+  });
+
+  async function reportBatch(userId = "missing") {
+    const batch = createMessageBatch("traghetto-sync", [
+      {
+        id: "r1",
+        timestamp: new Date(),
+        attempts: 1,
+        body: { kind: "report" as const, userId, period: "2026-12-10" },
+      },
+    ]);
+    const ctx = createExecutionContext();
+    await worker.queue!(batch, env, ctx);
+    return getQueueResult(batch, ctx);
+  }
+
+  it("acks a report message that has nothing to send", async () => {
+    const result = await reportBatch();
+    expect(result.explicitAcks).toEqual(["r1"]);
+    expect(result.retryMessages).toEqual([]);
+  });
+
+  it("retries a report message after a temporary send failure", async () => {
+    const now = Date.now();
+    const app = testApp();
+    const cookie = await login(app);
+    await app.request("/api/v1/mail-channel", {
+      method: "PUT",
+      cookie,
+      json: {
+        kind: "smtp",
+        from: "report@contoso.com",
+        smtp: {
+          host: "smtp.example.com",
+          port: 465,
+          tls: "implicit",
+          user: "u",
+          password: "secret-value-1",
+        },
+      },
+    });
+    setMailTransportForTests(async () => {});
+    await app.request("/api/v1/mail-channel/test", {
+      method: "POST",
+      cookie,
+      json: { to: "admin@contoso.com" },
+    });
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO user_settings (user_id, time_zone, updated_at) SELECT id, 'Europe/Rome', ?1 FROM users",
+      ).bind(now),
+      env.DB.prepare(
+        `INSERT INTO email_reports (user_id, status, frequency, hour, language, address, calendars, created_at, updated_at)
+         SELECT id, 'active', 'daily', 7, 'en', 'alice@contoso.com', '[]', ?1, ?1 FROM users`,
+      ).bind(now),
+    ]);
+    const userId = (await env.DB.prepare("SELECT id FROM users").first<{ id: string }>())!.id;
+    setMailTransportForTests(async () => {
+      throw new MailError("temporary", "421 try later");
+    });
+    const result = await reportBatch(userId);
+    expect(result.retryMessages).toEqual([{ msgId: "r1" }]);
+    expect(result.explicitAcks).toEqual([]);
   });
 });
