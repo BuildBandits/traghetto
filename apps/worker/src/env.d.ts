@@ -8,6 +8,11 @@ declare global {
     interface Env extends TraghettoSecrets {}
   }
   interface TraghettoSecrets {
+    /**
+     * Optional Cloudflare Email Service binding (ADR 0014). Not in wrangler.jsonc: deploying it
+     * needs Email Routing and a verified address, so self-hosters with a domain add it.
+     */
+    EMAIL?: SendEmail;
     /** Root secret for encryption at rest (ADR 0007). Required. */
     ENCRYPTION_KEY?: string;
     /** Identifier stored with ciphertexts. Defaults to "k1". */

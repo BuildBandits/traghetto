@@ -54,7 +54,7 @@ export async function createPkcePair(): Promise<{ verifier: string; challenge: s
   return { verifier, challenge: await pkceChallenge(verifier) };
 }
 
-export type EncryptionPurpose = "oauth-token" | "oauth-client" | "mfa";
+export type EncryptionPurpose = "oauth-token" | "oauth-client" | "mfa" | "mail";
 
 export const MIN_ROOT_SECRET_LENGTH = 32;
 

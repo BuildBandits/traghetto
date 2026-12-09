@@ -17,6 +17,7 @@ import { mfaRoutes } from "./mfa";
 import { invitationRoutes, meRoutes, peopleRoutes } from "./users";
 import { passkeyRoutes } from "./passkeys";
 import { settingsRoutes } from "./settings";
+import { mailChannelRoutes } from "./mail/channel";
 import { dataRoutes } from "./data";
 import { setupRoutes } from "./setup";
 import { conflictRoutes, profileRoutes, syncRunRoutes } from "./sync/routes";
@@ -66,6 +67,7 @@ export function createApp(deps: Deps) {
   app.route("/v1/sync-runs", syncRunRoutes);
   app.route("/v1/conflicts", conflictRoutes);
   app.route("/v1/settings", settingsRoutes);
+  app.route("/v1/mail-channel", mailChannelRoutes);
   app.route("/v1/data", dataRoutes);
 
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));
