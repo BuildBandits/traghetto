@@ -1,11 +1,11 @@
 # ADR 0009: Bidirectional synchronization
 
-- Status: Accepted (owner decisions recorded 2026-11-25)
+- Status: Accepted
 - Date: 2026-11-25
 
 ## Context
 
-Spec section 14.6 requires two-way sync in 1.0, as one coordinated process with a shared baseline,
+Two-way sync is required for 1.0, as one coordinated process with a shared baseline,
 not two one-way jobs. The one-way engine (ADR 0008) already has: window scans, mappings,
 content hashes, idempotent creation, bounded runs and the bulk-delete guard.
 
@@ -15,7 +15,7 @@ New risks in two-way mode:
 - **Lossy fields**: privacy rules replace subjects with "Busy"; such a value must never flow back
   and overwrite the real subject.
 - **Meetings owned by someone else**: changing or deleting them can notify the organizer or
-  attendees (spec section 17).
+  attendees.
 - **Concurrent edits** on both sides between two runs.
 
 ## Decision
@@ -50,8 +50,8 @@ new source event; it is reported as an orphan copy.
   read-only as targets: changes coming from the other side are not applied and are reported.
   Their copies on the other side are still updated from them.
 
-**Conflicts.** Non-overlapping field changes are always merged. Default policy (owner decision,
-deviating from the spec's `manual` default): when the same field changed on both sides, the
+**Conflicts.** Non-overlapping field changes are always merged. Default policy
+(rather than `manual`, which would freeze every conflict until someone acts): when the same field changed on both sides, the
 **origin side wins**; delete-versus-edit is resolved in favour of the **edit** (no data loss).
 Every automatic resolution is recorded in `sync_conflicts` with both versions and the baseline
 (synchronized fields only) and shown as "resolved automatically". Per-profile alternatives:
@@ -67,7 +67,7 @@ one-way engine, with deterministic ids on Google and transactionId plus marker o
 **Budget.** A two-way run scans two windows (about twice the calls of a one-way run) and stays
 within the 40-call slice with continuations.
 
-## Owner decisions (2026-11-25)
+## Decisions (2026-11-25)
 
 1. One-way: the source is never touched; a copy deleted in the destination is recreated on the
    next run (amends ADR 0008). Two-way: deletions propagate both ways, with the exception above.

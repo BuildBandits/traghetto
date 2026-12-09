@@ -34,7 +34,7 @@ export interface TwoWayMapping {
 /** A side's event plus what the planner needs to know about it. */
 export interface SideEvent {
   event: CalendarEvent;
-  /** A meeting organized by someone else with attendees: never written to (spec section 17). */
+  /** A meeting organized by someone else with attendees: never written to. */
   protectedMeeting: boolean;
   /** Set when the event carries this profile's copy marker. */
   isCopy: boolean;
@@ -116,7 +116,7 @@ function changed(now: SyncedFields, base: SyncedFields, f: FieldName): boolean {
   return now[f] !== base[f];
 }
 
-/** Three-way merge of one pair. Origin wins same-field conflicts (owner decision, ADR 0009). */
+/** Three-way merge of one pair. Origin wins same-field conflicts (ADR 0009). */
 export function mergePair(
   mapping: TwoWayMapping,
   aNow: SideEvent,

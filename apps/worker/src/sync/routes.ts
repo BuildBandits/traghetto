@@ -335,7 +335,7 @@ export const profileRoutes = new Hono<AppEnv>()
     return c.json({ count: count ?? 0 });
   })
   // ?cleanup=1 removes the copies first, in the background (ADR 0012). Without it the copies
-  // stay (spec section 20); it also ends a removal still in progress, leaving what is left.
+  // stay; it also ends a removal still in progress, leaving what is left.
   .delete("/:id", async (c) => {
     const row = await ownedProfile(c, { removing: true });
     if (!row) return apiError(c, 404, "not_found", "Profile not found");

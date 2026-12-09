@@ -5,9 +5,9 @@
 
 ## Context
 
-Sign-in is a single `ADMIN_PASSWORD` (ADR 0006). The dashboard holds the keys to the owner's
+Sign-in is a single `ADMIN_PASSWORD` (ADR 0006). The dashboard holds the keys to the users'
 calendars (encrypted OAuth tokens), so one leaked or guessed password is too little protection.
-The owner asked for MFA and passwordless sign-in.
+MFA and passwordless sign-in are needed.
 
 ## Decision
 

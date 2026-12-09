@@ -38,7 +38,7 @@ export interface CopyOptions {
   timeZone?: string;
 }
 
-/** Conservative defaults for corporate-to-personal sync (spec section 16). */
+/** Conservative defaults for corporate-to-personal sync. */
 export const DEFAULT_COPY_OPTIONS: CopyOptions = {
   copyDescription: false,
   copyLocation: false,

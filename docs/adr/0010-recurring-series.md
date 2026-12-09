@@ -52,7 +52,7 @@ recurrence differently:
 ## Consequences
 
 - Fewer destination events and correct "series" editing in the destination.
-- The conversion table needs extensive fixtures (spec section 15), including DST transitions and
+- The conversion table needs extensive fixtures, including DST transitions and
   all-day series.
 - Unsupported patterns stay visible to the user instead of being corrupted.
 - The full list of supported and unsupported patterns: `docs/architecture/recurrence-compatibility.md`.

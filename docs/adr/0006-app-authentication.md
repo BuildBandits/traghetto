@@ -7,7 +7,7 @@
 
 The dashboard of a self-hosted installation is reachable on the public internet. It must be
 protected before any OAuth client is configured, so provider sign-in cannot be the first login.
-Application identity must stay separate from provider connections (spec section 10.1).
+Application identity must stay separate from provider connections.
 
 ## Decision
 

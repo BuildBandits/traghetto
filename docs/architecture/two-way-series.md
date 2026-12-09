@@ -95,7 +95,7 @@ Order inside a run: deletion decisions, series, single events, creations. Budget
        no cancellations are emitted for that pair at all: keys shifted by the write only update
        rows. A verified cancellation is propagated (delete the
        other side's instance). If the other side edited that occurrence since the baseline, the
-       cancellation still wins and the lost edit is logged in `sync_conflicts` (owner decision
+       cancellation still wins and the lost edit is logged in `sync_conflicts` (decided
        2026-11-30: a cancelled occurrence cannot be restored reliably, see Edge cases). A copy-side
        cancellation of a protected series is not propagated; the copy stays cancelled and a note
        is logged;

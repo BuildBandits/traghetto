@@ -34,7 +34,7 @@ async function destContext(env: Env, deps: Deps, profile: ProfileRow): Promise<P
 
 /**
  * Pairs each CalendarBridge copy with at most one pre-existing destination event that looks
- * identical (spec section 23). Read-only. Copies of other profiles are never candidates.
+ * identical. Read-only. Copies of other profiles are never candidates.
  */
 export async function scanDuplicates(
   env: Env,

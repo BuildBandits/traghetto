@@ -1,4 +1,4 @@
-/** Error categories exposed to users and logs (spec section 25). */
+/** Error categories exposed to users and logs. */
 export const ERROR_CATEGORIES = [
   "authentication_required",
   "authorization_denied",

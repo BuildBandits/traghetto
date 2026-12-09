@@ -349,7 +349,7 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
     const survivor = (aEv ?? bEv)!;
     const start = survivor.start.kind === "date" ? survivor.start.date : survivor.start.dateTime;
     if (!inWindow(start, window)) continue;
-    // Owner decisions: a meeting organized by someone else is never deleted; an edit beats a delete.
+    // ADR 0009: a meeting organized by someone else is never deleted; an edit beats a delete.
     if (survivor.protectedMeeting || changedSinceBaseline(m, survivorSide, survivor, options)) {
       decisions.push({
         kind: "recreate",
