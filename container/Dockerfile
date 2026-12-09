@@ -1,6 +1,6 @@
 # Optional container target (ADR 0013): the same Worker, run by workerd instead of Cloudflare.
 # Build from the repository root: docker build -f container/Dockerfile .
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /src
 RUN corepack enable
 COPY . .
@@ -9,7 +9,7 @@ RUN pnpm install --frozen-lockfile \
  && pnpm exec wrangler deploy --dry-run --env="" --outdir /out apps/worker/src/container.ts \
  && cp node_modules/.pnpm/@cloudflare+workerd-linux-*/node_modules/@cloudflare/workerd-linux-*/bin/workerd /out/workerd
 
-FROM node:22-slim
+FROM node:26-slim
 # workerd verifies the provider APIs' TLS certificates against the system store.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
