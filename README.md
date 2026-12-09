@@ -70,7 +70,7 @@ Features and improvements:
 - [x] Activity summary at a glance: runs, outcomes and changes over time, above the table
 - [x] Replace the authenticator app without removing it first
 - [x] Hide the sidebar title on desktop
-- [ ] Optional fully self-hosted deployment (container, home lab) besides Cloudflare
+- [x] Optional fully self-hosted deployment (container, home lab) besides Cloudflare (experimental)
 
 ## Local development
 

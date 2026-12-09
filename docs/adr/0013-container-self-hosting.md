@@ -1,6 +1,6 @@
 # ADR 0013: Optional self-hosting in a container (home lab)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-04
 
 ## Context
@@ -36,10 +36,10 @@ What the app needs from the platform today:
    control and stable, but a second runtime to test, and every new platform feature needs an
    adapter.
 
-## Decision (proposed)
+## Decision
 
-Option 1, `workerd` in a container. Option 3 stays the fallback if the experimental services
-fail the remaining spike steps.
+Option 1, `workerd` in a container. Option 3 stays the fallback if a later `workerd` release
+breaks the experimental services.
 
 - `workerd serve --experimental` reads a `wrangler.json` itself: `vars`, `d1_databases`,
   `queues`, `triggers` and `assets` are built in (D1, queues and cron are SQLite-backed Durable
@@ -60,19 +60,25 @@ fail the remaining spike steps.
   not change. The location in the sessions list stays empty (no `cf` object).
 - Backups: stop the container and copy the volume.
 
-## Spike (before Accepted)
+## Spike results
 
-Local results (2026-12-09, workerd 1.20261123.1 on Windows, the real Worker bundle):
+2026-12-09, workerd 1.20261123.1, the real Worker bundle: first on Windows, then the image built
+and run on a Linux Docker host behind Cloudflare Tunnel (HTTPS), with real Microsoft 365 and
+Google accounts.
 
-1. D1: all 18 migrations applied on an empty database; sign-in wrote and read sessions; data
-   and applied migrations survived a restart. Passed, except the queries a real sync runs.
-2. Queue: not tried yet; needs a sync profile with connected accounts (step 5).
-3. Cron: `scheduled()` ran on the 5-minute boundary without a manual trigger. Passed.
+1. D1: all 18 migrations applied on an empty database, once; sign-in, sessions, profiles,
+   mappings, runs and jobs written and read; data survived restarts and container recreation.
+   Passed.
+2. Queue: manual runs went through `SYNC_QUEUE.send` to `queue()`; six jobs, each succeeded at
+   the first attempt. Passed.
+3. Cron: `scheduled()` ran on every 5-minute boundary and dispatched a due profile. Passed.
 4. Assets: a SPA path answered `index.html`, `/api/*` reached the Worker. Passed.
-5. A full sync against Microsoft 365 and Google behind a reverse proxy with HTTPS: to do on a
-   Linux Docker host, which also covers the image build and steps 1 and 2.
+5. Full one-way sync (Microsoft 365 to Google): an event created, then moved, then deleted; a
+   recurring series copied as a series; no conflicts, no errors. The client IP arrived through
+   `CF-Connecting-IP`. Passed.
 
-If step 5 fails without a workaround, this ADR switches to option 3.
+A deletion made seconds before a run was seen one run later: the provider still listed the event,
+and the engine deletes only after a lookup confirms the source is gone. Same as on Cloudflare.
 
 ## Consequences
 

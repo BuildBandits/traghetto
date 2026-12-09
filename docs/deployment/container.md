@@ -6,7 +6,7 @@ same Worker in a container with `workerd`, the open-source Workers runtime. The 
 [ADR 0013](../adr/0013-container-self-hosting.md).
 
 **Status: experimental.** It relies on `workerd` features marked experimental (D1, Queues, Cron
-Triggers, static assets). Not yet validated with a full sync against real accounts.
+Triggers, static assets). Validated on 2026-12-09 with a full sync against real Microsoft 365 and Google accounts.
 
 ## What you need
 
@@ -52,6 +52,10 @@ calendar.example.com {
 	}
 }
 ```
+
+Cloudflare Tunnel works too: point a public hostname at `http://<docker-host>:8787` (publish
+the port on the host's LAN address instead of `127.0.0.1`). Cloudflare sets `CF-Connecting-IP`
+itself; allow only the tunnel host to reach the port (firewall).
 
 Then open `https://calendar.example.com`, sign in with `ADMIN_PASSWORD` and continue with the
 setup wizard as in [self-hosting.md](self-hosting.md), section 2. The redirect URIs shown by the
