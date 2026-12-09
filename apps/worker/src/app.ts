@@ -19,6 +19,7 @@ import { passkeyRoutes } from "./passkeys";
 import { settingsRoutes } from "./settings";
 import { mailChannelRoutes } from "./mail/channel";
 import { dataRoutes } from "./data";
+import { reportRoutes } from "./report/routes";
 import { setupRoutes } from "./setup";
 import { conflictRoutes, profileRoutes, syncRunRoutes } from "./sync/routes";
 
@@ -69,6 +70,7 @@ export function createApp(deps: Deps) {
   app.route("/v1/settings", settingsRoutes);
   app.route("/v1/mail-channel", mailChannelRoutes);
   app.route("/v1/data", dataRoutes);
+  app.route("/v1/report", reportRoutes);
 
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));
 

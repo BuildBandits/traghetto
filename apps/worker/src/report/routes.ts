@@ -1,0 +1,237 @@
+import type { ReportCalendar, ReportSettings } from "@traghetto/shared";
+import { sha256Hex } from "@traghetto/security";
+import { Hono } from "hono";
+import * as z from "zod/mini";
+import { requireUser } from "../auth";
+import { type AppEnv, apiError, parseBody } from "../context";
+import { mailSender, readChannel } from "../mail/channel";
+import { readSettings } from "../settings";
+
+const CODE_TTL_MS = 30 * 60_000;
+const MAX_ATTEMPTS = 5;
+const RESEND_GAP_MS = 60_000;
+export const MAX_REPORT_CALENDARS = 10;
+
+export interface ReportRow {
+  user_id: string;
+  status: "pending" | "active" | "suspended";
+  frequency: "daily" | "weekly";
+  weekday: number | null;
+  hour: number;
+  language: "en" | "it";
+  address: string;
+  confirm_code_hash: string | null;
+  confirm_expires_at: number | null;
+  confirm_attempts: number;
+  calendars: string;
+  last_sent_period: string | null;
+  last_report_at: number | null;
+  suspended_reason: string | null;
+  updated_at: number;
+}
+
+export async function readReport(env: Env, userId: string): Promise<ReportRow | null> {
+  return env.DB.prepare("SELECT * FROM email_reports WHERE user_id = ?")
+    .bind(userId)
+    .first<ReportRow>();
+}
+
+async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
+  const channelReady = (await readChannel(env))?.ready ?? false;
+  if (!row) {
+    return {
+      status: "off",
+      frequency: "daily",
+      weekday: null,
+      hour: 7,
+      language: "en",
+      address: null,
+      calendars: [],
+      suspendedReason: null,
+      channelReady,
+    };
+  }
+  return {
+    status: row.status,
+    frequency: row.frequency,
+    weekday: row.weekday,
+    hour: row.hour,
+    language: row.language,
+    address: row.address,
+    calendars: JSON.parse(row.calendars) as ReportCalendar[],
+    suspendedReason: row.suspended_reason,
+    channelReady,
+  };
+}
+
+const Body = z.object({
+  frequency: z.enum(["daily", "weekly"]),
+  weekday: z.nullable(z.number().check(z.int(), z.minimum(1), z.maximum(7))),
+  hour: z.number().check(z.int(), z.minimum(0), z.maximum(23)),
+  language: z.enum(["en", "it"]),
+  address: z
+    .string()
+    .check(z.trim(), z.maxLength(254), z.regex(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/)),
+  calendars: z
+    .array(
+      z.object({
+        connectionId: z.string().check(z.maxLength(64)),
+        calendarId: z.string().check(z.minLength(1), z.maxLength(512)),
+        name: z.string().check(z.maxLength(200)),
+      }),
+    )
+    .check(z.minLength(1), z.maxLength(MAX_REPORT_CALENDARS)),
+});
+
+function newCode(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
+  return String(n).padStart(6, "0");
+}
+
+async function sendCode(
+  env: Env,
+  now: number,
+  to: string,
+  language: "en" | "it",
+  code: string,
+): Promise<void> {
+  const sender = await mailSender(env, new Date(now), { requireReady: true });
+  if (!sender) throw new Error("No mail channel");
+  const text =
+    language === "it"
+      ? `Il tuo codice per attivare il report di Traghetto è ${code}. Scade tra 30 minuti.`
+      : `Your code to turn on the Traghetto report is ${code}. It expires in 30 minutes.`;
+  await sender.send({
+    to,
+    subject:
+      language === "it" ? "Traghetto: conferma l'indirizzo" : "Traghetto: confirm your address",
+    text,
+    html: `<p>${text}</p>`,
+  });
+}
+
+export const reportRoutes = new Hono<AppEnv>()
+  .use(requireUser)
+  .get("/", async (c) =>
+    c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId))),
+  )
+  .put("/", async (c) => {
+    const body = await parseBody(c, Body);
+    if (!body || (body.frequency === "weekly") !== (body.weekday !== null)) {
+      return apiError(c, 400, "invalid_request", "Invalid report settings");
+    }
+    if (!(await readChannel(c.env))?.ready)
+      return apiError(c, 409, "invalid_request", "No mail channel is ready");
+    if (!(await readSettings(c.env, c.var.userId)).timeZone)
+      return apiError(c, 409, "invalid_request", "Set a time zone first");
+    const ids = [...new Set(body.calendars.map((x) => x.connectionId))];
+    const { results } = await c.env.DB.prepare(
+      `SELECT id FROM connections WHERE user_id = ? AND id IN (${ids.map(() => "?").join(",")})`,
+    )
+      .bind(c.var.userId, ...ids)
+      .all<{ id: string }>();
+    if (results.length !== ids.length)
+      return apiError(c, 400, "invalid_request", "Unknown calendar");
+
+    const now = c.var.deps.now();
+    const current = await readReport(c.env, c.var.userId);
+    const addressChanged = current?.address.toLowerCase() !== body.address.toLowerCase();
+    const code = addressChanged ? newCode() : null;
+    const status = addressChanged
+      ? "pending"
+      : current!.status === "suspended"
+        ? "active"
+        : current!.status;
+    await c.env.DB.prepare(
+      `INSERT INTO email_reports (user_id, status, frequency, weekday, hour, language, address,
+         confirm_code_hash, confirm_expires_at, confirm_attempts, calendars, last_sent_period,
+         created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, NULL, ?11, ?11)
+       ON CONFLICT (user_id) DO UPDATE SET status = excluded.status, frequency = excluded.frequency,
+         weekday = excluded.weekday, hour = excluded.hour, language = excluded.language,
+         address = excluded.address, calendars = excluded.calendars,
+         suspended_reason = NULL, updated_at = excluded.updated_at,
+         confirm_code_hash = COALESCE(excluded.confirm_code_hash, email_reports.confirm_code_hash),
+         confirm_expires_at = COALESCE(excluded.confirm_expires_at, email_reports.confirm_expires_at),
+         confirm_attempts = CASE WHEN excluded.confirm_code_hash IS NULL THEN email_reports.confirm_attempts ELSE 0 END,
+         last_sent_period = CASE WHEN excluded.confirm_code_hash IS NULL THEN email_reports.last_sent_period ELSE NULL END`,
+    )
+      .bind(
+        c.var.userId,
+        status,
+        body.frequency,
+        body.weekday,
+        body.hour,
+        body.language,
+        body.address,
+        code ? await sha256Hex(code) : null,
+        code ? now + CODE_TTL_MS : null,
+        JSON.stringify(body.calendars),
+        now,
+      )
+      .run();
+    if (code) {
+      try {
+        await sendCode(c.env, now, body.address, body.language, code);
+      } catch {
+        return apiError(
+          c,
+          502,
+          "provider_unavailable",
+          "The confirmation e-mail could not be sent",
+        );
+      }
+    }
+    return c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId)));
+  })
+  .post("/confirm", async (c) => {
+    const body = await parseBody(c, z.object({ code: z.string().check(z.regex(/^\d{6}$/)) }));
+    const row = await readReport(c.env, c.var.userId);
+    if (!body || !row || row.status !== "pending" || !row.confirm_code_hash) {
+      return apiError(c, 400, "invalid_request", "Nothing to confirm");
+    }
+    const now = c.var.deps.now();
+    if (row.confirm_attempts >= MAX_ATTEMPTS || (row.confirm_expires_at ?? 0) < now) {
+      return apiError(c, 429, "rate_limited", "Code expired or too many attempts: send a new one");
+    }
+    // Count the attempt atomically before comparing (parallel guesses).
+    const counted = await c.env.DB.prepare(
+      "UPDATE email_reports SET confirm_attempts = confirm_attempts + 1 WHERE user_id = ? AND confirm_attempts < ?",
+    )
+      .bind(c.var.userId, MAX_ATTEMPTS)
+      .run();
+    if (counted.meta.changes === 0) return apiError(c, 429, "rate_limited", "Too many attempts");
+    if ((await sha256Hex(body.code)) !== row.confirm_code_hash) {
+      return apiError(c, 400, "invalid_request", "Wrong code");
+    }
+    await c.env.DB.prepare(
+      "UPDATE email_reports SET status = 'active', confirm_code_hash = NULL, confirm_expires_at = NULL, updated_at = ? WHERE user_id = ?",
+    )
+      .bind(now, c.var.userId)
+      .run();
+    return c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId)));
+  })
+  .post("/resend", async (c) => {
+    const row = await readReport(c.env, c.var.userId);
+    if (!row || row.status !== "pending")
+      return apiError(c, 400, "invalid_request", "Nothing to confirm");
+    const now = c.var.deps.now();
+    if (now - row.updated_at < RESEND_GAP_MS)
+      return apiError(c, 429, "rate_limited", "Wait a minute");
+    const code = newCode();
+    await c.env.DB.prepare(
+      "UPDATE email_reports SET confirm_code_hash = ?, confirm_expires_at = ?, confirm_attempts = 0, updated_at = ? WHERE user_id = ?",
+    )
+      .bind(await sha256Hex(code), now + CODE_TTL_MS, now, c.var.userId)
+      .run();
+    try {
+      await sendCode(c.env, now, row.address, row.language, code);
+    } catch {
+      return apiError(c, 502, "provider_unavailable", "The confirmation e-mail could not be sent");
+    }
+    return c.body(null, 204);
+  })
+  .delete("/", async (c) => {
+    await c.env.DB.prepare("DELETE FROM email_reports WHERE user_id = ?").bind(c.var.userId).run();
+    return c.body(null, 204);
+  });

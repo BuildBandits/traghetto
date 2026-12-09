@@ -349,6 +349,16 @@ export interface DataExport {
     access: string;
   }[];
   profiles: unknown[];
+  /** The e-mail report setup; never the confirmation code, attempts or expiry. */
+  emailReport: {
+    status: "pending" | "active" | "suspended";
+    frequency: ReportFrequency;
+    weekday: number | null;
+    hour: number;
+    language: "en" | "it";
+    address: string;
+    calendars: ReportCalendar[];
+  } | null;
 }
 
 /** A Traghetto copy and a pre-existing destination event that look identical. */

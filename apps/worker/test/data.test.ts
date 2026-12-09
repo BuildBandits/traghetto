@@ -57,6 +57,43 @@ describe("your data", () => {
     const body = JSON.parse(text);
     expect(body.connections).toHaveLength(2);
     expect(body.profiles[0]).toMatchObject({ name: "Work to family", options: { prefix: "" } });
+    expect(body.emailReport).toBeNull();
+  });
+
+  it("exports the e-mail report without the code, and deletes it", async () => {
+    const app = testApp(undefined, () => NOW);
+    const cookie = await login(app);
+    const userId = await seed(app, cookie);
+    await env.DB.prepare(
+      `INSERT INTO email_reports (user_id, status, frequency, weekday, hour, language, address,
+         confirm_code_hash, confirm_expires_at, confirm_attempts, calendars, created_at, updated_at)
+       VALUES (?, 'pending', 'daily', NULL, 7, 'en', 'alice@contoso.com', 'hash-value-1', ?, 2,
+         '[{"connectionId":"conn-g","calendarId":"primary","name":"Home"}]', ?, ?)`,
+    )
+      .bind(userId, NOW + 1000, NOW, NOW)
+      .run();
+    const text = await (await app.request("/api/v1/data/export", { cookie })).text();
+    expect(text).not.toContain("hash-value-1");
+    expect(text).not.toContain("confirm");
+    expect(JSON.parse(text).emailReport).toEqual({
+      status: "pending",
+      frequency: "daily",
+      weekday: null,
+      hour: 7,
+      language: "en",
+      address: "alice@contoso.com",
+      calendars: [{ connectionId: "conn-g", calendarId: "primary", name: "Home" }],
+    });
+    const del = await app.request("/api/v1/data/delete", {
+      method: "POST",
+      cookie,
+      json: { confirm: "DELETE" },
+    });
+    expect(del.status).toBe(204);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_reports").first<{
+      n: number;
+    }>();
+    expect(n!.n).toBe(0);
   });
 
   it("deletes connections, profiles and activity, revoking Google, after confirmation", async () => {

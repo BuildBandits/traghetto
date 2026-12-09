@@ -1,10 +1,11 @@
-import type { DataExport, ProviderId } from "@traghetto/shared";
+import type { DataExport, ProviderId, ReportCalendar } from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import pkg from "../package.json";
 import { requireRecentSignIn, requireUser } from "./auth";
 import { removeConnection } from "./connections";
 import { type AppEnv, apiError, parseBody } from "./context";
+import { readReport } from "./report/routes";
 import { readSettings } from "./settings";
 
 // Settings → Your data: export without secrets, and deletion of the user's synchronization data.
@@ -15,8 +16,9 @@ export const dataRoutes = new Hono<AppEnv>()
   .use(requireUser)
   .get("/export", async (c) => {
     const userId = c.var.userId;
-    const [settings, connections, profiles] = await Promise.all([
+    const [settings, report, connections, profiles] = await Promise.all([
       readSettings(c.env, userId),
+      readReport(c.env, userId),
       c.env.DB.prepare(
         "SELECT provider, email, display_name, access FROM connections WHERE user_id = ? ORDER BY created_at",
       )
@@ -51,6 +53,15 @@ export const dataRoutes = new Hono<AppEnv>()
         displayName: r.display_name,
         access: r.access,
       })),
+      emailReport: report && {
+        status: report.status,
+        frequency: report.frequency,
+        weekday: report.weekday,
+        hour: report.hour,
+        language: report.language,
+        address: report.address,
+        calendars: JSON.parse(report.calendars) as ReportCalendar[],
+      },
       profiles: profiles.results.map((p) => ({
         ...p,
         options: typeof p.options === "string" ? (JSON.parse(p.options) as unknown) : p.options,
@@ -77,9 +88,14 @@ export const dataRoutes = new Hono<AppEnv>()
       .all<{ id: string; provider: ProviderId }>();
     for (const conn of results) await removeConnection(c.env, c.var.deps, userId, conn);
     await c.env.DB.batch(
-      ["sync_profiles", "sync_runs", "sync_conflicts", "sync_jobs", "user_settings"].map((t) =>
-        c.env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId),
-      ),
+      [
+        "sync_profiles",
+        "sync_runs",
+        "sync_conflicts",
+        "sync_jobs",
+        "user_settings",
+        "email_reports",
+      ].map((t) => c.env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId)),
     );
     return c.body(null, 204);
   });
