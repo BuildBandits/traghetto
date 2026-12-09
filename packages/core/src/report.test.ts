@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dueReportPeriod, localParts, reportWindow, zonedMidnightUtc } from "./report";
+import type { CalendarEvent } from "./model";
+import {
+  composeReport,
+  dueReportPeriod,
+  localParts,
+  reportWindow,
+  zonedMidnightUtc,
+} from "./report";
 
 const ROME = "Europe/Rome";
 const at = (iso: string) => Date.parse(iso);
@@ -58,5 +65,111 @@ describe("reportWindow", () => {
   });
   it("covers seven days for weekly reports", () => {
     expect(reportWindow("weekly", "2026-12-14", ROME).days).toHaveLength(7);
+  });
+});
+
+const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
+  provider: "google",
+  calendarId: "cal",
+  id: Math.random().toString(36),
+  kind: "single",
+  subject: "Planning",
+  start: { kind: "dateTime", dateTime: "2026-12-10T09:00:00Z", timeZone: "UTC" },
+  end: { kind: "dateTime", dateTime: "2026-12-10T10:00:00Z", timeZone: "UTC" },
+  availability: "busy",
+  visibility: "default",
+  cancelled: false,
+  ...over,
+});
+
+const base = {
+  frequency: "daily" as const,
+  period: "2026-12-10",
+  timeZone: "Europe/Rome",
+  language: "en" as const,
+  appUrl: "https://calendar.contoso.com",
+  status: { profileIssues: [], unreadableCalendars: [], newConflicts: 0 },
+};
+
+describe("composeReport", () => {
+  it("groups by local day with time, title, place, link and calendar", () => {
+    const r = composeReport({
+      ...base,
+      events: [
+        {
+          calendarName: "Work",
+          event: ev({ location: "Room 4", onlineMeetingUrl: "https://meet.google.com/x" }),
+        },
+        {
+          calendarName: "Home",
+          event: ev({
+            subject: "Dentist",
+            start: { kind: "dateTime", dateTime: "2026-12-11T16:00:00Z", timeZone: "UTC" },
+            end: { kind: "dateTime", dateTime: "2026-12-11T17:00:00Z", timeZone: "UTC" },
+          }),
+        },
+      ],
+    });
+    expect(r.subject).toBe("Traghetto: your appointments for today and tomorrow");
+    expect(r.text).toContain("10:00–11:00  Planning · Room 4 · Work");
+    expect(r.text).toContain("https://meet.google.com/x");
+    expect(r.text.indexOf("Planning")).toBeLessThan(r.text.indexOf("Dentist"));
+    expect(r.html).toContain("Room 4");
+  });
+  it("drops copies, cancelled events, and hides private ones", () => {
+    const r = composeReport({
+      ...base,
+      events: [
+        { calendarName: "Work", event: ev({ subject: "Copy", copyOf: "p1" }) },
+        { calendarName: "Work", event: ev({ subject: "Gone", cancelled: true }) },
+        { calendarName: "Work", event: ev({ subject: "Secret", visibility: "private" }) },
+      ],
+    });
+    expect(r.text).not.toContain("Copy");
+    expect(r.text).not.toContain("Gone");
+    expect(r.text).not.toContain("Secret");
+    expect(r.text).toContain("Busy");
+  });
+  it("shows all-day events first and an empty agenda explicitly", () => {
+    const allDay = composeReport({
+      ...base,
+      events: [
+        { calendarName: "Work", event: ev({ subject: "Late" }) },
+        {
+          calendarName: "Home",
+          event: ev({
+            subject: "Holiday",
+            start: { kind: "date", date: "2026-12-10" },
+            end: { kind: "date", date: "2026-12-11" },
+          }),
+        },
+      ],
+    });
+    expect(allDay.text.indexOf("All day  Holiday")).toBeLessThan(allDay.text.indexOf("Late"));
+    expect(composeReport({ ...base, events: [] }).text).toContain("No appointments");
+  });
+  it("reports sync issues and escapes HTML", () => {
+    const r = composeReport({
+      ...base,
+      language: "it",
+      events: [{ calendarName: "Lavoro", event: ev({ subject: "<b>Riunione</b>" }) }],
+      status: {
+        profileIssues: [{ name: "Work to Home", reason: "reauth_required" }],
+        unreadableCalendars: ["Shared"],
+        newConflicts: 2,
+      },
+    });
+    expect(r.subject).toBe("Traghetto: i tuoi appuntamenti di oggi e domani");
+    expect(r.text).toContain("Work to Home");
+    expect(r.text).toContain("Shared");
+    expect(r.text).toContain("2");
+    expect(r.html).toContain("&lt;b&gt;Riunione&lt;/b&gt;");
+    expect(r.html).not.toContain("<b>Riunione</b>");
+  });
+  it("omits the app link when appUrl is empty", () => {
+    const r = composeReport({ ...base, appUrl: "", events: [] });
+    expect(r.text).not.toContain("Open Traghetto");
+    expect(r.html).not.toContain("Open Traghetto");
+    expect(r.html).not.toContain("<a ");
   });
 });
