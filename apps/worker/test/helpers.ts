@@ -57,6 +57,7 @@ export async function resetDb() {
       "auth_passkeys",
       "auth_recovery_codes",
       "auth_totp",
+      "email_reports",
       "user_settings",
       "sync_conflicts",
       "sync_runs",

@@ -278,6 +278,56 @@ export interface SyncJobMessage {
   trigger: "schedule" | "manual" | "continuation";
 }
 
+export type ReportFrequency = "daily" | "weekly";
+
+/** One calendar included in the e-mail report. */
+export interface ReportCalendar {
+  connectionId: string;
+  calendarId: string;
+  name: string;
+}
+
+/** GET /api/v1/report. `status` "off" when the user has no report row. */
+export interface ReportSettings {
+  status: "off" | "pending" | "active" | "suspended";
+  frequency: ReportFrequency;
+  /** ISO weekday 1–7, weekly only. */
+  weekday: number | null;
+  hour: number;
+  language: "en" | "it";
+  address: string | null;
+  calendars: ReportCalendar[];
+  suspendedReason: string | null;
+  /** False until the owner configured and tested a send channel. */
+  channelReady: boolean;
+}
+
+/** GET /api/v1/mail-channel (owner). The SMTP password is never returned. */
+export interface MailChannelStatus {
+  /** True when the Worker has the optional `send_email` binding named EMAIL. */
+  cloudflareAvailable: boolean;
+  kind: "cloudflare" | "smtp" | null;
+  from: string | null;
+  ready: boolean;
+  smtp: {
+    host: string;
+    port: number;
+    tls: "implicit" | "starttls";
+    user: string;
+    passwordSet: boolean;
+  } | null;
+}
+
+export interface ReportJobMessage {
+  kind: "report";
+  userId: string;
+  /** Local date (YYYY-MM-DD) of the period being sent. */
+  period: string;
+}
+
+/** Everything the queue carries. Sync messages have no `kind` (older messages in flight). */
+export type QueueMessage = SyncJobMessage | ReportJobMessage;
+
 export const ACTIVITY_RETENTION_DAYS = [7, 30, 90] as const;
 
 export interface UserSettings {

@@ -1,4 +1,4 @@
-import type { SyncJobMessage } from "@traghetto/shared";
+import type { QueueMessage, SyncJobMessage } from "@traghetto/shared";
 import { createApp } from "./app";
 import type { Deps } from "./context";
 import { dispatchDueProfiles, processSyncMessage } from "./sync/jobs";
@@ -6,7 +6,7 @@ import { dispatchDueProfiles, processSyncMessage } from "./sync/jobs";
 const deps: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now() };
 const app = createApp(deps);
 
-const handler: ExportedHandler<Env, SyncJobMessage> = {
+const handler: ExportedHandler<Env, QueueMessage> = {
   fetch: app.fetch,
 
   // Central scheduler (ADR 0003): dispatches due profiles to the queue.
@@ -18,7 +18,12 @@ const handler: ExportedHandler<Env, SyncJobMessage> = {
   // One bounded run per message (ADR 0008). Errors are recorded, then the message is acked.
   async queue(batch, env) {
     for (const message of batch.messages) {
-      await processSyncMessage(env, deps, message.body);
+      const body = message.body;
+      if ("kind" in body) {
+        // Wired in Task 8.
+      } else {
+        await processSyncMessage(env, deps, body satisfies SyncJobMessage);
+      }
       message.ack();
     }
   },
