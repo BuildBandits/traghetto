@@ -48,6 +48,14 @@ These were the estimates; measured numbers follow below (0.9.0).
 6. Log retention is configurable and enforced by the scheduler.
 7. When a daily budget nears its limit, defer work and lengthen intervals; never switch to paid.
 
+## E-mail report cost
+
+- One indexed D1 query per scheduler tick to find due reports.
+- Per report: one queue message, at most 10 calendars with up to 5 list calls each, and one
+  send. A report stops at 40 provider calls (the 50 subrequest limit leaves room for the send
+  and D1) and lists calendars it could not read as not included.
+- Cloudflare Email Service on the Free plan delivers only to verified addresses.
+
 ## Measurements (0.3.1, one user, two profiles, ~30 events each)
 
 | Invocation                         | CPU    |

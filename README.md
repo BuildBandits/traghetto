@@ -3,10 +3,11 @@
 Open-source, cloud-native calendar synchronization between Microsoft 365 and Google Calendar,
 running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on PC.
 
-> **Status: pre-1.0 (0.6.0).**
+> **Status: pre-1.0 (0.7.0).**
 > One-way and two-way synchronization between Microsoft 365 and Google Calendar, with real
 > recurring series, preview before anything is written, privacy options, passkeys and
-> invitations for family members. Milestone 0.9.0 (hardening, validation, docs) is in progress.
+> invitations for family members, an experimental container target and an optional periodic
+> e-mail report of your upcoming appointments. Milestone 0.9.0 (hardening, validation, docs) is in progress.
 
 ## Goals
 
@@ -25,11 +26,12 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 
 ### Self-hosting
 
-<!-- Enable when the repository is public:
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/BuildBandits/traghetto)
--->
 
-1. Deploy to your Cloudflare account (Deploy to Cloudflare button once the repository is public,
+The Deploy to Cloudflare button is new and has had little testing; `pnpm run deploy` from a clone
+always works.
+
+1. Deploy to your Cloudflare account (Deploy to Cloudflare button above,
    or `pnpm run deploy` from a clone). You provide two secrets: `ENCRYPTION_KEY` and
    `ADMIN_PASSWORD`.
 2. Sign in and open **Accounts**. The setup wizard guides you through registering your own
@@ -56,7 +58,7 @@ Milestone 0.9.0 (hardening, validation, docs):
 - [x] Recurrence compatibility between providers
 - [x] OAuth app publishing readiness (Google `workers.dev` redirect URIs)
 - [x] Connecting real accounts on a fresh install
-- [ ] Deploy to Cloudflare button (needs the public repository)
+- [x] Deploy to Cloudflare button (the repository is public)
 
 Features and improvements:
 
@@ -64,13 +66,15 @@ Features and improvements:
 - [x] Open a profile from the overview straight into edit mode
 - [ ] Same-provider profiles: Microsoft 365 to Microsoft 365, Google to Google
 - [x] Option to clean up the calendars when deleting a profile, behind a confirmation
-- [ ] Periodic e-mail report of upcoming appointments across connected calendars
+- [x] Periodic e-mail report of upcoming appointments across connected calendars
 - [x] Pagination for Activity
 - [x] Pagination for Conflicts
 - [x] Activity summary at a glance: runs, outcomes and changes over time, above the table
 - [x] Replace the authenticator app without removing it first
 - [x] Hide the sidebar title on desktop
 - [x] Optional fully self-hosted deployment (container, home lab) besides Cloudflare (experimental)
+- [ ] Signed-out home page for personal instances, not indexed by search engines (#6)
+- [ ] Product site with user and self-hosting docs (traghetto.buildbandits.com)
 
 ## Local development
 
@@ -119,6 +123,8 @@ docs/              Architecture notes and ADRs
 - [Architecture overview](docs/architecture/overview.md)
 - [Free plan analysis](docs/architecture/free-tier.md)
 - [Self-hosting guide](docs/deployment/self-hosting.md)
+- [E-mail report setup](docs/deployment/self-hosting.md#e-mail-report-optional)
+- [Container guide (experimental)](docs/deployment/container.md)
 - [Architecture decision records](docs/adr/)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) ·
   [Governance](GOVERNANCE.md) · [Maintainers](MAINTAINERS.md) · [Trademark](TRADEMARK.md) ·

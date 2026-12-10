@@ -98,3 +98,6 @@ The volume name depends on the Compose project name (`docker volume ls`). Restor
 - Cloudflare Free plan limits do not apply; the per-run budget stays, to protect the provider
   APIs.
 - One instance only.
+- The e-mail report works with an SMTP server only: there is no Cloudflare Email Service binding
+  in the container. Set it up as described in the
+  [self-hosting guide](self-hosting.md#e-mail-report-optional).

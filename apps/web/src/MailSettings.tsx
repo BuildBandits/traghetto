@@ -6,6 +6,8 @@ import { section } from "./strings";
 import { Button, Card, ErrorText, inputClass } from "./ui";
 
 const t = section("mailPage");
+const GUIDE_URL =
+  "https://github.com/BuildBandits/traghetto/blob/main/docs/deployment/self-hosting.md#e-mail-report-optional";
 
 /** The server's message where it tells the user what to do; the generic one otherwise. */
 export function errorText(err: unknown): string {
@@ -127,7 +129,15 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
           </div>
           {!status.cloudflareAvailable && (
             <p id="mail-cf-missing" className="mt-1 text-xs text-muted">
-              {t.cloudflareMissing}
+              {t.cloudflareMissing}{" "}
+              <a
+                href={GUIDE_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-brand underline"
+              >
+                {t.guideLink}
+              </a>
             </p>
           )}
         </fieldset>

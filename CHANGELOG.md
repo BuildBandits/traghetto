@@ -6,6 +6,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- Periodic e-mail report: daily or weekly, your upcoming appointments from the calendars you
+  choose and the sync status; sent with Cloudflare Email Service or any SMTP server (ADR 0014,
+  migration 0019).
 - Activity: pointing at (or tapping) a day in the runs-per-day chart shows its numbers: runs,
   succeeded, failed and changes written.
 - The time zone reminder offers the browser's zone in one click (for example "Use

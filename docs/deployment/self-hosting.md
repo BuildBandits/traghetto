@@ -8,7 +8,7 @@ app with Microsoft and Google. Plan for about 10 minutes per provider, once.
 
 ## 1. Deploy the Worker
 
-**Option A: Deploy to Cloudflare button** (available once the repository is public).
+**Option A: Deploy to Cloudflare button**.
 The flow creates the Worker, the D1 database and the queue in your account and asks for two
 secrets:
 
@@ -189,6 +189,47 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
 | `PUBLIC_URL`                                     | secret  | Canonical URL (e.g. a custom domain); used for redirect URIs and CSRF checks |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | secrets | Provide the Microsoft app registration instead of using the wizard           |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | secrets | Provide the Google OAuth client instead of using the wizard                  |
+
+## E-mail report (optional)
+
+Each user can get a daily or weekly e-mail with their upcoming appointments and the sync
+status (Settings, E-mail report). The owner first sets how Traghetto sends mail (Settings,
+E-mail sending). Choose one of the two ways below. Without either, the report stays unavailable.
+
+### Cloudflare Email Service
+
+1. In the Cloudflare dashboard open Compute, Email Service, Email Sending, and onboard a domain
+   that uses Cloudflare DNS (Cloudflare adds the DNS records; allow up to 24 hours, usually
+   minutes). See [Email Service](https://developers.cloudflare.com/email-service/).
+2. On the Workers Free plan Cloudflare delivers only to verified destination addresses: add and
+   verify each recipient address in your account first.
+3. Add the binding to your `wrangler.jsonc` (it is not in the default one) and deploy:
+
+   ```jsonc
+   "send_email": [{ "name": "EMAIL", "remote": true }]
+   ```
+
+4. In Traghetto open Settings, E-mail sending, choose Cloudflare Email Service, enter a sender
+   such as `report@<your domain>` and send a test.
+
+### SMTP
+
+Open Settings, E-mail sending, choose SMTP server and fill in server, port, security, user,
+password and sender. Use port 465 (TLS) or 587 (STARTTLS); port 25 does not work on Cloudflare
+and is refused. Example with [Resend](https://resend.com/docs/send-with-smtp): server
+`smtp.resend.com`, port 465 with TLS, user `resend`, password = your API key, sender on a
+domain you verified in Resend.
+
+Send a test message after saving. If sending later fails with an authentication or
+configuration error, the channel is marked not ready and no report is sent until you send a new
+test.
+
+### What a report contains
+
+Upcoming events from up to 10 calendars the user chose (times, titles, places, meeting links;
+private and confidential events show as Busy; copies made by Traghetto are left out), and the
+sync status. The address is confirmed with a 6-digit code. See
+[ADR 0014](../adr/0014-email-report.md).
 
 ## Hardening
 

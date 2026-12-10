@@ -69,6 +69,17 @@ export function PrivacyPolicy() {
           your sessions. They are kept only while the session is active.
         </li>
       </ul>
+      <h2>E-mail report (optional)</h2>
+      <p>
+        If you turn on the periodic e-mail report, Traghetto reads your upcoming events from the
+        calendars you chose and sends you a message with their times, titles, places and meeting
+        links, plus the synchronization status. Private and confidential events appear only as Busy.
+        The message goes from this installation to the sending service its operator configured
+        (Cloudflare Email Service or an SMTP server), which delivers it to the address you
+        confirmed. Mail providers on the way can see the content. The report is off until you turn
+        it on and confirm the address; turn it off in the report settings at any time, and no
+        further message is sent.
+      </p>
       <h2>Where it is stored</h2>
       <p>
         In the operator&apos;s own Cloudflare account (Workers and D1). Data is not sold, shared
