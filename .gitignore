@@ -174,3 +174,6 @@ dist-worker/
 
 # Temporary config written by scripts/deploy.mjs --no-workers-dev
 .wrangler.deploy.jsonc
+
+# Product site screenshots (scripts/screenshots)
+scripts/screenshots/out/
