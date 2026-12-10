@@ -2,8 +2,9 @@
 // Deploys Traghetto: build, apply D1 migrations, then deploy the Worker.
 // Migrations run first so new code never meets an old schema. On the very first deploy the D1
 // database does not exist yet (wrangler deploy provisions it), so deploy first and migrate after.
-// `pnpm run deploy --no-workers-dev` turns the workers.dev address off for this deploy only,
-// through a temporary copy of wrangler.jsonc, leaving the shared default untouched.
+// Deploy-only options, applied through a temporary copy of wrangler.jsonc so the shared default
+// stays untouched: `--no-workers-dev` turns the workers.dev address off; `--with-email` adds the
+// optional EMAIL binding (Cloudflare Email Service) for the e-mail report.
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
@@ -29,12 +30,16 @@ if (!run("pnpm build").ok) fail("build");
 
 let deployCmd = "pnpm exec wrangler deploy";
 const tempConfig = ".wrangler.deploy.jsonc";
-if (process.argv.includes("--no-workers-dev")) {
+const extra = [
+  process.argv.includes("--no-workers-dev") && '"workers_dev": false,',
+  process.argv.includes("--with-email") && '"send_email": [{ "name": "EMAIL", "remote": true }],',
+].filter(Boolean);
+if (extra.length) {
   const config = readFileSync("wrangler.jsonc", "utf8").replace(
     /^\{/m,
-    '{\n  "workers_dev": false,',
+    `{\n  ${extra.join("\n  ")}`,
   );
-  if (!config.includes('"workers_dev": false')) fail("--no-workers-dev (no top-level { found)");
+  if (!config.includes(extra[0])) fail("deploy options (no top-level { found)");
   writeFileSync(tempConfig, config);
   process.on("exit", () => rmSync(tempConfig, { force: true }));
   deployCmd += ` --config ${tempConfig}`;

@@ -210,6 +210,9 @@ E-mail sending). Choose one of the two ways below. Without either, the report st
    "send_email": [{ "name": "EMAIL", "remote": true }]
    ```
 
+   Or keep `wrangler.jsonc` as it is and deploy with `pnpm run deploy --with-email`, every time:
+   a plain deploy removes the binding again.
+
 4. In Traghetto open Settings, E-mail sending, choose Cloudflare Email Service, enter a sender
    such as `report@<your domain>` and send a test.
 
