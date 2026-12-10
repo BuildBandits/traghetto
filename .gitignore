@@ -171,3 +171,6 @@ test-results/
 # Wrangler dry-run output
 dist-worker/
 .data/
+
+# Temporary config written by scripts/deploy.mjs --no-workers-dev
+.wrangler.deploy.jsonc

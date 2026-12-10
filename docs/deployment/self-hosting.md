@@ -177,7 +177,8 @@ npx wrangler secret put PUBLIC_URL     # enter https://calendar.example.com
   on every deploy.
 - With `PUBLIC_URL` set, sign-in and changes only work on that hostname. The `workers.dev`
   address still serves the page but refuses sign-in (Origin check). To turn that address off,
-  add `"workers_dev": false` to `wrangler.jsonc` and deploy again.
+  deploy with `pnpm run deploy --no-workers-dev` (every time: a plain deploy turns it back on),
+  or add `"workers_dev": false` to `wrangler.jsonc`.
 - Use a hostname with no existing DNS record. Attaching the zone apex replaces whatever it
   currently serves.
 - Register the new redirect URIs (shown in the wizard) in both provider consoles.
