@@ -28,9 +28,9 @@ export function fromSmtpError(err: SmtpError): MailError {
   if (err.code === 0 && err.kind === "local") return new MailError("config", err.message);
   if (err.code === 0 || (err.code >= 400 && err.code < 500))
     return new MailError("temporary", err.message);
-  if (err.stage === "rcpt") return new MailError("rejected", err.message);
   if (err.code === 535 || err.code === 534 || err.code === 530)
     return new MailError("auth", err.message);
+  if (err.stage === "rcpt") return new MailError("rejected", err.message);
   if (err.code === 550 || err.code === 551 || err.code === 553 || err.code === 554)
     return new MailError("rejected", err.message);
   return new MailError("config", err.message);
