@@ -92,6 +92,29 @@ describe("report jobs", () => {
     expect(row?.last_sent_period).toBe("2026-12-10");
   });
 
+  it("does not dispatch for a revoked (soft-deleted) user", async () => {
+    await env.DB.prepare("UPDATE users SET deleted_at = ? WHERE id = ?").bind(NOW, userId).run();
+    expect(await dispatchDueReports(env, NOW)).toBe(0);
+  });
+
+  it("does not count conflicts from before activation in the first report", async () => {
+    await env.DB.prepare(
+      `INSERT INTO sync_profiles (id, user_id, name, a_connection_id, a_calendar_id, a_calendar_name,
+         b_connection_id, b_calendar_id, b_calendar_name, options, created_at, updated_at)
+       VALUES ('p2', ?1, 'Side', 'c1', 'a', 'A', 'c1', 'b', 'B', '{}', ?2, ?2)`,
+    )
+      .bind(userId, NOW)
+      .run();
+    await env.DB.prepare(
+      `INSERT INTO sync_conflicts (id, profile_id, user_id, a_event_id, b_event_id, origin, field, resolution, created_at)
+       VALUES ('old', 'p2', ?, 'a', 'b', 'a', 'title', 'pending', ?)`,
+    )
+      .bind(userId, NOW - 10_000_000)
+      .run();
+    await run(EMPTY);
+    expect(sent[0]!.text).not.toMatch(/new conflict/i);
+  });
+
   it("reads the calendars, drops copies and sends one e-mail", async () => {
     await run({
       [`${GOOGLE}calendar/v3/calendars/primary/events`]: () =>

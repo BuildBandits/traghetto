@@ -142,6 +142,15 @@ describe("sendSmtp", () => {
     const e2 = await sendSmtp(config, mail, () => other.socket, new Date(0)).catch((e) => e);
     expect((e2 as SmtpError).stage).toBeUndefined();
   });
+  it("marks a refused MAIL FROM with the mail stage", async () => {
+    const { socket } = fakeServer({
+      EHLO: "250 AUTH PLAIN",
+      AUTH: "235 ok",
+      MAIL: "550 no sender",
+    });
+    const err = await sendSmtp(config, mail, () => socket, new Date(0)).catch((e) => e);
+    expect(err).toMatchObject({ code: 550, stage: "mail" });
+  });
   it("upgrades with STARTTLS on port 587", async () => {
     const { socket, received } = fakeServer({
       EHLO: "250-smtp.example.com\r\n250 STARTTLS",

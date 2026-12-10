@@ -30,7 +30,11 @@ export function addDays(date: string, n: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** UTC instant of local midnight of `date` in `timeZone`. */
+/**
+ * UTC instant of local midnight of `date` in `timeZone`.
+ * shortcut: assumes local midnight exists; zones whose DST change skips 00:00 can be off by the
+ * jump, upgrade if users in such zones report wrong windows.
+ */
 export function zonedMidnightUtc(date: string, timeZone: string): string {
   const guess = Date.parse(`${date}T00:00:00Z`);
   // Offset of the zone at an instant (local wall clock minus UTC), minutes included for zones
@@ -140,6 +144,8 @@ interface Line {
   calendar: string;
 }
 
+// shortcut: timed events are shown on their start day only; events that started before the window
+// or span midnight are not shown on later days, upgrade if users ask.
 export function composeReport(input: {
   frequency: "daily" | "weekly";
   period: string;

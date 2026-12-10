@@ -27,7 +27,8 @@ export async function dispatchDueReports(env: Env, now: number): Promise<number>
   const { results } = await env.DB.prepare(
     `SELECT r.user_id, r.frequency, r.weekday, r.hour, r.last_sent_period, s.time_zone
        FROM email_reports r JOIN user_settings s ON s.user_id = r.user_id
-      WHERE r.status = 'active' AND s.time_zone IS NOT NULL`,
+            JOIN users u ON u.id = r.user_id
+      WHERE r.status = 'active' AND s.time_zone IS NOT NULL AND u.deleted_at IS NULL`,
   ).all<
     Pick<ReportRow, "user_id" | "frequency" | "weekday" | "hour" | "last_sent_period"> & {
       time_zone: string;
@@ -148,7 +149,7 @@ export async function processReportMessage(
   const conflicts = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM sync_conflicts WHERE user_id = ? AND created_at > ?",
   )
-    .bind(msg.userId, row.last_report_at ?? 0)
+    .bind(msg.userId, row.last_report_at ?? row.updated_at)
     .first<{ n: number }>();
 
   const mail = composeReport({

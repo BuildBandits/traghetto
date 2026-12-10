@@ -525,6 +525,7 @@ export const it: Strings = {
     codeSent: "Nuovo codice inviato.",
     codeNotSent: "Non è stato possibile inviare il codice. Puoi chiederne uno nuovo tra un minuto.",
     active: "Attivo.",
+    unavailable: "(non disponibile)",
     suspended: "In pausa: l'indirizzo ha rifiutato l'e-mail. Controllalo e salva di nuovo.",
   },
   conflictsPage: {

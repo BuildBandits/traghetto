@@ -298,6 +298,12 @@ describe("error classes", () => {
     expect(fromSmtpError(new SmtpError(552, "size")).kind).toBe("config");
   });
 
+  it("maps a 5xx at MAIL FROM to config (sender problem, not the recipient)", () => {
+    for (const code of [550, 553, 554])
+      expect(fromSmtpError(new SmtpError(code, "sender", undefined, "mail")).kind).toBe("config");
+    expect(fromSmtpError(new SmtpError(535, "auth", undefined, "mail")).kind).toBe("auth");
+  });
+
   it("maps Cloudflare errors", async () => {
     const kindOf = async (err: unknown) => {
       const sender = cloudflareSender(

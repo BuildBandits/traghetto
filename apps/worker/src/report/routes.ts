@@ -247,6 +247,10 @@ export const reportRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
   .delete("/", async (c) => {
+    // Deleting and re-creating must not dodge the 1-per-minute limit on confirmation mails.
+    const row = await readReport(c.env, c.var.userId);
+    if (row?.status === "pending" && c.var.deps.now() - codeSentAt(row) < RESEND_GAP_MS)
+      return apiError(c, 429, "rate_limited", "Wait a minute");
     await c.env.DB.prepare("DELETE FROM email_reports WHERE user_id = ?").bind(c.var.userId).run();
     return c.body(null, 204);
   });

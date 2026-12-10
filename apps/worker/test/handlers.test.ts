@@ -24,6 +24,21 @@ describe("scheduled and queue handlers", () => {
 
   it("scheduled still dispatches syncs when the report dispatch throws", async () => {
     // Real failure, not a stub: with the table gone, the dispatch query throws.
+    await login(testApp());
+    const userId = (await env.DB.prepare("SELECT id FROM users").first<{ id: string }>())!.id;
+    await env.DB.prepare(
+      `INSERT INTO connections (id, user_id, provider, provider_subject, access, granted_scopes, created_at, updated_at)
+       VALUES ('c1', ?1, 'google', 'sub-1', 'read', '', 0, 0)`,
+    )
+      .bind(userId)
+      .run();
+    await env.DB.prepare(
+      `INSERT INTO sync_profiles (id, user_id, name, a_connection_id, a_calendar_id, a_calendar_name,
+         b_connection_id, b_calendar_id, b_calendar_name, options, enabled, created_at, updated_at)
+       VALUES ('p1', ?1, 'P', 'c1', 'a', 'A', 'c1', 'b', 'B', '{}', 1, 0, 0)`,
+    )
+      .bind(userId)
+      .run();
     await env.DB.prepare("ALTER TABLE email_reports RENAME TO email_reports_x").run();
     try {
       const ctx = createExecutionContext();
@@ -32,6 +47,12 @@ describe("scheduled and queue handlers", () => {
     } finally {
       await env.DB.prepare("ALTER TABLE email_reports_x RENAME TO email_reports").run();
     }
+    // The due profile was claimed (next_run_at set) and queued: the sync dispatch ran.
+    expect(
+      await env.DB.prepare("SELECT next_run_at FROM sync_profiles WHERE id = 'p1'").first(
+        "next_run_at",
+      ),
+    ).not.toBeNull();
   });
 
   it("queue consumer acknowledges messages for unknown profiles", async () => {

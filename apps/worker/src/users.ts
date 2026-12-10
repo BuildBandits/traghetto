@@ -172,6 +172,8 @@ export const peopleRoutes = new Hono<AppEnv>()
         `UPDATE sync_profiles SET enabled = 0, health_status = 'paused', updated_at = ?
           WHERE user_id = ?`,
       ).bind(now, id),
+      // deleted_at is a soft delete, so ON DELETE CASCADE never fires: drop the report by hand.
+      c.env.DB.prepare("DELETE FROM email_reports WHERE user_id = ?").bind(id),
     ]);
     const { results: conns } = await c.env.DB.prepare(
       "SELECT id, provider FROM connections WHERE user_id = ?",

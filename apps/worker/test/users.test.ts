@@ -196,11 +196,16 @@ describe("people and invitations", () => {
            b_connection_id, b_calendar_id, b_calendar_name, options, created_at, updated_at)
          VALUES ('mp', ?, 'P', 'ma', 'ca', 'A', 'mb', 'cb', 'B', '{}', 0, 0)`,
       ).bind(userId),
+      env.DB.prepare(
+        `INSERT INTO email_reports (user_id, status, frequency, weekday, hour, language, address, calendars, created_at, updated_at)
+         VALUES (?, 'active', 'daily', NULL, 7, 'en', 'bob@contoso.com', '[]', 0, 0)`,
+      ).bind(userId),
     ]);
     expect(
       (await app.request(`/api/v1/people/users/${userId}`, { method: "DELETE", cookie: owner }))
         .status,
     ).toBe(204);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM email_reports").first("n")).toBe(0);
     const left = await env.DB.prepare(
       "SELECT (SELECT COUNT(*) FROM connections WHERE user_id = ?1) + (SELECT COUNT(*) FROM sync_profiles WHERE user_id = ?1) AS n",
     )

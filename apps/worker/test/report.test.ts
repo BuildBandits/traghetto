@@ -253,6 +253,15 @@ describe("report settings", () => {
     expect((await put("bob@contoso.com")).status).toBe(200);
   });
 
+  it("does not let DELETE then PUT dodge the code-mail limit", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
+    expect((await app.request("/api/v1/report", { method: "DELETE", cookie })).status).toBe(429);
+    clock += 61_000;
+    expect((await app.request("/api/v1/report", { method: "DELETE", cookie })).status).toBe(204);
+  });
+
   it("lets an hour-only change through and does not block a resend after a minute", async () => {
     const { app, cookie } = await setup();
     await readyChannel(app, cookie);

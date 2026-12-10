@@ -25,8 +25,8 @@ export class SmtpError extends Error {
     readonly code: number,
     message: string,
     readonly kind?: "network" | "protocol" | "local",
-    /** Set when the failing command was RCPT TO: a problem with one mailbox, not the channel. */
-    readonly stage?: "rcpt",
+    /** The failing command: RCPT TO is one mailbox; MAIL FROM is the sender, i.e. the channel. */
+    readonly stage?: "mail" | "rcpt",
   ) {
     super(message);
     this.name = "SmtpError";
@@ -133,7 +133,11 @@ export async function sendSmtp(
     await c.send(`AUTH PLAIN ${b64(`\0${config.user}\0${config.password}`)}`);
     await c.reply(235);
     await c.send(`MAIL FROM:<${from}>`);
-    await c.reply(250);
+    await c.reply(250).catch((err) => {
+      throw err instanceof SmtpError && err.code
+        ? new SmtpError(err.code, err.message, err.kind, "mail")
+        : err;
+    });
     await c.send(`RCPT TO:<${to}>`);
     await c.reply(250, 251).catch((err) => {
       throw err instanceof SmtpError && err.code

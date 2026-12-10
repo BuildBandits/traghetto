@@ -515,6 +515,7 @@ export const en = {
     codeSent: "New code sent.",
     codeNotSent: "The code could not be sent. You can ask for a new one in a minute.",
     active: "On.",
+    unavailable: "(not available)",
     suspended: "Paused: the address refused the e-mail. Check it and save again.",
   },
   conflictsPage: {

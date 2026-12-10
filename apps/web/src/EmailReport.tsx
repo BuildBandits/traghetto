@@ -319,6 +319,27 @@ export function ReportCard() {
                     </div>
                   ))}
               </div>
+              {/* Saved calendars that are gone (account removed, calendar deleted): let the user uncheck them. */}
+              {selected
+                .filter(
+                  (s) =>
+                    !sources.some((src) =>
+                      src.calendars.some(
+                        (cal) =>
+                          keyOf({
+                            connectionId: src.connection.id,
+                            calendarId: cal.id,
+                            name: "",
+                          }) === keyOf(s),
+                      ),
+                    ),
+                )
+                .map((c) => (
+                  <label key={keyOf(c)} className="mt-2 flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked onChange={() => toggle(c)} />
+                    {c.name} {t.unavailable}
+                  </label>
+                ))}
             </fieldset>
           </>
         )}
