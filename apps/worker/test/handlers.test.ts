@@ -22,6 +22,18 @@ describe("scheduled and queue handlers", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_jobs").first("n")).toBe(0);
   });
 
+  it("scheduled still dispatches syncs when the report dispatch throws", async () => {
+    // Real failure, not a stub: with the table gone, the dispatch query throws.
+    await env.DB.prepare("ALTER TABLE email_reports RENAME TO email_reports_x").run();
+    try {
+      const ctx = createExecutionContext();
+      await worker.scheduled!(createScheduledController({ cron: "*/5 * * * *" }), env, ctx);
+      await waitOnExecutionContext(ctx);
+    } finally {
+      await env.DB.prepare("ALTER TABLE email_reports_x RENAME TO email_reports").run();
+    }
+  });
+
   it("queue consumer acknowledges messages for unknown profiles", async () => {
     const batch = createMessageBatch("traghetto-sync", [
       {

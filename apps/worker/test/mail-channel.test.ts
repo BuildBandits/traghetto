@@ -291,6 +291,13 @@ describe("error classes", () => {
     expect(kind(new SmtpError(552, "size"))).toBe("config");
   });
 
+  it("maps a 5xx at RCPT to rejected (one mailbox, not the channel)", () => {
+    expect(fromSmtpError(new SmtpError(552, "mailbox full", undefined, "rcpt")).kind).toBe(
+      "rejected",
+    );
+    expect(fromSmtpError(new SmtpError(552, "size")).kind).toBe("config");
+  });
+
   it("maps Cloudflare errors", async () => {
     const kindOf = async (err: unknown) => {
       const sender = cloudflareSender(

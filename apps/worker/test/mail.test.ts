@@ -129,6 +129,19 @@ describe("sendSmtp", () => {
     expect(err).toBeInstanceOf(SmtpError);
     expect((err as SmtpError).code).toBe(535);
   });
+  it("marks a refused RCPT TO with the rcpt stage", async () => {
+    const { socket } = fakeServer({
+      EHLO: "250 AUTH PLAIN",
+      AUTH: "235 ok",
+      RCPT: "550 no such user",
+    });
+    const err = await sendSmtp(config, mail, () => socket, new Date(0)).catch((e) => e);
+    expect(err).toBeInstanceOf(SmtpError);
+    expect(err).toMatchObject({ code: 550, stage: "rcpt" });
+    const other = fakeServer({ EHLO: "250 AUTH PLAIN", AUTH: "535 bad" });
+    const e2 = await sendSmtp(config, mail, () => other.socket, new Date(0)).catch((e) => e);
+    expect((e2 as SmtpError).stage).toBeUndefined();
+  });
   it("upgrades with STARTTLS on port 587", async () => {
     const { socket, received } = fakeServer({
       EHLO: "250-smtp.example.com\r\n250 STARTTLS",

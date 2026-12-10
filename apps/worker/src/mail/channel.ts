@@ -56,7 +56,12 @@ export async function mailSender(
     return env.EMAIL ? cloudflareSender(env.EMAIL, channel.from) : null;
   const sealed = await getSetting(env, SMTP_SECRET_KEY);
   if (!sealed || !channel.smtp) return null;
-  const password = await (await secretBox(env)).decrypt(sealed, "mail", SMTP_SECRET_KEY);
+  let password: string;
+  try {
+    password = await (await secretBox(env)).decrypt(sealed, "mail", SMTP_SECRET_KEY);
+  } catch {
+    throw new MailError("config", "The stored SMTP secret could not be read");
+  }
   return smtpSender({ ...channel.smtp, password }, channel.from, now);
 }
 

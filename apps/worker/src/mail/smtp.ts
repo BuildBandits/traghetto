@@ -25,6 +25,8 @@ export class SmtpError extends Error {
     readonly code: number,
     message: string,
     readonly kind?: "network" | "protocol" | "local",
+    /** Set when the failing command was RCPT TO: a problem with one mailbox, not the channel. */
+    readonly stage?: "rcpt",
   ) {
     super(message);
     this.name = "SmtpError";
@@ -133,7 +135,11 @@ export async function sendSmtp(
     await c.send(`MAIL FROM:<${from}>`);
     await c.reply(250);
     await c.send(`RCPT TO:<${to}>`);
-    await c.reply(250, 251);
+    await c.reply(250, 251).catch((err) => {
+      throw err instanceof SmtpError && err.code
+        ? new SmtpError(err.code, err.message, err.kind, "rcpt")
+        : err;
+    });
     await c.send("DATA");
     await c.reply(354);
     const raw = buildMime({ ...mail, messageIdDomain: helo, date: now });

@@ -12,10 +12,13 @@ import { mailSender, readChannel, setChannelReady } from "../mail/channel";
 import { MailError } from "../mail/sender";
 import { readSettings } from "../settings";
 import { sourceAdapter } from "../sync/adapters";
+import { Budget, countingFetch } from "../sync/engine";
 import { readReport, type ReportRow } from "./routes";
 
 // shortcut: a calendar with more pages than this is truncated, not reported as unreadable.
 const MAX_PAGES_PER_CALENDAR = 5;
+// Free plan: 50 subrequests per invocation; stay well under it (the send is outside this budget).
+const REPORT_CALL_BUDGET = 40;
 const mask = (address: string) => address.replace(/^(.).*(@.*)$/, "$1***$2");
 
 /** Every tick: one queue message per report due now. Claims the period first. */
@@ -50,14 +53,23 @@ export async function dispatchDueReports(env: Env, now: number): Promise<number>
       .bind(period, r.user_id, r.last_sent_period)
       .run();
     if (claimed.meta.changes === 0) continue;
-    await env.SYNC_QUEUE.send({
-      kind: "report",
-      userId: r.user_id,
-      period,
-    } satisfies ReportJobMessage);
-    count++;
+    try {
+      await env.SYNC_QUEUE.send({
+        kind: "report",
+        userId: r.user_id,
+        period,
+      } satisfies ReportJobMessage);
+      count++;
+    } catch {
+      // The period is already claimed, so this report is lost; the others still go out.
+      console.log(JSON.stringify({ event: "report_enqueue_failed" }));
+    }
   }
   return count;
+}
+
+function skipped(reason: string): void {
+  console.log(JSON.stringify({ event: "report_skipped", reason }));
 }
 
 /** Builds and sends one report. Throws only for temporary send failures (queue retry). */
@@ -67,20 +79,21 @@ export async function processReportMessage(
   msg: ReportJobMessage,
 ): Promise<void> {
   const row = await readReport(env, msg.userId);
-  if (!row || row.status !== "active") return;
+  if (!row || row.status !== "active") return skipped("report_inactive");
   const { timeZone } = await readSettings(env, msg.userId);
-  if (!timeZone) return;
+  if (!timeZone) return skipped("no_time_zone");
   const now = deps.now();
   let sender: Awaited<ReturnType<typeof mailSender>>;
   try {
     sender = await mailSender(env, new Date(now), { requireReady: true });
-  } catch {
-    // Stored secret unreadable: a channel problem, not retryable.
+  } catch (err) {
+    // Only an unreadable stored secret is a channel problem; anything else (D1) is retried.
+    if (!(err instanceof MailError && err.kind === "config")) throw err;
     await setChannelReady(env, false, now);
     console.log(JSON.stringify({ event: "report_failed", kind: "config" }));
     return;
   }
-  if (!sender) return;
+  if (!sender) return skipped("channel_not_ready");
 
   const window = reportWindow(row.frequency, msg.period, timeZone);
   const events: ReportEvent[] = [];
@@ -93,17 +106,29 @@ export async function processReportMessage(
         .all<{ id: string; provider: ProviderId }>()
     ).results.map((c) => [c.id, c.provider]),
   );
+  const budget = new Budget(REPORT_CALL_BUDGET);
+  const counted = countingFetch(deps, budget);
   for (const cal of calendars) {
+    // Keep room for the token refresh plus one page; the rest is reported as unreadable.
+    if (budget.left < 2) {
+      unreadable.push(cal.name);
+      continue;
+    }
     const provider = connections.get(cal.connectionId);
     try {
       if (!provider) throw new Error("connection removed");
       const ctx = {
-        accessToken: await getAccessToken(env, deps, cal.connectionId, provider),
-        fetch: deps.fetch,
+        accessToken: await getAccessToken(
+          env,
+          { ...deps, fetch: counted },
+          cal.connectionId,
+          provider,
+        ),
+        fetch: counted,
       };
       const source = sourceAdapter(provider, ctx, cal.calendarId);
       let page: string | undefined;
-      for (let i = 0; i < MAX_PAGES_PER_CALENDAR; i++) {
+      for (let i = 0; i < MAX_PAGES_PER_CALENDAR && budget.left >= 1; i++) {
         const r = await source.list({ timeMin: window.timeMin, timeMax: window.timeMax }, page);
         events.push(...r.events.map((event) => ({ event, calendarName: cal.name })));
         if (!r.next) break;
@@ -151,9 +176,11 @@ export async function processReportMessage(
   try {
     await sender.send({ to: row.address, ...mail });
   } catch (err) {
-    const kind = err instanceof MailError ? err.kind : "temporary";
+    // An unknown error (network) is retried like a temporary one.
+    const mailErr = err instanceof MailError ? err : new MailError("temporary", "send failed");
+    const kind = mailErr.kind;
     console.log(JSON.stringify({ event: "report_failed", kind, to: mask(row.address) }));
-    if (kind === "temporary") throw err;
+    if (kind === "temporary") throw mailErr;
     if (kind === "rejected") {
       await env.DB.prepare(
         "UPDATE email_reports SET status = 'suspended', suspended_reason = 'rejected', updated_at = ? WHERE user_id = ?",

@@ -160,6 +160,105 @@ describe("report jobs", () => {
     expect(JSON.parse(channel!.value).ready).toBe(false);
   });
 
+  it("stays within the subrequest budget when a provider pages forever", async () => {
+    const cals = Array.from({ length: 10 }, (_, i) => ({
+      connectionId: "c1",
+      calendarId: `cal${i + 1}`,
+      name: `Cal${i + 1}`,
+    }));
+    await env.DB.prepare("UPDATE email_reports SET calendars = ?").bind(JSON.stringify(cals)).run();
+    const fetchFn = stubFetch({
+      [GOOGLE]: () => Response.json({ items: [], nextPageToken: "more" }),
+    });
+    await processReportMessage(env, { fetch: fetchFn, now: () => NOW }, msg());
+    expect(fetchFn.calls.length).toBeLessThanOrEqual(40);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("Cal10");
+    expect(sent[0]!.text).not.toContain("Cal1,");
+  });
+
+  it("retries (temporary) on a send error that is not a MailError", async () => {
+    setMailTransportForTests(async () => {
+      throw new Error("socket reset");
+    });
+    const err = await run(EMPTY).catch((e) => e);
+    expect(err).toBeInstanceOf(MailError);
+    expect(err.kind).toBe("temporary");
+  });
+
+  it("rethrows a D1 error from the channel read instead of marking the channel broken", async () => {
+    await env.DB.prepare("ALTER TABLE instance_settings RENAME TO instance_settings_x").run();
+    try {
+      await expect(run(EMPTY)).rejects.toThrow();
+    } finally {
+      await env.DB.prepare("ALTER TABLE instance_settings_x RENAME TO instance_settings").run();
+    }
+    const channel = await env.DB.prepare(
+      "SELECT value FROM instance_settings WHERE key = 'mail_channel'",
+    ).first<{ value: string }>();
+    expect(JSON.parse(channel!.value).ready).toBe(true);
+  });
+
+  it("does not dispatch when the channel is not ready", async () => {
+    await env.DB.prepare(
+      "UPDATE instance_settings SET value = json_set(value, '$.ready', json('false')) WHERE key = 'mail_channel'",
+    ).run();
+    expect(await dispatchDueReports(env, NOW)).toBe(0);
+  });
+
+  it("does not dispatch for a user without a time zone", async () => {
+    await env.DB.prepare("UPDATE user_settings SET time_zone = NULL").run();
+    expect(await dispatchDueReports(env, NOW)).toBe(0);
+  });
+
+  it("continues with the next user when enqueueing fails after the claim", async () => {
+    const real = env.SYNC_QUEUE.send;
+    env.SYNC_QUEUE.send = async () => {
+      throw new Error("queue down");
+    };
+    try {
+      expect(await dispatchDueReports(env, NOW)).toBe(0);
+    } finally {
+      env.SYNC_QUEUE.send = real;
+    }
+  });
+
+  it("sets last_report_at after a successful send", async () => {
+    await run(EMPTY);
+    const row = await env.DB.prepare("SELECT last_report_at FROM email_reports").first<{
+      last_report_at: number;
+    }>();
+    expect(row?.last_report_at).toBe(NOW);
+  });
+
+  it("reports degraded and reauth profiles and conflicts since the last report", async () => {
+    await env.DB.prepare("UPDATE email_reports SET last_report_at = ?")
+      .bind(NOW - 1000)
+      .run();
+    const prof = (id: string, name: string, status: string) =>
+      env.DB.prepare(
+        `INSERT INTO sync_profiles (id, user_id, name, a_connection_id, a_calendar_id, a_calendar_name,
+           b_connection_id, b_calendar_id, b_calendar_name, options, health_status, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'c1', ?1, 'A', 'c1', ?1, 'B', '{}', ?4, ?5, ?5)`,
+      ).bind(id, userId, name, status, NOW);
+    const conflict = (id: string, at: number) =>
+      env.DB.prepare(
+        `INSERT INTO sync_conflicts (id, profile_id, user_id, a_event_id, b_event_id, origin, field, resolution, created_at)
+         VALUES (?, 'p2', ?, 'a', 'b', 'a', 'title', 'pending', ?)`,
+      ).bind(id, userId, at);
+    await env.DB.batch([
+      prof("p1", "Work", "degraded"),
+      prof("p2", "Side", "reauth_required"),
+      conflict("k1", NOW - 5000),
+      conflict("k2", NOW - 10),
+      conflict("k3", NOW - 5),
+    ]);
+    await run(EMPTY);
+    expect(sent[0]!.text).toContain("Work has errors");
+    expect(sent[0]!.text).toContain("Side needs a reconnect");
+    expect(sent[0]!.text).toContain("2 new conflicts");
+  });
+
   it("throws on a temporary failure so the queue retries", async () => {
     setMailTransportForTests(async () => {
       throw new MailError("temporary", "421 try later");
