@@ -1,7 +1,9 @@
 import { ACTIVITY_RETENTION_DAYS, type DataExport, type UserSettings } from "@traghetto/shared";
 import { type FormEvent, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
+import { ReportCard } from "./EmailReport";
 import { icons } from "./icons";
+import { MailChannelCard } from "./MailSettings";
 import { useMe } from "./me";
 import { People, Profile } from "./People";
 import { Security, Sessions } from "./Security";
@@ -19,6 +21,8 @@ export function Settings() {
   const zones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Remounts the report card when the owner changes the channel, so "not set up" goes away.
+  const [mailVersion, setMailVersion] = useState(0);
 
   if (!settings) return <p>{strings.loading}</p>;
 
@@ -38,6 +42,7 @@ export function Settings() {
         <label className="block text-sm">
           <span className="font-medium">{t.timeZone}</span>
           <select
+            id="time-zone"
             value={settings.timeZone ?? ""}
             onChange={(e) => save({ timeZone: e.target.value })}
             className={inputClass}
@@ -116,6 +121,9 @@ export function Settings() {
           </select>
         </label>
       </Card>
+
+      {me?.role === "owner" && <MailChannelCard onChange={() => setMailVersion((v) => v + 1)} />}
+      <ReportCard key={mailVersion} />
 
       <Security />
       <Sessions />
