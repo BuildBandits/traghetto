@@ -190,9 +190,7 @@ export function ReportCard() {
           }[report.status]
         }
       />
-      {(!report || report.status === "off" || editing) && (
-        <p className="mt-1 text-sm text-muted">{t.reportHelp}</p>
-      )}
+      <p className="mt-1 text-sm text-muted">{t.reportHelp}</p>
     </>
   );
   const messages = (
@@ -286,33 +284,52 @@ export function ReportCard() {
         )}
 
         {!open && (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p className="min-w-0 wrap-anywhere">
-              <b className="font-medium">
-                {report.frequency === "weekly"
-                  ? t.everyWeek(weekdayName(report.weekday ?? 1), hhmm(report.hour))
-                  : t.everyDay(hhmm(report.hour))}
-              </b>
-              <span className="text-muted">
-                {report.address ? ` · ${report.address}` : ""} ·{" "}
-                {t.calendarCount(report.calendars.length)}
-              </span>
-              {(report.lastSentAt || report.nextAt) && (
-                <span className="block text-xs text-muted">
-                  {[
-                    report.lastSentAt && t.lastSent(when(report.lastSentAt, settings.timeZone)),
-                    report.nextAt &&
-                      // Due already: the next 5-minute tick sends it.
-                      (report.nextAt - Date.now() < 10 * 60_000
-                        ? t.nextSoon
-                        : t.next(when(report.nextAt, settings.timeZone))),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              )}
-            </p>
-            <div className="flex flex-wrap gap-2">
+          <>
+            <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                [
+                  t.schedule,
+                  report.frequency === "weekly"
+                    ? t.everyWeek(weekdayName(report.weekday ?? 1), hhmm(report.hour))
+                    : t.everyDay(hhmm(report.hour)),
+                ],
+                [
+                  t.nextReport,
+                  !report.nextAt
+                    ? "—"
+                    : // Due already: the next 5-minute tick sends it.
+                      report.nextAt - Date.now() < 10 * 60_000
+                      ? t.nextSoon
+                      : when(report.nextAt, settings.timeZone),
+                ],
+                [
+                  t.lastReport,
+                  report.lastSentAt ? when(report.lastSentAt, settings.timeZone) : t.never,
+                ],
+                [t.address, report.address ?? "—"],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs tracking-wide text-muted uppercase">{label}</dt>
+                  <dd className="mt-0.5 font-medium wrap-anywhere">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-4 text-sm">
+              <p className="text-xs tracking-wide text-muted uppercase">
+                {t.calendars(report.calendars.length)}
+              </p>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                {report.calendars.map((c) => (
+                  <li
+                    key={keyOf(c)}
+                    className="rounded-full border border-line bg-brand-soft px-2.5 py-0.5 text-xs font-medium"
+                  >
+                    {c.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
               {report.status === "active" && (
                 <Button variant="secondary" disabled={busy} onClick={sendNow}>
                   {t.sendNow}
@@ -322,7 +339,7 @@ export function ReportCard() {
                 {t.edit}
               </Button>
             </div>
-          </div>
+          </>
         )}
         {open && (
           <form onSubmit={save} className="mt-3 grid gap-4 md:grid-cols-2">
