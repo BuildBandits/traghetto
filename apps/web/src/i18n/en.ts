@@ -90,6 +90,14 @@ export const en = {
     hideCalendars: "Hide calendars",
     calendarsFailed: "Could not load calendars. Try again later.",
     disconnect: "Disconnect",
+    disconnectConfirm: "Disconnect this account? No sync profile uses it.",
+    disconnectDeletes: (n: number) =>
+      n === 1
+        ? "Disconnecting also deletes the sync profile that uses this account:"
+        : `Disconnecting also deletes the ${n} sync profiles that use this account:`,
+    disconnectKeeps:
+      "Events already copied stay in your calendars. You can connect the account again later.",
+    disconnectYes: "Disconnect",
     madeReadOnly: "Now read-only. Profiles that write to this account are paused.",
     changeFailed: "Could not change the access. Try again.",
     accessLabel: "Access",
@@ -176,7 +184,7 @@ export const en = {
     skipDeclined: "Skip meetings I declined",
     copyLocation: "Copy the location",
     occurrencesNote:
-      "Copies contain the subject and times only, without attendees, descriptions or meeting links. Traghetto only changes or deletes copies it created.",
+      "Copies contain the subject and times, and the location if you turn it on; never attendees, descriptions or meeting links. Traghetto only changes or deletes copies it created.",
     save: "Create profile",
     createFailed: "Could not create the profile.",
     actionFailed: "The action failed. Try again.",
@@ -395,7 +403,7 @@ export const en = {
       ],
       [
         "You choose what is shared",
-        "Copies can show the full event, only its title, or just a busy block.",
+        "Copies carry the title and times, and the location if you choose. Private events can become a plain busy block.",
       ],
       [
         "Preview before anything changes",
@@ -629,6 +637,8 @@ export const en = {
       running: "Running",
     },
   },
+  /** Server error messages (English, numbers replaced by #) translated in other languages. */
+  serverErrors: {} as Record<string, string>,
 };
 
 export type Strings = typeof en;

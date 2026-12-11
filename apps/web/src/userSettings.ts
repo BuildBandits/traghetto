@@ -1,6 +1,7 @@
 import type { UserSettings } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { language } from "./strings";
 
 let cached: Promise<UserSettings> | null = null;
 const listeners = new Set<(s: UserSettings) => void>();
@@ -34,9 +35,9 @@ export async function saveSettings(patch: Partial<UserSettings>): Promise<void> 
 /** Formats an instant (ISO with Z) or a date (YYYY-MM-DD) for display in the user's zone. */
 export function formatWhen(value: string, timeZone: string | null): string {
   if (value.length === 10) {
-    return new Date(`${value}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC" });
+    return new Date(`${value}T12:00:00Z`).toLocaleDateString(language, { timeZone: "UTC" });
   }
-  return new Date(value).toLocaleString(undefined, {
+  return new Date(value).toLocaleString(language, {
     timeZone: timeZone ?? browserTimeZone(),
     dateStyle: "medium",
     timeStyle: "short",

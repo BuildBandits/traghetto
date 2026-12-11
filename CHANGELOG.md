@@ -4,6 +4,21 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Changed
+
+- Server error messages are shown in Italian in the Italian interface (#8); unknown or technical
+  text, such as a mail server's reply, stays as sent.
+- Disconnecting an account first asks for confirmation and names the sync profiles that will be
+  deleted with it.
+
+### Fixed
+
+- Dates and numbers follow the interface language instead of the browser's.
+- Activity: the success rate is rounded down, so failed runs never read as 100%.
+- Profiles: the subtitle of a two-way profile shows ⇄ instead of →.
+- What copies contain is described correctly on the sign-in page and in the profile wizard: the
+  location only if you turn it on, never descriptions, attendees or meeting links.
+
 ## [0.8.0] - 2026-12-11
 
 ### Known limitations

@@ -219,3 +219,56 @@ test("a saved report calendar whose account was removed can be unchecked", async
   // With no calendar left the report cannot be saved.
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 });
+
+test("disconnecting an account names the profiles it deletes, and can be cancelled", async ({
+  page,
+}) => {
+  // The API is stubbed: one account used by one profile. No DELETE is sent.
+  const side = (connectionId: string, calendarName: string) => ({
+    connectionId,
+    provider: connectionId === "ms" ? "microsoft" : "google",
+    calendarId: calendarName,
+    calendarName,
+  });
+  await page.route("**/api/v1/connections", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "ms",
+          provider: "microsoft",
+          displayName: "Alice",
+          email: "alice@contoso.com",
+          access: "readwrite",
+          status: "active",
+          createdAt: "2026-01-01T00:00:00Z",
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/sync-profiles", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "p1",
+          name: "Work to family",
+          source: side("ms", "Work"),
+          destination: side("gg", "Family"),
+        },
+      ],
+    }),
+  );
+  let deleted = false;
+  await page.route("**/api/v1/connections/ms", (r) => {
+    deleted = r.request().method() === "DELETE";
+    return r.fulfill({ status: 204 });
+  });
+  await signIn(page);
+  await page.goto("/accounts");
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("also deletes the sync profile that uses this account");
+  await expect(alert).toContainText("Work to family");
+  await alert.getByRole("button", { name: "Cancel" }).click();
+  await expect(alert).toHaveCount(0);
+  expect(deleted).toBe(false);
+});

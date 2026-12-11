@@ -1,12 +1,21 @@
 import type { ApiError } from "@traghetto/shared";
+import { strings } from "./strings";
+
+/** The server writes English; known messages are translated, with their numbers kept. */
+export function localizeServerMessage(message: string): string {
+  const numbers = message.match(/\d+/g) ?? [];
+  const known = strings.serverErrors[message.replace(/\d+/g, "#")];
+  return known ? known.replace(/#/g, () => numbers.shift() ?? "#") : message;
+}
 
 export class ApiRequestError extends Error {
   constructor(
     readonly status: number,
     readonly category: string,
-    message: string,
+    /** The server's English text, for code that matches on it. */
+    readonly serverMessage: string,
   ) {
-    super(message);
+    super(localizeServerMessage(serverMessage));
   }
 }
 

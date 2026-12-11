@@ -2,7 +2,7 @@ import type { SyncRunDay, SyncRunSummary } from "@traghetto/shared";
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { formatWhen, useSettings } from "./userSettings";
-import { section, strings } from "./strings";
+import { language, section, strings } from "./strings";
 import { Card, ErrorText, Pager, Pill, Stat } from "./ui";
 
 const t = section("activity");
@@ -146,7 +146,7 @@ function Summary({ data, days }: { data: SyncRunDay[]; days: number }) {
   const [active, setActive] = useState<number | null>(null);
   const shown = active === null ? undefined : columns[active];
   const label = (day: string) =>
-    new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
+    new Date(`${day}T12:00:00Z`).toLocaleDateString(language, {
       day: "numeric",
       month: "short",
     });
@@ -154,16 +154,17 @@ function Summary({ data, days }: { data: SyncRunDay[]; days: number }) {
   return (
     <section aria-label={t.summary} className="space-y-4">
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={t.statRuns} value={runs.toLocaleString(undefined)} detail={t.period(days)} />
+        <Stat label={t.statRuns} value={runs.toLocaleString(language)} detail={t.period(days)} />
         <Stat
           label={t.statOk}
-          value={runs ? `${Math.round((ok / runs) * 100)}%` : "—"}
+          // Rounded down: 2 failures in 500 runs must not read as 100%.
+          value={runs ? `${Math.floor((ok / runs) * 100)}%` : "—"}
           detail={t.okOf(ok, runs)}
         />
         <Stat label={t.statFailed} value={failed} detail={t.pausedDetail(paused)} />
         <Stat
           label={t.statChanges}
-          value={(created + updated + deleted).toLocaleString(undefined)}
+          value={(created + updated + deleted).toLocaleString(language)}
           detail={t.changes(created, updated, deleted)}
         />
       </div>

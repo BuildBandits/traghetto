@@ -129,7 +129,7 @@ function SignIn({
       else onSignedIn();
     } catch (err) {
       fail(err, factors ? strings.signIn.codeFailed : strings.signIn.failed);
-      if (factors && err instanceof ApiRequestError && /expired/i.test(err.message)) {
+      if (factors && err instanceof ApiRequestError && /expired/i.test(err.serverMessage)) {
         setFactors(null);
         setCode("");
       }

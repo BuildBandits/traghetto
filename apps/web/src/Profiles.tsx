@@ -634,7 +634,8 @@ function ProfileCard({
             <ProfileRoute profile={p} />
           </div>
           <p className="mt-1 text-xs text-muted tabular-nums">
-            {t.providerName[p.source.provider]} → {t.providerName[p.destination.provider]} ·{" "}
+            {t.providerName[p.source.provider]} {p.direction === "bidirectional" ? "⇄" : "→"}{" "}
+            {t.providerName[p.destination.provider]} ·{" "}
             {t.windowLabel(p.windowPastDays, p.windowFutureDays)} · {t.every(p.intervalMinutes)}
           </p>
         </div>

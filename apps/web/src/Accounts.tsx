@@ -4,6 +4,7 @@ import type {
   ConnectionSummary,
   OAuthClientStatus,
   OAuthSetupStatus,
+  SyncProfileSummary,
   ProviderId,
 } from "@traghetto/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -331,9 +332,29 @@ function ConnectionItem({
     }
   };
 
+  // Profiles that use this account are deleted with it: name them before asking.
+  const [doomed, setDoomed] = useState<string[] | null>(null);
+  const askDisconnect = async () => {
+    setError(null);
+    try {
+      const profiles = await api<SyncProfileSummary[]>("/sync-profiles");
+      setDoomed(
+        profiles
+          .filter((p) => p.source.connectionId === c.id || p.destination.connectionId === c.id)
+          .map((p) => p.name),
+      );
+    } catch {
+      setError(strings.accounts.changeFailed);
+    }
+  };
   const disconnect = async () => {
-    await api(`/connections/${c.id}`, { method: "DELETE" });
-    onChange();
+    setError(null);
+    try {
+      await api(`/connections/${c.id}`, { method: "DELETE" });
+      onChange();
+    } catch {
+      setError(strings.accounts.changeFailed);
+    }
   };
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -407,11 +428,36 @@ function ConnectionItem({
           >
             {calendars ? strings.accounts.hideCalendars : strings.accounts.showCalendars}
           </Button>
-          <Button variant="danger" onClick={disconnect}>
+          <Button variant="danger" onClick={askDisconnect} disabled={!!doomed}>
             {strings.accounts.disconnect}
           </Button>
         </div>
       </div>
+      {doomed && (
+        <div role="alert" className="mt-3 rounded-lg border border-line bg-page p-3">
+          <p>
+            {doomed.length === 0
+              ? strings.accounts.disconnectConfirm
+              : strings.accounts.disconnectDeletes(doomed.length)}
+          </p>
+          {doomed.length > 0 && (
+            <ul className="mt-1 list-disc pl-5 font-medium">
+              {doomed.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-xs text-muted">{strings.accounts.disconnectKeeps}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="danger" onClick={disconnect}>
+              {strings.accounts.disconnectYes}
+            </Button>
+            <Button variant="secondary" onClick={() => setDoomed(null)}>
+              {strings.setup.cancel}
+            </Button>
+          </div>
+        </div>
+      )}
       {c.access === "read" && !notice && (
         <p className="mt-2 text-xs text-muted">{strings.accounts.readOnlyHint}</p>
       )}
