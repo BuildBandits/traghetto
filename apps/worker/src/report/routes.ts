@@ -92,9 +92,13 @@ const Body = z.object({
     .check(z.minLength(1), z.maxLength(MAX_REPORT_CALENDARS)),
 });
 
+// Rejection sampling: a plain modulo would make some codes slightly more likely.
+const CODE_LIMIT = Math.floor(2 ** 32 / 1_000_000) * 1_000_000;
 function newCode(): string {
-  const n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
-  return String(n).padStart(6, "0");
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf);
+  while (buf[0]! >= CODE_LIMIT);
+  return String(buf[0]! % 1_000_000).padStart(6, "0");
 }
 
 async function sendCode(
