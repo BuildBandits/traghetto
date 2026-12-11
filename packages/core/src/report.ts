@@ -72,6 +72,22 @@ export function dueReportPeriod(r: ReportSchedule, timeZone: string, now: number
   return r.lastSentPeriod === p.date ? null : p.date;
 }
 
+const QUARTER_HOUR = 15 * 60_000;
+
+/**
+ * First quarter-hour from `now` at which the report is due: the local hour it starts, unless it
+ * is due already (then the next tick sends it). Null if nothing is due within eight days.
+ * Quarter hours cover zones with :30 and :45 offsets.
+ */
+export function nextReportAt(r: ReportSchedule, timeZone: string, now: number): number | null {
+  if (dueReportPeriod(r, timeZone, now)) return now;
+  const start = Math.ceil(now / QUARTER_HOUR) * QUARTER_HOUR;
+  for (let t = start; t < now + 8 * 86_400_000; t += QUARTER_HOUR) {
+    if (dueReportPeriod(r, timeZone, t)) return t;
+  }
+  return null;
+}
+
 /** Days covered by a report: today + tomorrow (daily) or seven days (weekly). */
 export function reportWindow(frequency: "daily" | "weekly", period: string, timeZone: string) {
   const count = frequency === "daily" ? 2 : 7;

@@ -8,7 +8,7 @@ import type {
 import { type FormEvent, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { errorText } from "./MailSettings";
-import { language, section } from "./strings";
+import { language, section, strings } from "./strings";
 import { Button, Card, CardHead, ErrorText, inputClass, Pill } from "./ui";
 import { useSettings } from "./userSettings";
 
@@ -28,6 +28,15 @@ const weekdayName = (d: number) =>
     Date.UTC(2024, 0, d),
   );
 const hhmm = (h: number) => `${String(h).padStart(2, "0")}:00`;
+const when = (ms: number, timeZone: string | null) =>
+  new Intl.DateTimeFormat(language, {
+    ...(timeZone && { timeZone }),
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(ms);
 
 /** Settings → E-mail report: every user picks when, where and which calendars. */
 export function ReportCard() {
@@ -172,7 +181,7 @@ export function ReportCard() {
       <CardHead
         title={t.reportTitle}
         pill={
-          report?.channelReady &&
+          report &&
           {
             off: <Pill tone="idle">{t.badge.off}</Pill>,
             pending: <Pill tone="warn">{t.badge.pending}</Pill>,
@@ -186,27 +195,47 @@ export function ReportCard() {
       )}
     </>
   );
-  if (!report || !settings) return error ? <ErrorText>{error}</ErrorText> : <Card>{header}</Card>;
-  if (!report.channelReady)
-    return (
-      <Card>
-        {header}
-        <p className="mt-3 text-sm">{report.channelConfigured ? t.notTested : t.notSetUp}</p>
-      </Card>
-    );
-  if (!settings.timeZone)
-    return (
-      <Card>
-        {header}
-        <p className="mt-3 text-sm">
-          <button
-            type="button"
-            className="underline"
-            onClick={() => document.getElementById("time-zone")?.focus()}
-          >
-            {t.needsZone}
-          </button>
+  const messages = (
+    <>
+      {notice && (
+        <p role="status" className="mt-2 text-sm text-ok">
+          {notice}
         </p>
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
+    </>
+  );
+  if (!report || !settings) return error ? <ErrorText>{error}</ErrorText> : <Card>{header}</Card>;
+  // Nothing can be sent now, but a report that is on can always be turned off.
+  const blocked = !report.channelReady
+    ? report.channelConfigured
+      ? t.notTested
+      : t.notSetUp
+    : !settings.timeZone
+      ? t.needsZone
+      : null;
+  if (blocked)
+    return (
+      <Card>
+        {header}
+        <p className="mt-3 text-sm">{blocked}</p>
+        {report.status !== "off" && (
+          <Button
+            variant="secondary"
+            className="mt-3"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await api("/report", { method: "DELETE" });
+                setReport({ ...report, status: "off" });
+                setNotice(t.turnedOff);
+              })
+            }
+          >
+            {t.turnOff}
+          </Button>
+        )}
+        {messages}
       </Card>
     );
 
@@ -218,215 +247,274 @@ export function ReportCard() {
   const open = editing || report.status === "off";
 
   return (
-    <Card>
-      {header}
-      {report.status === "suspended" && (
-        <p className="mt-3 rounded-xl border border-warn bg-warn-soft p-3 text-sm">{t.suspended}</p>
-      )}
-      {report.status === "pending" && (
-        <form onSubmit={confirm} className="mt-3 rounded-xl border border-brand bg-brand-soft p-3">
-          <p className="text-sm">{t.pending}</p>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="block w-32 text-sm font-medium">
-              {t.code}
-              <input
-                required
-                value={code}
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                autoComplete="one-time-code"
-                onChange={(e) => setCode(e.target.value.trim())}
-                className={inputClass}
-              />
-            </label>
-            <Button type="submit" disabled={busy}>
-              {t.confirm}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={resend}>
-              {t.resend}
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {!open && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="min-w-0 wrap-anywhere">
-            <b className="font-medium">
-              {report.frequency === "weekly"
-                ? t.everyWeek(weekdayName(report.weekday ?? 1), hhmm(report.hour))
-                : t.everyDay(hhmm(report.hour))}
-            </b>
-            <span className="text-muted">
-              {report.address ? ` · ${report.address}` : ""} ·{" "}
-              {t.calendarCount(report.calendars.length)}
-            </span>
+    <>
+      <Card>
+        {header}
+        {report.status === "suspended" && (
+          <p className="mt-3 rounded-xl border border-warn bg-warn-soft p-3 text-sm">
+            {t.suspended}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {report.status === "active" && (
-              <Button variant="secondary" disabled={busy} onClick={sendNow}>
-                {t.sendNow}
+        )}
+        {report.status === "pending" && (
+          <form
+            onSubmit={confirm}
+            className="mt-3 rounded-xl border border-brand bg-brand-soft p-3"
+          >
+            <p className="text-sm">{t.pending}</p>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="block w-32 text-sm font-medium">
+                {t.code}
+                <input
+                  required
+                  value={code}
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  onChange={(e) => setCode(e.target.value.trim())}
+                  className={inputClass}
+                />
+              </label>
+              <Button type="submit" disabled={busy}>
+                {t.confirm}
               </Button>
-            )}
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {t.edit}
-            </Button>
+              <Button variant="secondary" disabled={busy} onClick={resend}>
+                {t.resend}
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {!open && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p className="min-w-0 wrap-anywhere">
+              <b className="font-medium">
+                {report.frequency === "weekly"
+                  ? t.everyWeek(weekdayName(report.weekday ?? 1), hhmm(report.hour))
+                  : t.everyDay(hhmm(report.hour))}
+              </b>
+              <span className="text-muted">
+                {report.address ? ` · ${report.address}` : ""} ·{" "}
+                {t.calendarCount(report.calendars.length)}
+              </span>
+              {(report.lastSentAt || report.nextAt) && (
+                <span className="block text-xs text-muted">
+                  {[
+                    report.lastSentAt && t.lastSent(when(report.lastSentAt, settings.timeZone)),
+                    report.nextAt &&
+                      // Due already: the next 5-minute tick sends it.
+                      (report.nextAt - Date.now() < 10 * 60_000
+                        ? t.nextSoon
+                        : t.next(when(report.nextAt, settings.timeZone))),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {report.status === "active" && (
+                <Button variant="secondary" disabled={busy} onClick={sendNow}>
+                  {t.sendNow}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                {t.edit}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
-      {open && (
-        <form onSubmit={save} className="mt-3 grid gap-4 md:grid-cols-2">
-          <label className={field}>
-            {t.frequency}
-            <select
-              value={frequency}
-              onChange={(e) => setFrequency(e.target.value as Frequency)}
-              className={inputClass}
-            >
-              {(["off", "daily", "weekly"] as const).map((f) => (
-                <option key={f} value={f}>
-                  {t[f]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {frequency !== "off" && (
-            <>
-              {frequency === "weekly" && (
+        )}
+        {open && (
+          <form onSubmit={save} className="mt-3 grid gap-4 md:grid-cols-2">
+            <label className={field}>
+              {t.frequency}
+              <select
+                value={frequency}
+                onChange={(e) => setFrequency(e.target.value as Frequency)}
+                className={inputClass}
+              >
+                {(["off", "daily", "weekly"] as const).map((f) => (
+                  <option key={f} value={f}>
+                    {t[f]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {frequency !== "off" && (
+              <>
+                {frequency === "weekly" && (
+                  <label className={field}>
+                    {t.weekday}
+                    <select
+                      value={weekday}
+                      onChange={(e) => setWeekday(Number(e.target.value))}
+                      className={inputClass}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                        <option key={d} value={d}>
+                          {weekdayName(d)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className={field}>
-                  {t.weekday}
+                  {t.hour}
                   <select
-                    value={weekday}
-                    onChange={(e) => setWeekday(Number(e.target.value))}
+                    value={hour}
+                    onChange={(e) => setHour(Number(e.target.value))}
                     className={inputClass}
                   >
-                    {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                      <option key={d} value={d}>
-                        {weekdayName(d)}
+                    {Array.from({ length: 24 }, (_, h) => (
+                      <option key={h} value={h}>
+                        {`${String(h).padStart(2, "0")}:00`}
                       </option>
                     ))}
                   </select>
                 </label>
-              )}
-              <label className={field}>
-                {t.hour}
-                <select
-                  value={hour}
-                  onChange={(e) => setHour(Number(e.target.value))}
-                  className={inputClass}
-                >
-                  {Array.from({ length: 24 }, (_, h) => (
-                    <option key={h} value={h}>
-                      {`${String(h).padStart(2, "0")}:00`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={field}>
-                {t.address}
-                <input
-                  required
-                  type="email"
-                  list="report-addresses"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className={inputClass}
-                />
-                <datalist id="report-addresses">
-                  {[...new Set(sources.map((s) => s.connection.email).filter(Boolean))].map((a) => (
-                    <option key={a} value={a!} />
-                  ))}
-                </datalist>
-              </label>
-              <fieldset className="md:col-span-2">
-                <legend className="text-sm font-medium">{t.calendars(selected.length)}</legend>
-                <div className="mt-1 grid gap-3 sm:grid-cols-2">
-                  {sources
-                    .filter((s) => s.calendars.length > 0)
-                    .map(({ connection, calendars }) => (
-                      <div key={connection.id} className="text-sm">
-                        <p className="text-xs text-muted">
-                          {connection.email ?? connection.displayName ?? connection.provider}
-                        </p>
-                        {calendars.map((cal) => {
-                          const c = {
-                            connectionId: connection.id,
-                            calendarId: cal.id,
-                            name: cal.name,
-                          };
-                          const on = isSelected(c);
-                          return (
-                            <label key={cal.id} className="mt-1 flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={on}
-                                disabled={!on && selected.length >= MAX_CALENDARS}
-                                onChange={() => toggle(c)}
-                              />
-                              {cal.name}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    ))}
-                </div>
-                {/* Saved calendars that are gone (account removed, calendar deleted): let the user uncheck them. */}
-                {selected
-                  .filter(
-                    (s) =>
-                      !sources.some((src) =>
-                        src.calendars.some(
-                          (cal) =>
-                            keyOf({
-                              connectionId: src.connection.id,
-                              calendarId: cal.id,
-                              name: "",
-                            }) === keyOf(s),
-                        ),
+                <label className={field}>
+                  {t.address}
+                  <input
+                    required
+                    type="email"
+                    list="report-addresses"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className={inputClass}
+                  />
+                  <datalist id="report-addresses">
+                    {[...new Set(sources.map((s) => s.connection.email).filter(Boolean))].map(
+                      (a) => (
+                        <option key={a} value={a!} />
                       ),
-                  )
-                  .map((c) => (
-                    <label key={keyOf(c)} className="mt-2 flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked onChange={() => toggle(c)} />
-                      {c.name} {t.unavailable}
-                    </label>
-                  ))}
-              </fieldset>
-            </>
-          )}
-          <div className="flex flex-wrap gap-2 md:col-span-2">
-            <Button
-              type="submit"
-              disabled={
-                busy ||
-                (frequency !== "off" && selected.length === 0) ||
-                (frequency === "off" && report.status === "off")
-              }
-            >
-              {t.save}
-            </Button>
-            {report.status !== "off" && (
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  show(report);
-                  setEditing(false);
-                }}
-              >
-                {t.cancel}
-              </Button>
+                    )}
+                  </datalist>
+                </label>
+                <fieldset className="md:col-span-2">
+                  <legend className="text-sm font-medium">{t.calendars(selected.length)}</legend>
+                  <div className="mt-1 grid gap-3 sm:grid-cols-2">
+                    {sources
+                      .filter((s) => s.calendars.length > 0)
+                      .map(({ connection, calendars }) => (
+                        <div key={connection.id} className="text-sm">
+                          <p className="text-xs text-muted">
+                            {connection.email ?? connection.displayName ?? connection.provider}
+                          </p>
+                          {calendars.map((cal) => {
+                            const c = {
+                              connectionId: connection.id,
+                              calendarId: cal.id,
+                              name: cal.name,
+                            };
+                            const on = isSelected(c);
+                            return (
+                              <label key={cal.id} className="mt-1 flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  disabled={!on && selected.length >= MAX_CALENDARS}
+                                  onChange={() => toggle(c)}
+                                />
+                                {cal.name}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ))}
+                  </div>
+                  {/* Saved calendars that are gone (account removed, calendar deleted): let the user uncheck them. */}
+                  {selected
+                    .filter(
+                      (s) =>
+                        !sources.some((src) =>
+                          src.calendars.some(
+                            (cal) =>
+                              keyOf({
+                                connectionId: src.connection.id,
+                                calendarId: cal.id,
+                                name: "",
+                              }) === keyOf(s),
+                          ),
+                        ),
+                    )
+                    .map((c) => (
+                      <label key={keyOf(c)} className="mt-2 flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked onChange={() => toggle(c)} />
+                        {c.name} {t.unavailable}
+                      </label>
+                    ))}
+                </fieldset>
+              </>
             )}
-          </div>
-        </form>
-      )}
-      {notice && (
-        <p role="status" className="mt-2 text-sm text-ok">
-          {notice}
+            <div className="flex flex-wrap gap-2 md:col-span-2">
+              <Button
+                type="submit"
+                disabled={
+                  busy ||
+                  (frequency !== "off" && selected.length === 0) ||
+                  (frequency === "off" && report.status === "off")
+                }
+              >
+                {t.save}
+              </Button>
+              {report.status !== "off" && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    show(report);
+                    setEditing(false);
+                  }}
+                >
+                  {t.cancel}
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+        {messages}
+      </Card>
+      {report.status !== "off" && <ReportPreview />}
+    </>
+  );
+}
+
+/** The report as it would be sent now, rendered by the server in a sandboxed frame. */
+function ReportPreview() {
+  // A new value reloads the frame; null: not asked yet (it reads the calendars, so on demand).
+  const [stamp, setStamp] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  return (
+    <Card>
+      <CardHead title={t.previewTitle} />
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 basis-64 text-sm text-muted">{t.previewHelp}</p>
+        <Button
+          variant="secondary"
+          disabled={loading}
+          onClick={() => {
+            setLoading(true);
+            setStamp(Date.now());
+          }}
+        >
+          {stamp === null ? t.previewShow : t.previewRefresh}
+        </Button>
+      </div>
+      {loading && (
+        <p role="status" className="mt-2 text-sm text-muted">
+          {strings.loading}
         </p>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {stamp !== null && (
+        <iframe
+          key={stamp}
+          title={t.previewTitle}
+          src={`/api/v1/report/preview?t=${stamp}`}
+          sandbox=""
+          onLoad={() => setLoading(false)}
+          className="mt-3 h-[640px] w-full rounded-lg border border-line bg-white"
+        />
+      )}
     </Card>
   );
 }

@@ -302,6 +302,10 @@ export interface ReportSettings {
   channelReady: boolean;
   /** True once the owner saved a send channel, tested or not. */
   channelConfigured: boolean;
+  /** Last report sent (scheduled or "send now"), epoch ms. */
+  lastSentAt: number | null;
+  /** When the next scheduled report goes out (active reports with a time zone), epoch ms. */
+  nextAt: number | null;
 }
 
 /** GET /api/v1/mail-channel (owner). The SMTP password is never returned. */

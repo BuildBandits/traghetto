@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Accounts } from "./Accounts";
 import { Activity } from "./Activity";
 import { Conflicts } from "./Conflicts";
+import { ReportCard } from "./EmailReport";
 import { Gate } from "./Gate";
 import { Overview } from "./Overview";
 import { icons } from "./icons";
@@ -22,6 +23,7 @@ const PAGES = [
   { path: "/profiles", key: "profiles" },
   { path: "/activity", key: "activity" },
   { path: "/conflicts", key: "conflicts" },
+  { path: "/report", key: "report" },
   { path: "/settings", key: "settings" },
 ] as const;
 
@@ -282,6 +284,7 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
           {page.key === "activity" && <Activity />}
           {page.key === "settings" && <Settings />}
           {page.key === "conflicts" && <Conflicts />}
+          {page.key === "report" && <ReportCard />}
         </div>
       </main>
     </div>

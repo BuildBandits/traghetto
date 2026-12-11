@@ -15,7 +15,7 @@ export function errorText(err: unknown): string {
 }
 
 /** Settings → E-mail sending (owner only): Cloudflare Email Service or an SMTP server. */
-export function MailChannelCard({ onChange }: { onChange: () => void }) {
+export function MailChannelCard() {
   const [status, setStatus] = useState<MailChannelStatus | null>(null);
   const [kind, setKind] = useState<"cloudflare" | "smtp">("smtp");
   const [from, setFrom] = useState("");
@@ -82,7 +82,6 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
       setPassword("");
       setEditing(false);
       setNotice(section("settingsPage").saved);
-      onChange();
     });
   };
 
@@ -92,7 +91,6 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
       await api("/mail-channel/test", { method: "POST", json: { to: testTo } });
       setStatus(await api<MailChannelStatus>("/mail-channel"));
       setNotice(t.testSent);
-      onChange();
     });
   };
 

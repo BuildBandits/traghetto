@@ -331,4 +331,30 @@ describe("report settings", () => {
     }>();
     expect(row!.last_sent_period).toBeNull();
   });
+
+  it("gives the next send time of an active report and previews it without sending", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    const preview = () => app.request("/api/v1/report/preview", { cookie });
+    expect((await preview()).status).toBe(400); // off
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
+    const code = /\b(\d{6})\b/.exec(sent.at(-1)!.text)![1]!;
+    const active = await (
+      await app.request("/api/v1/report/confirm", { method: "POST", cookie, json: { code } })
+    ).json<{ nextAt: number | null; lastSentAt: number | null }>();
+    expect(active.lastSentAt).toBeNull();
+    expect(active.nextAt).toBeGreaterThanOrEqual(clock);
+    expect(active.nextAt).toBeLessThanOrEqual(clock + 86_400_000);
+
+    sent = [];
+    const r = await preview();
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(r.headers.get("Content-Security-Policy")).toContain("sandbox");
+    const html = await r.text();
+    expect(html).toContain("<title>Traghetto: ");
+    // The test connection has no token: its calendar is listed as not readable.
+    expect(html).toContain("Home");
+    expect(sent).toHaveLength(0);
+  });
 });

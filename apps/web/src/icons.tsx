@@ -55,6 +55,12 @@ export const icons = {
       <path d="M12 10v4M12 17h.01" />
     </Icon>
   ),
+  report: (
+    <Icon>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </Icon>
+  ),
   settings: (
     <Icon>
       <circle cx="12" cy="12" r="3" />

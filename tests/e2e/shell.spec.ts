@@ -171,13 +171,13 @@ test("an invited person joins with a passkey and gets their own dashboard", asyn
 
 test("the e-mail report waits for the owner to set up sending", async ({ page }) => {
   await signIn(page);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Settings" })
-    .click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Report" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Report");
   await expect(page.getByRole("heading", { name: "E-mail report" })).toBeVisible();
   await expect(page.getByText("E-mail sending is not set up yet.")).toBeVisible();
-  // Owner sees the channel card; Cloudflare is not offered without the binding.
+  // Owner sees the channel card in Settings; Cloudflare is not offered without the binding.
+  await nav.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "E-mail sending" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Cloudflare Email Service" })).toBeDisabled();
 });

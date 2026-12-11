@@ -96,14 +96,56 @@ export async function processReportMessage(
   }
   if (!sender) return skipped("channel_not_ready");
 
-  const window = reportWindow(row.frequency, msg.period, timeZone);
+  const { mail, events, unreadable } = await buildReport(env, deps, row, msg.period, timeZone);
+
+  try {
+    await sender.send({ to: row.address, ...mail });
+  } catch (err) {
+    // An unknown error (network) is retried like a temporary one.
+    const mailErr = err instanceof MailError ? err : new MailError("temporary", "send failed");
+    const kind = mailErr.kind;
+    console.log(JSON.stringify({ event: "report_failed", kind, to: mask(row.address) }));
+    if (kind === "temporary") throw mailErr;
+    if (kind === "rejected") {
+      await env.DB.prepare(
+        "UPDATE email_reports SET status = 'suspended', suspended_reason = 'rejected', updated_at = ? WHERE user_id = ?",
+      )
+        .bind(now, msg.userId)
+        .run();
+    } else {
+      await setChannelReady(env, false, now);
+    }
+    return;
+  }
+  await env.DB.prepare("UPDATE email_reports SET last_report_at = ? WHERE user_id = ?")
+    .bind(now, msg.userId)
+    .run();
+  console.log(
+    JSON.stringify({
+      event: "report_sent",
+      to: mask(row.address),
+      events: events.length,
+      unreadable: unreadable.length,
+    }),
+  );
+}
+
+/** Reads the chosen calendars and composes the report of `period` (also used for the preview). */
+export async function buildReport(
+  env: Env,
+  deps: Deps,
+  row: ReportRow,
+  period: string,
+  timeZone: string,
+) {
+  const window = reportWindow(row.frequency, period, timeZone);
   const events: ReportEvent[] = [];
   const unreadable: string[] = [];
   const calendars = JSON.parse(row.calendars) as ReportCalendar[];
   const connections = new Map(
     (
       await env.DB.prepare("SELECT id, provider FROM connections WHERE user_id = ?")
-        .bind(msg.userId)
+        .bind(row.user_id)
         .all<{ id: string; provider: ProviderId }>()
     ).results.map((c) => [c.id, c.provider]),
   );
@@ -144,17 +186,17 @@ export async function processReportMessage(
     `SELECT name, health_status FROM sync_profiles
       WHERE user_id = ? AND removing_at IS NULL AND health_status IN ('degraded', 'reauth_required', 'paused')`,
   )
-    .bind(msg.userId)
+    .bind(row.user_id)
     .all<{ name: string; health_status: string }>();
   const conflicts = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM sync_conflicts WHERE user_id = ? AND created_at > ?",
   )
-    .bind(msg.userId, row.last_report_at ?? row.updated_at)
+    .bind(row.user_id, row.last_report_at ?? row.updated_at)
     .first<{ n: number }>();
 
   const mail = composeReport({
     frequency: row.frequency,
-    period: msg.period,
+    period: period,
     timeZone,
     language: row.language,
     appUrl: env.PUBLIC_URL ?? "",
@@ -174,34 +216,5 @@ export async function processReportMessage(
     },
   });
 
-  try {
-    await sender.send({ to: row.address, ...mail });
-  } catch (err) {
-    // An unknown error (network) is retried like a temporary one.
-    const mailErr = err instanceof MailError ? err : new MailError("temporary", "send failed");
-    const kind = mailErr.kind;
-    console.log(JSON.stringify({ event: "report_failed", kind, to: mask(row.address) }));
-    if (kind === "temporary") throw mailErr;
-    if (kind === "rejected") {
-      await env.DB.prepare(
-        "UPDATE email_reports SET status = 'suspended', suspended_reason = 'rejected', updated_at = ? WHERE user_id = ?",
-      )
-        .bind(now, msg.userId)
-        .run();
-    } else {
-      await setChannelReady(env, false, now);
-    }
-    return;
-  }
-  await env.DB.prepare("UPDATE email_reports SET last_report_at = ? WHERE user_id = ?")
-    .bind(now, msg.userId)
-    .run();
-  console.log(
-    JSON.stringify({
-      event: "report_sent",
-      to: mask(row.address),
-      events: events.length,
-      unreadable: unreadable.length,
-    }),
-  );
+  return { mail, events, unreadable };
 }

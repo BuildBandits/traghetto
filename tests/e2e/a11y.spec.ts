@@ -32,7 +32,7 @@ test.describe("signed out", () => {
   }
 });
 
-const PAGES = ["/", "/accounts", "/profiles", "/activity", "/conflicts", "/settings"];
+const PAGES = ["/", "/accounts", "/profiles", "/activity", "/conflicts", "/report", "/settings"];
 
 for (const colorScheme of ["light", "dark"] as const) {
   for (const width of [1280, 390]) {

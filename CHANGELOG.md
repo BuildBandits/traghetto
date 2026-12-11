@@ -23,6 +23,11 @@ All notable changes are documented here. The project follows [Semantic Versionin
   headline on phones, a "personal installation" note, links to the product site, the
   self-hosting guide and the repository. Search engines are asked not to index the instance
   (`noindex` meta tag, `X-Robots-Tag` on assets and API, `robots.txt`).
+- **Report** page in the sidebar: the e-mail report settings with the last and next send, and a
+  preview of the report as it would be sent now (rendered by the server in a sandboxed frame,
+  `GET /api/v1/report/preview`). "E-mail sending" stays in Settings for the owner.
+- A report that is on can be turned off even while e-mail sending is not ready or the time zone
+  is missing.
 
 ### Changed
 

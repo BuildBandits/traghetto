@@ -4,6 +4,7 @@ import {
   composeReport,
   dueReportPeriod,
   localParts,
+  nextReportAt,
   reportWindow,
   zonedMidnightUtc,
 } from "./report";
@@ -52,6 +53,25 @@ describe("dueReportPeriod", () => {
     // 2026-12-14 is a Monday.
     expect(dueReportPeriod(weekly, ROME, at("2026-12-13T09:00:00Z"))).toBeNull();
     expect(dueReportPeriod(weekly, ROME, at("2026-12-14T07:00:00Z"))).toBe("2026-12-14");
+  });
+});
+
+describe("nextReportAt", () => {
+  const daily = { frequency: "daily" as const, weekday: null, hour: 7, lastSentPeriod: null };
+  it("is today's hour before it, now when due, tomorrow once sent", () => {
+    expect(nextReportAt(daily, ROME, at("2026-12-10T05:10:00Z"))).toBe(at("2026-12-10T06:00:00Z"));
+    expect(nextReportAt(daily, ROME, at("2026-12-10T06:02:00Z"))).toBe(at("2026-12-10T06:02:00Z"));
+    const sent = { ...daily, lastSentPeriod: "2026-12-10" };
+    expect(nextReportAt(sent, ROME, at("2026-12-10T06:02:00Z"))).toBe(at("2026-12-11T06:00:00Z"));
+  });
+  it("finds the chosen weekday, also in a :45 zone", () => {
+    // 2026-12-10 is a Thursday; next Monday 08:00 in Rome is 07:00Z.
+    const weekly = { frequency: "weekly" as const, weekday: 1, hour: 8, lastSentPeriod: null };
+    expect(nextReportAt(weekly, ROME, at("2026-12-10T12:00:00Z"))).toBe(at("2026-12-14T07:00:00Z"));
+    // Asia/Kathmandu is UTC+5:45: 07:00 local is 01:15Z.
+    expect(nextReportAt(daily, "Asia/Kathmandu", at("2026-12-10T00:00:00Z"))).toBe(
+      at("2026-12-10T01:15:00Z"),
+    );
   });
 });
 

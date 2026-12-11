@@ -1,4 +1,4 @@
-import { localParts } from "@traghetto/core";
+import { localParts, nextReportAt } from "@traghetto/core";
 import type { ReportCalendar, ReportJobMessage, ReportSettings } from "@traghetto/shared";
 import { sha256Hex } from "@traghetto/security";
 import { Hono } from "hono";
@@ -7,6 +7,7 @@ import { requireUser } from "../auth";
 import { type AppEnv, apiError, parseBody } from "../context";
 import { mailSender, readChannel } from "../mail/channel";
 import { readSettings } from "../settings";
+import { buildReport } from "./jobs";
 
 const CODE_TTL_MS = 30 * 60_000;
 const MAX_ATTEMPTS = 5;
@@ -45,7 +46,7 @@ export async function readReport(env: Env, userId: string): Promise<ReportRow | 
     .first<ReportRow>();
 }
 
-async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
+async function view(env: Env, row: ReportRow | null, now: number): Promise<ReportSettings> {
   const channel = await readChannel(env);
   const channelReady = channel?.ready ?? false;
   const channelConfigured = channel !== null;
@@ -61,8 +62,24 @@ async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
       suspendedReason: null,
       channelReady,
       channelConfigured,
+      lastSentAt: null,
+      nextAt: null,
     };
   }
+  const { timeZone } = await readSettings(env, row.user_id);
+  const nextAt =
+    row.status === "active" && channelReady && timeZone
+      ? nextReportAt(
+          {
+            frequency: row.frequency,
+            weekday: row.weekday,
+            hour: row.hour,
+            lastSentPeriod: row.last_sent_period,
+          },
+          timeZone,
+          now,
+        )
+      : null;
   return {
     status: row.status,
     frequency: row.frequency,
@@ -74,6 +91,8 @@ async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
     suspendedReason: row.suspended_reason,
     channelReady,
     channelConfigured,
+    lastSentAt: row.last_report_at,
+    nextAt,
   };
 }
 
@@ -130,7 +149,9 @@ async function sendCode(
 export const reportRoutes = new Hono<AppEnv>()
   .use(requireUser)
   .get("/", async (c) =>
-    c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId))),
+    c.json<ReportSettings>(
+      await view(c.env, await readReport(c.env, c.var.userId), c.var.deps.now()),
+    ),
   )
   .put("/", async (c) => {
     const body = await parseBody(c, Body);
@@ -201,7 +222,9 @@ export const reportRoutes = new Hono<AppEnv>()
         );
       }
     }
-    return c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId)));
+    return c.json<ReportSettings>(
+      await view(c.env, await readReport(c.env, c.var.userId), c.var.deps.now()),
+    );
   })
   .post("/confirm", async (c) => {
     const body = await parseBody(c, z.object({ code: z.string().check(z.regex(/^\d{6}$/)) }));
@@ -236,7 +259,9 @@ export const reportRoutes = new Hono<AppEnv>()
       .run();
     if (activated.meta.changes === 0)
       return apiError(c, 409, "invalid_request", "The address changed: confirm the new code");
-    return c.json<ReportSettings>(await view(c.env, await readReport(c.env, c.var.userId)));
+    return c.json<ReportSettings>(
+      await view(c.env, await readReport(c.env, c.var.userId), c.var.deps.now()),
+    );
   })
   .post("/resend", async (c) => {
     const row = await readReport(c.env, c.var.userId);
@@ -257,6 +282,24 @@ export const reportRoutes = new Hono<AppEnv>()
       return apiError(c, 502, "provider_unavailable", "The confirmation e-mail could not be sent");
     }
     return c.body(null, 204);
+  })
+  .get("/preview", async (c) => {
+    // Reads the calendars on demand, like the scheduled send; nothing is stored or sent.
+    const row = await readReport(c.env, c.var.userId);
+    if (!row) return apiError(c, 400, "invalid_request", "The report is off");
+    const { timeZone } = await readSettings(c.env, c.var.userId);
+    if (!timeZone) return apiError(c, 409, "invalid_request", "Set a time zone first");
+    const period = localParts(c.var.deps.now(), timeZone).date;
+    const { mail } = await buildReport(c.env, c.var.deps, row, period, timeZone);
+    // Shown in a sandboxed iframe: inline styles and images only, never scripts.
+    c.header(
+      "Content-Security-Policy",
+      "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https:; sandbox",
+    );
+    return c.html(
+      `<!doctype html><html><head><meta charset="utf-8"><title>${mail.subject.replace(/[&<>"']/g, "")}</title></head>` +
+        `<body style="margin:0;padding:16px;background:#fff">${mail.html}</body></html>`,
+    );
   })
   .post("/send-now", async (c) => {
     // Same content as the scheduled report for today; last_sent_period is left alone.
