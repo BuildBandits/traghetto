@@ -489,6 +489,7 @@ export const it: Strings = {
     method: "Invia con",
     cloudflare: "Cloudflare Email Service",
     cloudflareMissing: "Serve il binding EMAIL facoltativo.",
+    guideUrl: "https://traghetto.buildbandits.com/it/docs/self-hosting/email-sending/",
     guideLink: "Guida al self-hosting",
     smtp: "Server SMTP",
     from: "Mittente",

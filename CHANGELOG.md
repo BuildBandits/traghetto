@@ -13,6 +13,15 @@ All notable changes are documented here. The project follows [Semantic Versionin
   succeeded, failed and changes written.
 - The time zone reminder offers the browser's zone in one click (for example "Use
   Europe/Rome"), or another one in Settings.
+- Product site with the user and self-hosting guides in English and Italian:
+  https://traghetto.buildbandits.com. `scripts/screenshots` (`pnpm screenshots`) captures its
+  product tour from seeded placeholder data.
+
+### Changed
+
+- The self-hosting and container guides moved to the product site; `docs/deployment/` keeps
+  short pointers and the verification status. The e-mail settings link opens the guide in the
+  interface language.
 
 ## [0.7.0] - 2026-12-09
 

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/BuildBandits/traghetto/security/advisories/new
     about: Do not open a public issue for security reports. Report them privately here (see SECURITY.md).
   - name: Self-hosting guide
-    url: https://github.com/BuildBandits/traghetto/blob/main/docs/deployment/self-hosting.md
+    url: https://traghetto.buildbandits.com/docs/self-hosting/
     about: Setup questions are often answered in the self-hosting and container guides.

@@ -39,9 +39,9 @@ always works.
 3. Connect your accounts with one button per provider.
 4. Create a sync profile, check its preview, start it.
 
-Full guide: [docs/deployment/self-hosting.md](docs/deployment/self-hosting.md).
+Full guide, in English and Italian: [traghetto.buildbandits.com/docs](https://traghetto.buildbandits.com/docs/).
 No Cloudflare account? Running it in a container on your own server is experimental:
-[docs/deployment/container.md](docs/deployment/container.md).
+[container guide](https://traghetto.buildbandits.com/docs/self-hosting/container/).
 
 ## Roadmap
 
@@ -74,7 +74,7 @@ Features and improvements:
 - [x] Hide the sidebar title on desktop
 - [x] Optional fully self-hosted deployment (container, home lab) besides Cloudflare (experimental)
 - [ ] Signed-out home page for personal instances, not indexed by search engines (#6)
-- [ ] Product site with user and self-hosting docs (traghetto.buildbandits.com)
+- [x] Product site with user and self-hosting docs (traghetto.buildbandits.com)
 
 ## Local development
 
@@ -122,9 +122,10 @@ docs/              Architecture notes and ADRs
 
 - [Architecture overview](docs/architecture/overview.md)
 - [Free plan analysis](docs/architecture/free-tier.md)
-- [Self-hosting guide](docs/deployment/self-hosting.md)
-- [E-mail report setup](docs/deployment/self-hosting.md#e-mail-report-optional)
-- [Container guide (experimental)](docs/deployment/container.md)
+- [User guide](https://traghetto.buildbandits.com/docs/users/) and [self-hosting guide](https://traghetto.buildbandits.com/docs/self-hosting/) on the product site
+- [E-mail report setup](https://traghetto.buildbandits.com/docs/self-hosting/email-sending/)
+- [Container guide (experimental)](https://traghetto.buildbandits.com/docs/self-hosting/container/)
+- [Verification status of the install paths](docs/deployment/self-hosting.md#verification-status)
 - [Architecture decision records](docs/adr/)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) ·
   [Governance](GOVERNANCE.md) · [Maintainers](MAINTAINERS.md) · [Trademark](TRADEMARK.md) ·

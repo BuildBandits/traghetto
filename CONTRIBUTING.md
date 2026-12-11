@@ -15,7 +15,7 @@ pnpm dev            # API on port 8787 + Vite dev server for the UI
 
 Real Microsoft and Google accounts are not needed for most work: the sync engine is tested with a
 mock provider. To try real accounts, register your own OAuth apps as described in
-[docs/deployment/self-hosting.md](docs/deployment/self-hosting.md), and use test calendars only.
+[App registrations](https://traghetto.buildbandits.com/docs/self-hosting/app-registrations/), and use test calendars only.
 
 ## Branch and pull request workflow
 

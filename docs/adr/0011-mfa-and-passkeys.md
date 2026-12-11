@@ -49,7 +49,7 @@ MFA and passwordless sign-in are needed.
 **Recovery**
 
 Whoever controls the Cloudflare account can always reset sign-in, which is the natural trust root
-of a self-hosted installation. `docs/deployment/self-hosting.md` documents the D1 commands that
+of a self-hosted installation. The self-hosting guide (https://traghetto.buildbandits.com/docs/self-hosting/security-and-limits/) documents the D1 commands that
 remove enrolled factors and re-enable password sign-in.
 
 ## Additional users (invitations)

@@ -479,6 +479,7 @@ export const en = {
     method: "Send with",
     cloudflare: "Cloudflare Email Service",
     cloudflareMissing: "Needs the optional EMAIL binding.",
+    guideUrl: "https://traghetto.buildbandits.com/docs/self-hosting/email-sending/",
     guideLink: "Self-hosting guide",
     smtp: "SMTP server",
     from: "From",
