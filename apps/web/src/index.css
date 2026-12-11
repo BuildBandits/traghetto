@@ -79,6 +79,8 @@ body {
   background: var(--cb-page);
   color: var(--cb-ink);
   font-family: var(--font-sans);
+  /* Titillium Web has a small x-height (0.50): letters a little larger, layout unchanged. */
+  font-size-adjust: 0.53;
 }
 
 h1,

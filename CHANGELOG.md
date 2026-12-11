@@ -7,7 +7,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 ### Changed
 
 - New typeface: Titillium Web (Accademia di Belle Arti di Urbino), bundled with the app, replaces
-  Inter and Space Grotesk.
+  Inter and Space Grotesk. Its letters are scaled to an x-height of 0.53 (`font-size-adjust`), a
+  little larger, without changing the layout.
 
 - Server error messages are shown in Italian in the Italian interface (#8); unknown or technical
   text, such as a mail server's reply, stays as sent.
