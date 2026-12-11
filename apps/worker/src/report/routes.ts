@@ -1,4 +1,5 @@
-import type { ReportCalendar, ReportSettings } from "@traghetto/shared";
+import { localParts } from "@traghetto/core";
+import type { ReportCalendar, ReportJobMessage, ReportSettings } from "@traghetto/shared";
 import { sha256Hex } from "@traghetto/security";
 import { Hono } from "hono";
 import * as z from "zod/mini";
@@ -10,6 +11,8 @@ import { readSettings } from "../settings";
 const CODE_TTL_MS = 30 * 60_000;
 const MAX_ATTEMPTS = 5;
 const RESEND_GAP_MS = 60_000;
+// Manual "send now": one request per user every 5 minutes (the daily send quota is shared).
+const SEND_NOW_GAP_MS = 5 * 60_000;
 
 // Bound to the user so a hash from one account is useless in another.
 const codeHash = (userId: string, code: string) => sha256Hex(`${userId}:${code}`);
@@ -32,6 +35,7 @@ export interface ReportRow {
   last_sent_period: string | null;
   last_report_at: number | null;
   suspended_reason: string | null;
+  manual_requested_at: number | null;
   updated_at: number;
 }
 
@@ -245,6 +249,37 @@ export const reportRoutes = new Hono<AppEnv>()
       return apiError(c, 502, "provider_unavailable", "The confirmation e-mail could not be sent");
     }
     return c.body(null, 204);
+  })
+  .post("/send-now", async (c) => {
+    // Same content as the scheduled report for today; last_sent_period is left alone.
+    const row = await readReport(c.env, c.var.userId);
+    if (!row || row.status !== "active")
+      return apiError(c, 400, "invalid_request", "The report is not active");
+    if (!(await readChannel(c.env))?.ready)
+      return apiError(c, 409, "invalid_request", "No mail channel is ready");
+    const { timeZone } = await readSettings(c.env, c.var.userId);
+    if (!timeZone) return apiError(c, 409, "invalid_request", "Set a time zone first");
+    const now = c.var.deps.now();
+    // Conditional claim: parallel clicks enqueue one report.
+    const claimed = await c.env.DB.prepare(
+      "UPDATE email_reports SET manual_requested_at = ?1 WHERE user_id = ?2 AND (manual_requested_at IS NULL OR manual_requested_at <= ?3)",
+    )
+      .bind(now, c.var.userId, now - SEND_NOW_GAP_MS)
+      .run();
+    if (claimed.meta.changes === 0) return apiError(c, 429, "rate_limited", "Wait a few minutes");
+    try {
+      await c.env.SYNC_QUEUE.send({
+        kind: "report",
+        userId: c.var.userId,
+        period: localParts(now, timeZone).date,
+      } satisfies ReportJobMessage);
+    } catch {
+      await c.env.DB.prepare("UPDATE email_reports SET manual_requested_at = ?1 WHERE user_id = ?2")
+        .bind(row.manual_requested_at, c.var.userId)
+        .run();
+      return apiError(c, 502, "provider_unavailable", "The report could not be queued");
+    }
+    return c.body(null, 202);
   })
   .delete("/", async (c) => {
     // Deleting and re-creating must not dodge the 1-per-minute limit on confirmation mails.

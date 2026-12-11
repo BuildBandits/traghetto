@@ -414,6 +414,7 @@ export const it: Strings = {
       ],
     ] as [string, string][],
     privacy: "Privacy",
+    sourceCode: "Traghetto su GitHub",
     terms: "Termini",
   },
   invite: {
@@ -526,6 +527,9 @@ export const it: Strings = {
     codeSent: "Nuovo codice inviato.",
     codeNotSent: "Non è stato possibile inviare il codice. Puoi chiederne uno nuovo tra un minuto.",
     active: "Attivo.",
+    sendNow: "Invia ora",
+    sendNowQueued: "Report in invio: arriva entro pochi minuti. La pianificazione non cambia.",
+    sendNowWait: "Hai appena chiesto un report. Riprova tra qualche minuto.",
     unavailable: "(non disponibile)",
     suspended: "In pausa: l'indirizzo ha rifiutato l'e-mail. Controllalo e salva di nuovo.",
   },

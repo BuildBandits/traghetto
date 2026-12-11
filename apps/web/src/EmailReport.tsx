@@ -155,6 +155,16 @@ export function ReportCard() {
         err instanceof ApiRequestError && err.status === 502 ? t.codeNotSent : errorText(err),
     );
 
+  const sendNow = () =>
+    void run(
+      async () => {
+        await api("/report/send-now", { method: "POST" });
+        setNotice(t.sendNowQueued);
+      },
+      (err) =>
+        err instanceof ApiRequestError && err.status === 429 ? t.sendNowWait : errorText(err),
+    );
+
   const header = (
     <>
       <h2 className="text-lg font-semibold">{t.reportTitle}</h2>
@@ -343,7 +353,7 @@ export function ReportCard() {
             </fieldset>
           </>
         )}
-        <div className="md:col-span-2">
+        <div className="flex flex-wrap gap-2 md:col-span-2">
           <Button
             type="submit"
             disabled={
@@ -354,6 +364,11 @@ export function ReportCard() {
           >
             {t.save}
           </Button>
+          {report.status === "active" && report.channelReady && (
+            <Button variant="secondary" disabled={busy} onClick={sendNow}>
+              {t.sendNow}
+            </Button>
+          )}
         </div>
       </form>
       {notice && (

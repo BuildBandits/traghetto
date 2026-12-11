@@ -277,4 +277,37 @@ describe("report settings", () => {
       204,
     );
   });
+  it("sends a report now without moving the schedule, at most once every 5 minutes", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    const now = () => app.request("/api/v1/report/send-now", { method: "POST", cookie });
+    expect((await now()).status).toBe(400); // no report yet
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
+    expect((await now()).status).toBe(400); // pending, not confirmed
+    const code = /\b(\d{6})\b/.exec(sent.at(-1)!.text)![1]!;
+    await app.request("/api/v1/report/confirm", { method: "POST", cookie, json: { code } });
+
+    const queued: unknown[] = [];
+    const real = env.SYNC_QUEUE.send;
+    env.SYNC_QUEUE.send = async (m: unknown) => {
+      queued.push(m);
+      return {} as QueueSendResponse;
+    };
+    try {
+      expect((await now()).status).toBe(202);
+      expect((await now()).status).toBe(429);
+      clock += 5 * 60_000 + 1;
+      expect((await now()).status).toBe(202);
+    } finally {
+      env.SYNC_QUEUE.send = real;
+    }
+    const user = await env.DB.prepare("SELECT id FROM users LIMIT 1").first<{ id: string }>();
+    expect(queued).toHaveLength(2);
+    expect(queued[0]).toMatchObject({ kind: "report", userId: user!.id });
+    expect((queued[0] as { period: string }).period).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const row = await env.DB.prepare("SELECT last_sent_period FROM email_reports").first<{
+      last_sent_period: string | null;
+    }>();
+    expect(row!.last_sent_period).toBeNull();
+  });
 });

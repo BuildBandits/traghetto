@@ -5,7 +5,7 @@ import { Wordmark } from "./ui";
 // URL on the OAuth consent screen before an app can be published. The installation's operator
 // is the person who deployed it; Traghetto's authors do not operate or access it.
 
-const PROJECT_URL = "https://github.com/BuildBandits/traghetto";
+export const PROJECT_URL = "https://github.com/BuildBandits/traghetto";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (

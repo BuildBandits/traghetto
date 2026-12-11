@@ -16,6 +16,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - Product site with the user and self-hosting guides in English and Italian:
   https://traghetto.buildbandits.com. `scripts/screenshots` (`pnpm screenshots`) captures its
   product tour from seeded placeholder data.
+- E-mail report: **Send now** sends today's report right away without changing the schedule,
+  once every 5 minutes (migration 0020).
+- The Traghetto icon in the sidebar opens the GitHub repository.
 
 ### Changed
 

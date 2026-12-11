@@ -9,7 +9,7 @@ import { Conflicts } from "./Conflicts";
 import { Gate } from "./Gate";
 import { Overview } from "./Overview";
 import { icons } from "./icons";
-import { PrivacyPolicy, TermsOfService } from "./Legal";
+import { PROJECT_URL, PrivacyPolicy, TermsOfService } from "./Legal";
 import { Profiles } from "./Profiles";
 import { Settings, TimeZoneNotice } from "./Settings";
 import { type Language, language, LANGUAGES, setLanguage, strings } from "./strings";
@@ -238,13 +238,21 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
         </nav>
         <div className={`${menuOpen ? "flex" : "hidden"} mt-auto flex-col md:flex`}>
           <div className="mb-3.5 hidden flex-col items-center gap-1.5 md:flex">
-            <img
-              src="/icon-192.png"
-              alt=""
-              width={88}
-              height={88}
-              className="opacity-45 transition-opacity hover:opacity-75 motion-reduce:transition-none"
-            />
+            <a
+              href={PROJECT_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              title={strings.landing.sourceCode}
+              className="rounded-lg"
+            >
+              <img
+                src="/icon-192.png"
+                alt={strings.landing.sourceCode}
+                width={88}
+                height={88}
+                className="opacity-45 transition-opacity hover:opacity-75 motion-reduce:transition-none"
+              />
+            </a>
             <span className="font-display font-semibold opacity-80">
               <Wordmark />
             </span>
