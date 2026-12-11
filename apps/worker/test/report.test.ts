@@ -76,10 +76,31 @@ describe("report settings", () => {
   it("is off and not offered until the channel is ready", async () => {
     const { app, cookie } = await setup();
     const r = await (await app.request("/api/v1/report", { cookie })).json();
-    expect(r).toMatchObject({ status: "off", channelReady: false });
+    expect(r).toMatchObject({ status: "off", channelReady: false, channelConfigured: false });
     expect(
       (await app.request("/api/v1/report", { method: "PUT", cookie, json: body })).status,
     ).toBe(409);
+  });
+
+  it("tells a saved but untested channel apart from a missing one", async () => {
+    const { app, cookie } = await setup();
+    await app.request("/api/v1/mail-channel", {
+      method: "PUT",
+      cookie,
+      json: {
+        kind: "smtp",
+        from: "report@contoso.com",
+        smtp: {
+          host: "smtp.example.com",
+          port: 465,
+          tls: "implicit",
+          user: "u",
+          password: "secret-value-1",
+        },
+      },
+    });
+    const r = await (await app.request("/api/v1/report", { cookie })).json();
+    expect(r).toMatchObject({ channelReady: false, channelConfigured: true });
   });
 
   it("sends a code and activates on the right code", async () => {

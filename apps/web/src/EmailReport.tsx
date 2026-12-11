@@ -191,7 +191,7 @@ export function ReportCard() {
     return (
       <Card>
         {header}
-        <p className="mt-3 text-sm">{t.notSetUp}</p>
+        <p className="mt-3 text-sm">{report.channelConfigured ? t.notTested : t.notSetUp}</p>
       </Card>
     );
   if (!settings.timeZone)

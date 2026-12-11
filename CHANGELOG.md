@@ -37,6 +37,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - The report e-mail has a header with the instance's icon and name, day blocks, a coloured sync
   status box and an "Open Traghetto" button; "Settings" in the footer links to the instance's
   Settings page.
+- The e-mail report card tells a send channel that is saved but not tested yet apart from a
+  missing one, instead of saying that e-mail sending is not set up.
 
 ## [0.7.0] - 2026-12-09
 

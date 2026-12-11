@@ -46,7 +46,9 @@ export async function readReport(env: Env, userId: string): Promise<ReportRow | 
 }
 
 async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
-  const channelReady = (await readChannel(env))?.ready ?? false;
+  const channel = await readChannel(env);
+  const channelReady = channel?.ready ?? false;
+  const channelConfigured = channel !== null;
   if (!row) {
     return {
       status: "off",
@@ -58,6 +60,7 @@ async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
       calendars: [],
       suspendedReason: null,
       channelReady,
+      channelConfigured,
     };
   }
   return {
@@ -70,6 +73,7 @@ async function view(env: Env, row: ReportRow | null): Promise<ReportSettings> {
     calendars: JSON.parse(row.calendars) as ReportCalendar[],
     suspendedReason: row.suspended_reason,
     channelReady,
+    channelConfigured,
   };
 }
 

@@ -300,6 +300,8 @@ export interface ReportSettings {
   suspendedReason: string | null;
   /** False until the owner configured and tested a send channel. */
   channelReady: boolean;
+  /** True once the owner saved a send channel, tested or not. */
+  channelConfigured: boolean;
 }
 
 /** GET /api/v1/mail-channel (owner). The SMTP password is never returned. */

@@ -519,6 +519,8 @@ export const en = {
     reportTitle: "E-mail report",
     reportHelp: "Your upcoming appointments and the sync status, by e-mail.",
     notSetUp: "E-mail sending is not set up yet.",
+    notTested:
+      "E-mail sending is set up but not tested yet. Reports start after a test e-mail goes through.",
     needsZone: "Set your time zone first.",
     frequency: "Frequency",
     off: "Off",

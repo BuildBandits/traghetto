@@ -529,6 +529,8 @@ export const it: Strings = {
     reportTitle: "Report via e-mail",
     reportHelp: "I tuoi prossimi appuntamenti e lo stato della sync, per e-mail.",
     notSetUp: "L'invio delle e-mail non è ancora configurato.",
+    notTested:
+      "L'invio delle e-mail è configurato ma non ancora provato. I report partono dopo un'e-mail di prova riuscita.",
     needsZone: "Prima imposta il fuso orario.",
     frequency: "Frequenza",
     off: "Spento",
