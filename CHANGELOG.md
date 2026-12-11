@@ -6,6 +6,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Changed
 
+- New typeface: Titillium Web (Accademia di Belle Arti di Urbino), bundled with the app, replaces
+  Inter and Space Grotesk.
+
 - Server error messages are shown in Italian in the Italian interface (#8); unknown or technical
   text, such as a mail server's reply, stays as sent.
 - Disconnecting an account first asks for confirmation and names the sync profiles that will be

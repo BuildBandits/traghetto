@@ -1,15 +1,16 @@
 @import "tailwindcss";
 /* Fonts are bundled with the app: the CSP allows no external hosts. */
-@import "@fontsource-variable/inter";
-@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/titillium-web/400.css";
+@import "@fontsource/titillium-web/600.css";
+@import "@fontsource/titillium-web/700.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens (0.5.0 prototype). Utilities read the CSS variables, so the dark theme only
    redefines the variables. Blue = actions and focus, green = "linked / in sync". */
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Titillium Web", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Titillium Web", ui-sans-serif, system-ui, sans-serif;
   --color-page: var(--cb-page);
   --color-surface: var(--cb-surface);
   --color-line: var(--cb-line);
