@@ -120,6 +120,11 @@ describe("Google as a source", () => {
       },
     });
     expect(e?.onlineMeetingUrl).toBe("https://meet.google.com/aaa-bbbb-ccc");
+    // Older events carry only hangoutLink, without conferenceData.
+    expect(
+      fromGoogleEvent("fam", { ...base, hangoutLink: "https://meet.google.com/ddd-eeee-fff" })
+        ?.onlineMeetingUrl,
+    ).toBe("https://meet.google.com/ddd-eeee-fff");
     expect(fromGoogleEvent("fam", { ...base, hangoutLink: "http://x.example" })).not.toHaveProperty(
       "onlineMeetingUrl",
     );

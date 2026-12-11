@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchDueProfiles, processSyncMessage } from "../src/sync/jobs";
 import { login, resetDb, testApp } from "./helpers";
 
+// The cases that run many sync passes; the rest keep the 15 s default (vitest.config.ts).
+const HEAVY_TIMEOUT_MS = 60_000;
+
 // Fixed clock: 2026-11-25T10:00:00Z. Window -15/+90 days.
 const NOW = Date.UTC(2026, 10, 25, 10);
 const WORK_CAL = "work-cal";
@@ -483,51 +486,60 @@ describe("one-way run", () => {
     expect(fake.activeCopies()).toEqual([]);
   });
 
-  it("pauses a large bulk delete before the first deletion, even beyond one run step", async () => {
-    const fake = currentFake!;
-    for (let i = 0; i < 200; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 80)));
-    const { app, cookie } = await seedConnections();
-    const profile = await createProfile(app, cookie);
-    await enable(app, cookie, profile.id);
-    for (let i = 0; i < 40 && fake.activeCopies().length < 200; i++) await run(profile.id);
-    expect(fake.activeCopies()).toHaveLength(200);
+  it(
+    "pauses a large bulk delete before the first deletion, even beyond one run step",
+    async () => {
+      const fake = currentFake!;
+      for (let i = 0; i < 200; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 80)));
+      const { app, cookie } = await seedConnections();
+      const profile = await createProfile(app, cookie);
+      await enable(app, cookie, profile.id);
+      for (let i = 0; i < 40 && fake.activeCopies().length < 200; i++) await run(profile.id);
+      expect(fake.activeCopies()).toHaveLength(200);
 
-    fake.source.clear();
-    await run(profile.id);
-    expect(fake.activeCopies()).toHaveLength(200);
-    const [p] = (await (
-      await app.request("/api/v1/sync-profiles", { cookie })
-    ).json()) as SyncProfileSummary[];
-    expect(p).toMatchObject({ health: "paused", healthReason: "bulk_delete_confirmation" });
-  });
+      fake.source.clear();
+      await run(profile.id);
+      expect(fake.activeCopies()).toHaveLength(200);
+      const [p] = (await (
+        await app.request("/api/v1/sync-profiles", { cookie })
+      ).json()) as SyncProfileSummary[];
+      expect(p).toMatchObject({ health: "paused", healthReason: "bulk_delete_confirmation" });
+      // Up to 40 sync passes over 200 events: under a loaded machine it ran past 15 s.
+    },
+    HEAVY_TIMEOUT_MS,
+  );
 
-  it("stops at the call budget and enqueues a continuation", async () => {
-    const fake = currentFake!;
-    fake.setPageSize(20);
-    for (let i = 0; i < 60; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 80)));
-    const { app, cookie } = await seedConnections();
-    const profile = await createProfile(app, cookie);
-    await enable(app, cookie, profile.id);
+  it(
+    "stops at the call budget and enqueues a continuation",
+    async () => {
+      const fake = currentFake!;
+      fake.setPageSize(20);
+      for (let i = 0; i < 60; i++) fake.source.set(`e${i}`, ev(`e${i}`, 1 + (i % 80)));
+      const { app, cookie } = await seedConnections();
+      const profile = await createProfile(app, cookie);
+      await enable(app, cookie, profile.id);
 
-    const queue: SyncJobMessage[] = [];
-    await run(profile.id, queue);
-    const first = fake.activeCopies().length;
-    expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(60);
-    expect(queue).toEqual([{ profileId: profile.id, trigger: "continuation" }]);
-    const runRow = await env.DB.prepare("SELECT outcome, provider_calls FROM sync_runs").first<{
-      outcome: string;
-      provider_calls: number;
-    }>();
-    expect(runRow!.outcome).toBe("partial");
-    expect(runRow!.provider_calls).toBeLessThanOrEqual(40);
-
-    for (let i = 0; i < 5 && queue.length > 0; i++) {
-      queue.length = 0;
+      const queue: SyncJobMessage[] = [];
       await run(profile.id, queue);
-    }
-    expect(fake.activeCopies()).toHaveLength(60);
-  });
+      const first = fake.activeCopies().length;
+      expect(first).toBeGreaterThan(0);
+      expect(first).toBeLessThan(60);
+      expect(queue).toEqual([{ profileId: profile.id, trigger: "continuation" }]);
+      const runRow = await env.DB.prepare("SELECT outcome, provider_calls FROM sync_runs").first<{
+        outcome: string;
+        provider_calls: number;
+      }>();
+      expect(runRow!.outcome).toBe("partial");
+      expect(runRow!.provider_calls).toBeLessThanOrEqual(40);
+
+      for (let i = 0; i < 5 && queue.length > 0; i++) {
+        queue.length = 0;
+        await run(profile.id, queue);
+      }
+      expect(fake.activeCopies()).toHaveLength(60);
+    },
+    HEAVY_TIMEOUT_MS,
+  );
 
   it("does not run a paused or disabled profile, and skips when the lease is held", async () => {
     const fake = currentFake!;

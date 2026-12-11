@@ -2,11 +2,15 @@ import { connect } from "cloudflare:sockets";
 import { addressOf, type OutgoingMail } from "./mime";
 import { sendSmtp, SmtpError, type SmtpConfig } from "./smtp";
 
-/** temporary: retry later. rejected: this recipient. auth/config: the channel itself. */
+/**
+ * temporary: retry later (after `retryDelaySeconds` when set). rejected: this recipient.
+ * auth/config: the channel itself.
+ */
 export class MailError extends Error {
   constructor(
     readonly kind: "temporary" | "rejected" | "auth" | "config",
     message: string,
+    readonly retryDelaySeconds?: number,
   ) {
     super(message);
     this.name = "MailError";
@@ -72,11 +76,9 @@ const CF_CONFIG = new Set([
   "E_SENDER_DOMAIN_NOT_AVAILABLE",
   "E_EMAIL_SENDING_NOT_READY",
 ]);
-const CF_TEMPORARY = new Set([
-  "E_RATE_LIMIT_EXCEEDED",
-  "E_DAILY_LIMIT_EXCEEDED",
-  "E_DELIVERY_FAILED",
-]);
+const CF_TEMPORARY = new Set(["E_RATE_LIMIT_EXCEEDED", "E_DELIVERY_FAILED"]);
+// An immediate retry would hit the same daily quota: wait an hour per attempt (3 attempts).
+const DAILY_LIMIT_DELAY_SECONDS = 3600;
 
 /** The binding takes a bare address or { email, name }, not "Name <addr>". */
 function cloudflareFrom(from: string): string | { email: string; name: string } {
@@ -103,6 +105,8 @@ export function cloudflareSender(binding: SendEmail, from: string): MailSender {
         if (CF_REJECTED.has(code)) throw new MailError("rejected", message);
         if (CF_CONFIG.has(code)) throw new MailError("config", message);
         if (CF_TEMPORARY.has(code)) throw new MailError("temporary", message);
+        if (code === "E_DAILY_LIMIT_EXCEEDED")
+          throw new MailError("temporary", message, DAILY_LIMIT_DELAY_SECONDS);
         throw new MailError(err instanceof TypeError ? "config" : "temporary", message);
       }
     },

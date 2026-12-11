@@ -31,9 +31,8 @@ export function addDays(date: string, n: number): string {
 }
 
 /**
- * UTC instant of local midnight of `date` in `timeZone`.
- * shortcut: assumes local midnight exists; zones whose DST change skips 00:00 can be off by the
- * jump, upgrade if users in such zones report wrong windows.
+ * UTC instant where `date` begins in `timeZone`: local midnight, or the end of the DST jump on
+ * days where the clocks skip 00:00 (for example 00:00 to 01:00).
  */
 export function zonedMidnightUtc(date: string, timeZone: string): string {
   const guess = Date.parse(`${date}T00:00:00Z`);
@@ -54,6 +53,14 @@ export function zonedMidnightUtc(date: string, timeZone: string): string {
   };
   let t = guess - offset(guess);
   t = guess - offset(t);
+  if (localParts(t, timeZone).date !== date || localParts(t - 60_000, timeZone).date === date) {
+    // Midnight does not exist that day: the first quarter hour already on `date` (offsets reach
+    // ±14 hours, hence the range).
+    // Transitions fall on quarter hours in every zone.
+    for (let x = guess - 15 * 3_600_000; x <= guess + 15 * 3_600_000; x += 15 * 60_000) {
+      if (localParts(x, timeZone).date === date) return new Date(x).toISOString();
+    }
+  }
   return new Date(t).toISOString();
 }
 
@@ -107,6 +114,8 @@ export interface ReportEvent {
 export interface ReportStatus {
   profileIssues: { name: string; reason: "error" | "reauth_required" | "paused" }[];
   unreadableCalendars: string[];
+  /** Read only in part: more events than the report reads per calendar. */
+  incompleteCalendars?: string[];
   newConflicts: number;
 }
 
@@ -121,6 +130,7 @@ const TEXT = {
     allGood: "All profiles are running.",
     issue: { error: "has errors", reauth_required: "needs a reconnect", paused: "is paused" },
     unreadable: "Not included (could not be read):",
+    incomplete: "Possibly incomplete (too many events to read):",
     conflicts: (n: number) => `${n} new conflict${n === 1 ? "" : "s"} since the last report.`,
     open: "Open Traghetto",
     headDaily: "Your appointments for today and tomorrow",
@@ -142,6 +152,7 @@ const TEXT = {
     allGood: "Tutti i profili funzionano.",
     issue: { error: "ha errori", reauth_required: "va ricollegato", paused: "è in pausa" },
     unreadable: "Non inclusi (non leggibili):",
+    incomplete: "Forse incompleti (troppi eventi da leggere):",
     conflicts: (n: number) =>
       `${n} ${n === 1 ? "nuovo conflitto" : "nuovi conflitti"} dall'ultimo report.`,
     open: "Apri Traghetto",
@@ -172,8 +183,6 @@ interface Line {
   calendar: string;
 }
 
-// shortcut: timed events are shown on their start day only; events that started before the window
-// or span midnight are not shown on later days, upgrade if users ask.
 export function composeReport(input: {
   frequency: "daily" | "weekly";
   period: string;
@@ -185,6 +194,10 @@ export function composeReport(input: {
 }): { subject: string; text: string; html: string } {
   const t = TEXT[input.language];
   const { days } = reportWindow(input.frequency, input.period, input.timeZone);
+  // Local midnights of every window day plus the day after: the bounds of each day.
+  const starts = [...days, addDays(days.at(-1)!, 1)].map((d) =>
+    zonedMidnightUtc(d, input.timeZone),
+  );
   const hm = (iso: string) =>
     new Intl.DateTimeFormat(t.locale, {
       timeZone: input.timeZone,
@@ -211,14 +224,29 @@ export function composeReport(input: {
         }
       }
     } else if (e.start.kind === "dateTime" && e.end.kind === "dateTime") {
-      const day = localParts(Date.parse(e.start.dateTime), input.timeZone).date;
-      if (!days.includes(day)) continue;
-      lines.push({
-        day,
-        sort: e.start.dateTime,
-        time: `${hm(e.start.dateTime)}–${hm(e.end.dateTime)}`,
-        ...common,
-      });
+      // One line per window day the event overlaps: it may start before the window or span
+      // midnight. Continuation lines sort with the day's all-day events.
+      const start = Date.parse(e.start.dateTime);
+      const end = Date.parse(e.end.dateTime);
+      for (const [i, day] of days.entries()) {
+        const dayStart = Date.parse(starts[i]!);
+        const dayEnd = Date.parse(starts[i + 1]!);
+        if (!(start < dayEnd && (end > dayStart || (start === end && start >= dayStart)))) continue;
+        const fromHere = start >= dayStart;
+        const endsHere = end <= dayEnd;
+        lines.push({
+          day,
+          sort: fromHere ? e.start.dateTime : "",
+          time: fromHere
+            ? endsHere
+              ? `${hm(e.start.dateTime)}–${hm(e.end.dateTime)}`
+              : `${hm(e.start.dateTime)} →`
+            : endsHere
+              ? `→ ${hm(e.end.dateTime)}`
+              : t.allDay,
+          ...common,
+        });
+      }
     }
   }
   // Instants, not strings: Google keeps the zone offset, Microsoft sends UTC. All-day lines first.
@@ -237,6 +265,9 @@ export function composeReport(input: {
     ...input.status.profileIssues.map((p) => `${p.name} ${t.issue[p.reason]}`),
     ...(input.status.unreadableCalendars.length
       ? [`${t.unreadable} ${input.status.unreadableCalendars.join(", ")}`]
+      : []),
+    ...(input.status.incompleteCalendars?.length
+      ? [`${t.incomplete} ${input.status.incompleteCalendars.join(", ")}`]
       : []),
     ...(input.status.newConflicts ? [t.conflicts(input.status.newConflicts)] : []),
   ];

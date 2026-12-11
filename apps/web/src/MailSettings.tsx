@@ -237,9 +237,18 @@ export function MailChannelCard() {
                   required={!status.smtp?.passwordSet}
                   autoComplete="new-password"
                   placeholder={status.smtp?.passwordSet ? t.passwordUnchanged : undefined}
+                  aria-describedby={status.smtp?.passwordSet ? "smtp-password-hint" : undefined}
                   onChange={(e) => setPassword(e.target.value)}
                   className={inputClass}
                 />
+                {status.smtp?.passwordSet && (
+                  <span
+                    id="smtp-password-hint"
+                    className="mt-1 block text-xs font-normal text-muted"
+                  >
+                    {t.passwordKeep}
+                  </span>
+                )}
               </label>
             </>
           )}

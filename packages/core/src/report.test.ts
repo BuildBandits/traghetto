@@ -35,6 +35,11 @@ describe("zonedMidnightUtc", () => {
     // 2026-03-29: clocks go forward at 02:00 in Rome; midnight is still UTC+1.
     expect(zonedMidnightUtc("2026-03-29", ROME)).toBe("2026-03-28T23:00:00.000Z");
   });
+  it("starts the day after the jump where the clocks skip midnight", () => {
+    // Santiago, 2026-09-06: 00:00 becomes 01:00 (UTC-4 to UTC-3), so the day starts at 04:00Z.
+    expect(zonedMidnightUtc("2026-09-06", "America/Santiago")).toBe("2026-09-06T04:00:00.000Z");
+    expect(zonedMidnightUtc("2026-09-07", "America/Santiago")).toBe("2026-09-07T03:00:00.000Z");
+  });
 });
 
 describe("dueReportPeriod", () => {
@@ -53,6 +58,14 @@ describe("dueReportPeriod", () => {
     // 2026-12-14 is a Monday.
     expect(dueReportPeriod(weekly, ROME, at("2026-12-13T09:00:00Z"))).toBeNull();
     expect(dueReportPeriod(weekly, ROME, at("2026-12-14T07:00:00Z"))).toBe("2026-12-14");
+  });
+  it("handles Sunday (ISO 7) and never fires a weekly report without a weekday", () => {
+    // 2026-12-13 is a Sunday.
+    const sunday = { frequency: "weekly" as const, weekday: 7, hour: 8, lastSentPeriod: null };
+    expect(dueReportPeriod(sunday, ROME, at("2026-12-13T07:00:00Z"))).toBe("2026-12-13");
+    expect(dueReportPeriod(sunday, ROME, at("2026-12-14T07:00:00Z"))).toBeNull();
+    const none = { ...sunday, weekday: null };
+    expect(dueReportPeriod(none, ROME, at("2026-12-13T07:00:00Z"))).toBeNull();
   });
 });
 
@@ -85,6 +98,12 @@ describe("reportWindow", () => {
   });
   it("covers seven days for weekly reports", () => {
     expect(reportWindow("weekly", "2026-12-14", ROME).days).toHaveLength(7);
+  });
+  it("spans the DST change: 23 hours on the day the clocks go forward", () => {
+    expect(reportWindow("daily", "2026-03-29", ROME)).toMatchObject({
+      timeMin: "2026-03-28T23:00:00.000Z",
+      timeMax: "2026-03-30T22:00:00.000Z",
+    });
   });
 });
 
@@ -243,6 +262,66 @@ describe("composeReport", () => {
     expect(r.text).toContain("2");
     expect(r.html).toContain("&lt;b&gt;Riunione&lt;/b&gt;");
     expect(r.html).not.toContain("<b>Riunione</b>");
+  });
+  it("lists timed events on every window day they cover", () => {
+    const r = composeReport({
+      ...base,
+      events: [
+        // 21:00 on Dec 9 to 10:00 on Dec 11 (Rome): started before the window, ends inside it.
+        {
+          calendarName: "Trip",
+          event: ev({
+            subject: "Conference",
+            start: { kind: "dateTime", dateTime: "2026-12-09T20:00:00Z", timeZone: "UTC" },
+            end: { kind: "dateTime", dateTime: "2026-12-11T09:00:00Z", timeZone: "UTC" },
+          }),
+        },
+        // 22:00 on Dec 10 to 02:00 on Dec 11.
+        {
+          calendarName: "Home",
+          event: ev({
+            subject: "Night shift",
+            start: { kind: "dateTime", dateTime: "2026-12-10T21:00:00Z", timeZone: "UTC" },
+            end: { kind: "dateTime", dateTime: "2026-12-11T01:00:00Z", timeZone: "UTC" },
+          }),
+        },
+        // Dec 12: after the window.
+        {
+          calendarName: "Home",
+          event: ev({
+            subject: "Later",
+            start: { kind: "dateTime", dateTime: "2026-12-12T09:00:00Z", timeZone: "UTC" },
+            end: { kind: "dateTime", dateTime: "2026-12-12T10:00:00Z", timeZone: "UTC" },
+          }),
+        },
+        // All day Dec 9 to Dec 12 (exclusive end): shown on both window days.
+        {
+          calendarName: "Home",
+          event: ev({
+            subject: "Holiday",
+            start: { kind: "date", date: "2026-12-09" },
+            end: { kind: "date", date: "2026-12-12" },
+          }),
+        },
+      ],
+    });
+    expect(r.text).toContain("All day  Conference · Trip");
+    expect(r.text).toContain("→ 10:00  Conference · Trip");
+    expect(r.text).toContain("22:00 →  Night shift · Home");
+    expect(r.text).toContain("→ 02:00  Night shift · Home");
+    expect(r.text).not.toContain("Later");
+    expect(r.text.match(/All day {2}Holiday/g)).toHaveLength(2);
+  });
+  it("uses the weekly subject and lists calendars read only in part", () => {
+    const r = composeReport({
+      ...base,
+      frequency: "weekly",
+      period: "2026-12-14",
+      events: [],
+      status: { ...base.status, incompleteCalendars: ["Team"] },
+    });
+    expect(r.subject).toBe("Traghetto: your appointments for the week");
+    expect(r.text).toContain("Possibly incomplete (too many events to read): Team");
   });
   it("omits the app link when appUrl is empty", () => {
     const r = composeReport({ ...base, appUrl: "", events: [] });

@@ -196,8 +196,10 @@ describe("report jobs", () => {
     await processReportMessage(env, { fetch: fetchFn, now: () => NOW }, msg());
     expect(fetchFn.calls.length).toBeLessThanOrEqual(40);
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toContain("Cal10");
-    expect(sent[0]!.text).not.toContain("Cal1,");
+    const text = sent[0]!.text;
+    // Read in part (pages left over) versus never read (budget gone): both are named.
+    expect(text).toMatch(/Possibly incomplete \(too many events to read\): Cal1, /);
+    expect(text).toMatch(/Not included \(could not be read\): .*Cal10/);
   });
 
   it("retries (temporary) on a send error that is not a MailError", async () => {
@@ -244,6 +246,39 @@ describe("report jobs", () => {
     } finally {
       env.SYNC_QUEUE.send = real;
     }
+  });
+
+  it("sends the other users' reports when one enqueue fails", async () => {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO users (id, display_name, created_at, updated_at) VALUES ('u2', 'Bob', ?1, ?1)",
+      ).bind(NOW),
+      env.DB.prepare(
+        "INSERT INTO user_settings (user_id, time_zone, updated_at) VALUES ('u2', 'Europe/Rome', ?)",
+      ).bind(NOW),
+      env.DB.prepare(
+        `INSERT INTO email_reports (user_id, status, frequency, weekday, hour, language, address, calendars, created_at, updated_at)
+         VALUES ('u2', 'active', 'daily', NULL, 7, 'en', 'bob@contoso.com', '[]', ?1, ?1)`,
+      ).bind(NOW),
+    ]);
+    const real = env.SYNC_QUEUE.send;
+    const queued: unknown[] = [];
+    let calls = 0;
+    env.SYNC_QUEUE.send = async (m: unknown) => {
+      if (calls++ === 0) throw new Error("queue down");
+      queued.push(m);
+      return {} as QueueSendResponse;
+    };
+    try {
+      expect(await dispatchDueReports(env, NOW)).toBe(1);
+    } finally {
+      env.SYNC_QUEUE.send = real;
+    }
+    expect(calls).toBe(2);
+    expect(queued).toHaveLength(1);
+    // Both periods stay claimed: the failed one is not sent twice by the next tick.
+    const { results } = await env.DB.prepare("SELECT last_sent_period FROM email_reports").all();
+    expect(results.every((r) => r.last_sent_period === "2026-12-10")).toBe(true);
   });
 
   it("sets last_report_at after a successful send", async () => {

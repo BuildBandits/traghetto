@@ -318,13 +318,15 @@ describe("error classes", () => {
         .send({ to: "alice@contoso.com", subject: "s", text: "t", html: "<p>t</p>" })
         .then(
           () => "none",
-          (e: MailError) => e.kind,
+          (e: MailError) => (e.retryDelaySeconds ? `${e.kind}+${e.retryDelaySeconds}` : e.kind),
         );
     };
     const coded = (code: string) => Object.assign(new Error("x"), { code });
     expect(await kindOf(coded("E_RECIPIENT_SUPPRESSED"))).toBe("rejected");
     expect(await kindOf(coded("E_SENDER_NOT_VERIFIED"))).toBe("config");
     expect(await kindOf(coded("E_RATE_LIMIT_EXCEEDED"))).toBe("temporary");
+    // The daily quota is retried an hour later, not right away.
+    expect(await kindOf(coded("E_DAILY_LIMIT_EXCEEDED"))).toBe("temporary+3600");
     expect(await kindOf(coded("E_SOMETHING_NEW"))).toBe("temporary");
     expect(await kindOf(new TypeError("bad"))).toBe("config");
   });

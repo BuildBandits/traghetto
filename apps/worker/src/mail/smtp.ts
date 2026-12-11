@@ -34,12 +34,15 @@ export class SmtpError extends Error {
 }
 
 const TIMEOUT_MS = 15_000;
+// Whole session, so a server that answers slowly cannot hold a send (or a test) for minutes.
+export const SESSION_TIMEOUT_MS = 60_000;
 
 class Conversation {
   private reader: ReadableStreamDefaultReader<Uint8Array>;
   private writer: WritableStreamDefaultWriter<Uint8Array>;
   private buffer = "";
   private decoder = new TextDecoder();
+  private deadline = Date.now() + SESSION_TIMEOUT_MS;
 
   constructor(private socket: SocketLike) {
     this.reader = socket.readable.getReader();
@@ -56,7 +59,7 @@ class Conversation {
         const timeout = new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new SmtpError(0, "SMTP server timed out", "network")),
-            TIMEOUT_MS,
+            Math.max(0, Math.min(TIMEOUT_MS, this.deadline - Date.now())),
           );
         });
         let read: ReadableStreamReadResult<Uint8Array>;

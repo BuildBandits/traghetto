@@ -15,7 +15,7 @@ import { sourceAdapter } from "../sync/adapters";
 import { Budget, countingFetch } from "../sync/engine";
 import { readReport, type ReportRow } from "./routes";
 
-// shortcut: a calendar with more pages than this is truncated, not reported as unreadable.
+// A calendar with more pages than this (or cut by the call budget) is listed as incomplete.
 const MAX_PAGES_PER_CALENDAR = 5;
 // Free plan: 50 subrequests per invocation; stay well under it (the send is outside this budget).
 const REPORT_CALL_BUDGET = 40;
@@ -141,6 +141,7 @@ export async function buildReport(
   const window = reportWindow(row.frequency, period, timeZone);
   const events: ReportEvent[] = [];
   const unreadable: string[] = [];
+  const incomplete: string[] = [];
   const calendars = JSON.parse(row.calendars) as ReportCalendar[];
   const connections = new Map(
     (
@@ -174,9 +175,10 @@ export async function buildReport(
       for (let i = 0; i < MAX_PAGES_PER_CALENDAR && budget.left >= 1; i++) {
         const r = await source.list({ timeMin: window.timeMin, timeMax: window.timeMax }, page);
         events.push(...r.events.map((event) => ({ event, calendarName: cal.name })));
-        if (!r.next) break;
         page = r.next;
+        if (!page) break;
       }
+      if (page) incomplete.push(cal.name);
     } catch {
       unreadable.push(cal.name);
     }
@@ -212,6 +214,7 @@ export async function buildReport(
               : "error",
       })),
       unreadableCalendars: unreadable,
+      incompleteCalendars: incomplete,
       newConflicts: conflicts?.n ?? 0,
     },
   });

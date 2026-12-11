@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildMime } from "../src/mail/mime";
 import { sendSmtp, SmtpError, type SocketLike } from "../src/mail/smtp";
 
@@ -122,6 +122,27 @@ describe("sendSmtp", () => {
     await sendSmtp({ ...config, password: "pässword" }, mail, () => socket, new Date(0));
     const bytes = new TextEncoder().encode("\0resend\0pässword");
     expect(received).toContain(`AUTH PLAIN ${btoa(String.fromCharCode(...bytes))}`);
+  });
+  it("gives up when the whole session runs past its deadline", async () => {
+    // Greets, then never answers: only the session deadline (not the 15 s read timeout) ends it.
+    const enc = new TextEncoder();
+    const socket: SocketLike = {
+      readable: new ReadableStream({ start: (c) => c.enqueue(enc.encode("220 hi\r\n")) }),
+      writable: new WritableStream(),
+      close: async () => {},
+      startTls: () => socket,
+    };
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => start);
+    try {
+      const sending = sendSmtp(config, mail, () => socket, new Date(0)).catch((e) => e);
+      clock.mockImplementation(() => start + 61_000);
+      const err = await sending;
+      expect(err).toBeInstanceOf(SmtpError);
+      expect((err as SmtpError).message).toBe("SMTP server timed out");
+    } finally {
+      clock.mockRestore();
+    }
   });
   it("throws SmtpError with the reply code when the login is refused", async () => {
     const { socket } = fakeServer({ EHLO: "250 AUTH PLAIN", AUTH: "535 5.7.8 bad credentials" });

@@ -511,6 +511,7 @@ export const it: Strings = {
     user: "Utente",
     password: "Password",
     passwordUnchanged: "Invariata",
+    passwordKeep: "Lascia vuoto per mantenere la password salvata.",
     save: "Salva",
     testTo: "Invia una prova a",
     sendTest: "Invia e-mail di prova",

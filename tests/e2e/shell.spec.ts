@@ -181,3 +181,41 @@ test("the e-mail report waits for the owner to set up sending", async ({ page })
   await expect(page.getByRole("heading", { name: "E-mail sending" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Cloudflare Email Service" })).toBeDisabled();
 });
+
+test("a saved report calendar whose account was removed can be unchecked", async ({ page }) => {
+  // The API is stubbed: a ready channel and an active report whose only calendar has no account.
+  const report = {
+    status: "active",
+    frequency: "daily",
+    weekday: null,
+    hour: 7,
+    language: "en",
+    address: "alice@contoso.com",
+    calendars: [{ connectionId: "gone", calendarId: "cal-1", name: "Old team" }],
+    suspendedReason: null,
+    channelReady: true,
+    channelConfigured: true,
+    lastSentAt: null,
+    nextAt: null,
+  };
+  await page.route("**/api/v1/report", (r) =>
+    r.request().method() === "GET" ? r.fulfill({ json: report }) : r.fallback(),
+  );
+  await page.route("**/api/v1/connections", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/v1/sync-profiles", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/v1/settings", (r) =>
+    r.request().method() === "GET"
+      ? r.fulfill({ json: { timeZone: "Europe/Rome", activityRetentionDays: 30 } })
+      : r.fallback(),
+  );
+  await signIn(page);
+  await page.goto("/report");
+  await page.getByRole("button", { name: "Edit" }).click();
+  const gone = page.getByRole("checkbox", { name: "Old team (not available)" });
+  await expect(gone).toBeChecked();
+  // Unchecked, it leaves the list: click, since uncheck() would wait to verify the state.
+  await gone.click();
+  await expect(gone).toHaveCount(0);
+  // With no calendar left the report cannot be saved.
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+});

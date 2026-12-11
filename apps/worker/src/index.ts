@@ -34,7 +34,9 @@ const handler: ExportedHandler<Env, QueueMessage> = {
         } catch (err) {
           // Only a temporary send failure is retried; anything else is acked below.
           if (err instanceof MailError && err.kind === "temporary") {
-            message.retry();
+            message.retry(
+              err.retryDelaySeconds ? { delaySeconds: err.retryDelaySeconds } : undefined,
+            );
             continue;
           }
           console.log(JSON.stringify({ event: "report_job_failed" }));

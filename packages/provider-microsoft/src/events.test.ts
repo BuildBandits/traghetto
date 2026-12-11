@@ -63,6 +63,10 @@ describe("Microsoft event reading", () => {
         graphEvent({ onlineMeeting: { joinUrl: "http://x.example" } }) as never,
       ),
     ).not.toHaveProperty("onlineMeetingUrl");
+    // Graph sends null for events without a meeting.
+    expect(fromGraphEvent("cal", graphEvent({ onlineMeeting: null }) as never)).not.toHaveProperty(
+      "onlineMeetingUrl",
+    );
   });
 
   it("keeps all-day events date-only with an exclusive end", () => {

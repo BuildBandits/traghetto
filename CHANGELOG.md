@@ -44,6 +44,17 @@ All notable changes are documented here. The project follows [Semantic Versionin
   Settings page.
 - The e-mail report card tells a send channel that is saved but not tested yet apart from a
   missing one, instead of saying that e-mail sending is not set up.
+- Report e-mail: timed events are listed on every day they cover (started before the window or
+  spanning midnight, with "22:00 →" and "→ 02:00"), and calendars read only in part are named as
+  possibly incomplete.
+- E-mail sending: Cloudflare's daily limit is retried an hour later instead of right away; an SMTP
+  session gives up after 60 seconds in total; the saved SMTP password has a visible "leave it empty"
+  hint.
+
+### Fixed
+
+- Report window on days where the clocks skip midnight (for example America/Santiago): the day
+  starts after the jump instead of an hour off.
 
 ## [0.7.0] - 2026-12-09
 

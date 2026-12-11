@@ -501,6 +501,7 @@ export const en = {
     user: "User",
     password: "Password",
     passwordUnchanged: "Unchanged",
+    passwordKeep: "Leave it empty to keep the saved password.",
     save: "Save",
     testTo: "Send a test to",
     sendTest: "Send test e-mail",
