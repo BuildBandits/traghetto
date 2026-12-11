@@ -74,7 +74,6 @@ export function ReportCard() {
           ),
         );
         setHour(r.hour);
-        setAddress(connections.find((c) => c.email)?.email ?? "");
         // Off: start from the calendars the user already syncs.
         const used = new Map<string, ReportCalendar>();
         for (const side of profiles.flatMap((p) => [p.source, p.destination])) {

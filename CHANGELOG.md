@@ -25,6 +25,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - The self-hosting and container guides moved to the product site; `docs/deployment/` keeps
   short pointers and the verification status. The e-mail settings link opens the guide in the
   interface language.
+- E-mail addresses are no longer pre-filled in "Send a test to" and the report's "Send to": the
+  fields start empty and suggest the addresses of the connected accounts.
 
 ## [0.7.0] - 2026-12-09
 

@@ -25,6 +25,7 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [testTo, setTestTo] = useState("");
+  const [suggested, setSuggested] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
       })
       .catch(() => setError(section("people").loadFailed));
     api<ConnectionSummary[]>("/connections")
-      .then((list) => setTestTo((v) => v || (list.find((c) => c.email)?.email ?? "")))
+      .then((list) => setSuggested([...new Set(list.flatMap((c) => (c.email ? [c.email] : [])))]))
       .catch(() => undefined);
   }, []);
 
@@ -230,10 +231,16 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
               <input
                 required
                 type="email"
+                list="mail-test-addresses"
                 value={testTo}
                 onChange={(e) => setTestTo(e.target.value)}
                 className={inputClass}
               />
+              <datalist id="mail-test-addresses">
+                {suggested.map((a) => (
+                  <option key={a} value={a} />
+                ))}
+              </datalist>
             </label>
             <Button type="submit" variant="secondary" disabled={busy}>
               {t.sendTest}
