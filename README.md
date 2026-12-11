@@ -7,7 +7,8 @@ running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on P
 > One-way and two-way synchronization between Microsoft 365 and Google Calendar, with real
 > recurring series, preview before anything is written, privacy options, passkeys and
 > invitations for family members, an experimental container target and an optional periodic
-> e-mail report of your upcoming appointments. Milestone 0.9.0 (hardening, validation, docs) is in progress.
+> e-mail report of your upcoming appointments, with its own page and a preview. The 0.9.0
+> checklist (hardening, validation, docs) below is complete.
 
 ## Goals
 
@@ -73,8 +74,10 @@ Features and improvements:
 - [x] Replace the authenticator app without removing it first
 - [x] Hide the sidebar title on desktop
 - [x] Optional fully self-hosted deployment (container, home lab) besides Cloudflare (experimental)
-- [ ] Signed-out home page for personal instances, not indexed by search engines (#6)
+- [x] Signed-out home page for personal instances, not indexed by search engines (#6)
 - [x] Product site with user and self-hosting docs (traghetto.buildbandits.com)
+- [x] Report page with the next send and a preview of the e-mail
+- [ ] Translated server error messages in the Italian interface (#8)
 
 ## Local development
 
