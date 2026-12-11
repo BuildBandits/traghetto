@@ -222,9 +222,10 @@ function SignIn({
 /** Signed-out home: what Traghetto is, with the sign-in (or invitation) card beside it. */
 export function Landing({ children }: { children: ReactNode }) {
   const l = strings.landing;
+  // Mobile order: brand and headline, sign-in, then the rest. Desktop: sign-in in its own column.
   return (
-    <main className="mx-auto grid max-w-5xl gap-10 px-4 py-12 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
-      <section className="min-w-0">
+    <main className="mx-auto grid max-w-5xl gap-x-10 gap-y-8 px-4 py-12 md:grid-cols-[1.15fr_1fr] md:py-20">
+      <header className="min-w-0 md:self-end">
         <div className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" width={56} height={56} />
           <span className="font-display text-2xl font-semibold">
@@ -232,7 +233,12 @@ export function Landing({ children }: { children: ReactNode }) {
           </span>
         </div>
         <h1 className="mt-6 text-3xl font-semibold text-balance md:text-4xl">{l.headline}</h1>
-        <p className="mt-3 text-muted">{l.intro}</p>
+      </header>
+      <div className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
+        {children}
+      </div>
+      <section className="min-w-0">
+        <p className="text-muted">{l.intro}</p>
         <ul className="mt-6 space-y-3">
           {l.points.map(([title, text]) => (
             <li key={title} className="grid grid-cols-[20px_minmax(0,1fr)] gap-3 text-sm">
@@ -244,6 +250,28 @@ export function Landing({ children }: { children: ReactNode }) {
             </li>
           ))}
         </ul>
+        <aside
+          aria-labelledby="personal-title"
+          className="mt-8 rounded-lg border border-line p-4 text-sm"
+        >
+          <h2 id="personal-title" className="font-medium">
+            {l.personalTitle}
+          </h2>
+          <p className="mt-1 text-muted">{l.personalText}</p>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+            {l.projectLinks.map(([label, href]) => (
+              <a
+                key={href}
+                href={href}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-brand underline"
+              >
+                {label}
+              </a>
+            ))}
+          </p>
+        </aside>
         <p className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <a className="underline hover:text-ink" href="/privacy">
             {l.privacy}
@@ -253,7 +281,6 @@ export function Landing({ children }: { children: ReactNode }) {
           </a>
         </p>
       </section>
-      <div className="min-w-0">{children}</div>
     </main>
   );
 }

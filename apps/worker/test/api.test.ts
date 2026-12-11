@@ -9,6 +9,13 @@ describe("API", () => {
     expect(await res.json()).toEqual({ status: "ok", version: pkg.version });
   });
 
+  it("asks search engines not to index Worker responses", async () => {
+    for (const path of ["/api/health", "/api/nope"]) {
+      const res = await SELF.fetch(`https://example.com${path}`);
+      expect(res.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    }
+  });
+
   it("unknown /api routes return a JSON 404", async () => {
     const res = await SELF.fetch("https://example.com/api/nope");
     expect(res.status).toBe(404);

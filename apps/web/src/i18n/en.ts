@@ -401,12 +401,20 @@ export const en = {
         "Every profile starts with a preview of what will be created, changed or removed.",
       ],
       [
-        "Runs in your own Cloudflare account",
-        "Self-hosted and open source (AGPL-3.0). Account tokens are encrypted and never leave it.",
+        "Self-hosted and open source",
+        "Runs in its owner's Cloudflare account or in a container (AGPL-3.0). Account tokens are encrypted and stay in this installation.",
       ],
     ] as [string, string][],
     privacy: "Privacy",
     sourceCode: "Traghetto on GitHub",
+    personalTitle: "A personal installation",
+    personalText:
+      "This is a private Traghetto installation run by its owner. Accounts are by invitation only. The Traghetto project does not run this instance and cannot see its data.",
+    projectLinks: [
+      ["Discover Traghetto", "https://traghetto.buildbandits.com/"],
+      ["Run your own Traghetto", "https://traghetto.buildbandits.com/docs/self-hosting/"],
+      ["Source code on GitHub", "https://github.com/BuildBandits/traghetto"],
+    ] as [string, string][],
     terms: "Terms",
   },
   invite: {

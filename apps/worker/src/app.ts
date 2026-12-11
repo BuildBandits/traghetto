@@ -30,6 +30,8 @@ export function createApp(deps: Deps) {
   app.use(async (c, next) => {
     c.set("deps", deps);
     await next();
+    // Personal instances stay out of search results (a courtesy signal, not protection).
+    c.header("X-Robots-Tag", "noindex, nofollow");
   });
   app.use("/v1/*", requireSameOrigin);
   app.use("/v1/*", async (c, next) => {

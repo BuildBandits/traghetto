@@ -19,6 +19,10 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - E-mail report: **Send now** sends today's report right away without changing the schedule,
   once every 5 minutes (migration 0020).
 - The Traghetto icon in the sidebar opens the GitHub repository.
+- Signed-out home page for a personal installation (#6): sign-in comes right after the
+  headline on phones, a "personal installation" note, links to the product site, the
+  self-hosting guide and the repository. Search engines are asked not to index the instance
+  (`noindex` meta tag, `X-Robots-Tag` on assets and API, `robots.txt`).
 
 ### Changed
 

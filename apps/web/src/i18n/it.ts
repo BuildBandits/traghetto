@@ -409,12 +409,20 @@ export const it: Strings = {
         "Ogni profilo parte da un'anteprima di cosa verrà creato, modificato o rimosso.",
       ],
       [
-        "Gira nel tuo account Cloudflare",
-        "Self-hosted e open source (AGPL-3.0). I token degli account sono cifrati e non escono da lì.",
+        "Self-hosted e open source",
+        "Gira nell'account Cloudflare del proprietario o in un container (AGPL-3.0). I token degli account sono cifrati e restano in questa installazione.",
       ],
     ] as [string, string][],
     privacy: "Privacy",
     sourceCode: "Traghetto su GitHub",
+    personalTitle: "Un'installazione personale",
+    personalText:
+      "Questa è un'installazione privata di Traghetto, gestita dal suo proprietario. Gli account sono solo su invito. Il progetto Traghetto non gestisce questa istanza e non ne vede i dati.",
+    projectLinks: [
+      ["Scopri Traghetto", "https://traghetto.buildbandits.com/it/"],
+      ["Installa il tuo Traghetto", "https://traghetto.buildbandits.com/it/docs/self-hosting/"],
+      ["Codice su GitHub", "https://github.com/BuildBandits/traghetto"],
+    ] as [string, string][],
     terms: "Termini",
   },
   invite: {

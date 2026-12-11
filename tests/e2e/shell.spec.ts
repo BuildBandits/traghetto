@@ -29,6 +29,20 @@ test.describe("signed out", () => {
     // The signed-out home explains what Traghetto is and links the legal pages.
     await expect(page.getByRole("heading", { level: 1 })).toContainText("in sync");
     await expect(page.getByRole("link", { name: "Privacy" })).toBeVisible();
+    // A personal installation: stated as such, linked to the project, kept out of search results.
+    expect(res?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+    await expect(page.locator("meta[name=robots]")).toHaveAttribute("content", "noindex, nofollow");
+    const box = page.getByRole("complementary", { name: "A personal installation" });
+    await expect(box).toContainText("by invitation only");
+    for (const [name, href] of [
+      ["Discover Traghetto", "https://traghetto.buildbandits.com/"],
+      ["Run your own Traghetto", "https://traghetto.buildbandits.com/docs/self-hosting/"],
+      ["Source code on GitHub", "https://github.com/BuildBandits/traghetto"],
+    ]) {
+      await expect(box.getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+    const robots = await page.request.get("/robots.txt");
+    expect(await robots.text()).toContain("Disallow: /api/");
   });
 
   test("the password alone is followed by a second step", async ({ page }) => {
