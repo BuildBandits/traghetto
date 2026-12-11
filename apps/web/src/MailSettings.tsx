@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { StepUp } from "./Security";
 import { section } from "./strings";
-import { Button, Card, ErrorText, inputClass } from "./ui";
+import { Button, Card, CardHead, ErrorText, inputClass, Pill } from "./ui";
 
 const t = section("mailPage");
 
@@ -26,6 +26,7 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
   const [password, setPassword] = useState("");
   const [testTo, setTestTo] = useState("");
   const [suggested, setSuggested] = useState<string[]>([]);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
           : { kind, from, smtp: { host, port, tls, user, password } };
       setStatus(await api<MailChannelStatus>("/mail-channel", { method: "PUT", json }));
       setPassword("");
+      setEditing(false);
       setNotice(section("settingsPage").saved);
       onChange();
     });
@@ -96,136 +98,170 @@ export function MailChannelCard({ onChange }: { onChange: () => void }) {
 
   if (!status) return error ? <ErrorText>{error}</ErrorText> : null;
   const field = "block text-sm font-medium";
+  // Not set up yet: the form is the only thing to show.
+  const open = editing || !status.kind;
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold">{t.channelTitle}</h2>
-      <p className="mt-1 text-sm text-muted">{t.channelHelp}</p>
-      <form onSubmit={save} className="mt-3 grid gap-4 md:grid-cols-2">
-        <fieldset className="md:col-span-2">
-          <legend className="text-sm font-medium">{t.method}</legend>
-          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="mail-kind"
-                checked={kind === "cloudflare"}
-                disabled={!status.cloudflareAvailable}
-                aria-describedby={status.cloudflareAvailable ? undefined : "mail-cf-missing"}
-                onChange={() => setKind("cloudflare")}
-              />
-              {t.cloudflare}
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="mail-kind"
-                checked={kind === "smtp"}
-                onChange={() => setKind("smtp")}
-              />
-              {t.smtp}
-            </label>
-          </div>
-          {!status.cloudflareAvailable && (
-            <p id="mail-cf-missing" className="mt-1 text-xs text-muted">
-              {t.cloudflareMissing}{" "}
-              <a
-                href={t.guideUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="text-brand underline"
-              >
-                {t.guideLink}
-              </a>
-            </p>
-          )}
-        </fieldset>
-        <label className={field}>
-          {t.from}
-          <input
-            required
-            value={from}
-            placeholder="Traghetto <traghetto@contoso.com>"
-            onChange={(e) => setFrom(e.target.value)}
-            className={inputClass}
-          />
-        </label>
-        {kind === "smtp" && (
-          <>
-            <label className={field}>
-              {t.host}
-              <input
-                required
-                value={host}
-                placeholder="smtp.example.com"
-                onChange={(e) => setHost(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label className={field}>
-              {t.tls}
-              <select
-                value={tls}
-                onChange={(e) => {
-                  const next = e.target.value as "implicit" | "starttls";
-                  setTls(next);
-                  setPort(next === "implicit" ? 465 : 587);
-                }}
-                className={inputClass}
-              >
-                <option value="implicit">{t.tlsImplicit}</option>
-                <option value="starttls">{t.tlsStarttls}</option>
-              </select>
-            </label>
-            <label className={field}>
-              {t.port}
-              <input
-                required
-                type="number"
-                min={1}
-                max={65535}
-                value={port}
-                onChange={(e) => setPort(Number(e.target.value))}
-                className={inputClass}
-              />
-            </label>
-            <label className={field}>
-              {t.user}
-              <input
-                required
-                value={user}
-                autoComplete="off"
-                onChange={(e) => setUser(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label className={field}>
-              {t.password}
-              <input
-                type="password"
-                value={password}
-                required={!status.smtp?.passwordSet}
-                autoComplete="new-password"
-                placeholder={status.smtp?.passwordSet ? t.passwordUnchanged : undefined}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-          </>
-        )}
-        <div className="md:col-span-2">
-          <Button type="submit" disabled={busy}>
-            {t.save}
+      <CardHead
+        title={t.channelTitle}
+        pill={
+          !status.kind ? (
+            <Pill tone="idle">{t.badge.notSetUp}</Pill>
+          ) : status.ready ? (
+            <Pill tone="ok">{t.badge.ready}</Pill>
+          ) : (
+            <Pill tone="warn">{t.badge.notTested}</Pill>
+          )
+        }
+      />
+      {!open && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="min-w-0 wrap-anywhere">
+            <b className="font-medium">{status.kind === "smtp" ? t.smtp : t.cloudflare}</b>
+            <span className="text-muted">
+              {status.kind === "smtp" && status.smtp
+                ? ` · ${status.smtp.host}:${status.smtp.port} · ${status.smtp.tls === "implicit" ? "TLS" : "STARTTLS"}`
+                : ""}
+              {status.from ? ` · ${status.from}` : ""}
+            </span>
+          </p>
+          <Button variant="secondary" onClick={() => setEditing(true)}>
+            {t.edit}
           </Button>
         </div>
-      </form>
+      )}
+      {open && <p className="mt-1 text-sm text-muted">{t.channelHelp}</p>}
+      {open && (
+        <form onSubmit={save} className="mt-3 grid gap-4 md:grid-cols-2">
+          <fieldset className="md:col-span-2">
+            <legend className="text-sm font-medium">{t.method}</legend>
+            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="mail-kind"
+                  checked={kind === "cloudflare"}
+                  disabled={!status.cloudflareAvailable}
+                  aria-describedby={status.cloudflareAvailable ? undefined : "mail-cf-missing"}
+                  onChange={() => setKind("cloudflare")}
+                />
+                {t.cloudflare}
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="mail-kind"
+                  checked={kind === "smtp"}
+                  onChange={() => setKind("smtp")}
+                />
+                {t.smtp}
+              </label>
+            </div>
+            {!status.cloudflareAvailable && (
+              <p id="mail-cf-missing" className="mt-1 text-xs text-muted">
+                {t.cloudflareMissing}{" "}
+                <a
+                  href={t.guideUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="text-brand underline"
+                >
+                  {t.guideLink}
+                </a>
+              </p>
+            )}
+          </fieldset>
+          <label className={field}>
+            {t.from}
+            <input
+              required
+              value={from}
+              placeholder="Traghetto <traghetto@contoso.com>"
+              onChange={(e) => setFrom(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+          {kind === "smtp" && (
+            <>
+              <label className={field}>
+                {t.host}
+                <input
+                  required
+                  value={host}
+                  placeholder="smtp.example.com"
+                  onChange={(e) => setHost(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <label className={field}>
+                {t.tls}
+                <select
+                  value={tls}
+                  onChange={(e) => {
+                    const next = e.target.value as "implicit" | "starttls";
+                    setTls(next);
+                    setPort(next === "implicit" ? 465 : 587);
+                  }}
+                  className={inputClass}
+                >
+                  <option value="implicit">{t.tlsImplicit}</option>
+                  <option value="starttls">{t.tlsStarttls}</option>
+                </select>
+              </label>
+              <label className={field}>
+                {t.port}
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={port}
+                  onChange={(e) => setPort(Number(e.target.value))}
+                  className={inputClass}
+                />
+              </label>
+              <label className={field}>
+                {t.user}
+                <input
+                  required
+                  value={user}
+                  autoComplete="off"
+                  onChange={(e) => setUser(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <label className={field}>
+                {t.password}
+                <input
+                  type="password"
+                  value={password}
+                  required={!status.smtp?.passwordSet}
+                  autoComplete="new-password"
+                  placeholder={status.smtp?.passwordSet ? t.passwordUnchanged : undefined}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+            </>
+          )}
+          <div className="flex flex-wrap gap-2 md:col-span-2">
+            <Button type="submit" disabled={busy}>
+              {t.save}
+            </Button>
+            {status.kind && (
+              <Button variant="secondary" disabled={busy} onClick={() => setEditing(false)}>
+                {t.cancel}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
 
       {status.kind && (
-        <form onSubmit={sendTest} className="mt-4 border-t border-line pt-4">
-          <p className={`text-sm ${status.ready ? "text-ok" : "text-muted"}`}>
-            {status.ready ? t.ready : t.notReady}
-          </p>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
+        <form onSubmit={sendTest} className="mt-3">
+          {!status.ready && <p className="text-sm text-warn">{t.notReady}</p>}
+          <div className="mt-1 flex flex-wrap items-end gap-2">
             <label className="block min-w-48 flex-1 text-sm font-medium">
               {t.testTo}
               <input

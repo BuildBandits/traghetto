@@ -31,6 +31,12 @@ All notable changes are documented here. The project follows [Semantic Versionin
   interface language.
 - E-mail addresses are no longer pre-filled in "Send a test to" and the report's "Send to": the
   fields start empty and suggest the addresses of the connected accounts.
+- Settings: the "E-mail sending" and "E-mail report" cards show their state as a badge (Ready,
+  Not tested, Active, To confirm, Paused, Off) and, once set up, a one-line summary with an
+  **Edit** button instead of the full form.
+- The report e-mail has a header with the instance's icon and name, day blocks, a coloured sync
+  status box and an "Open Traghetto" button; "Settings" in the footer links to the instance's
+  Settings page.
 
 ## [0.7.0] - 2026-12-09
 

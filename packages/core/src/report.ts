@@ -107,7 +107,13 @@ const TEXT = {
     unreadable: "Not included (could not be read):",
     conflicts: (n: number) => `${n} new conflict${n === 1 ? "" : "s"} since the last report.`,
     open: "Open Traghetto",
-    footer: "You get this e-mail because you turned the report on. Turn it off in Settings.",
+    headDaily: "Your appointments for today and tomorrow",
+    headWeekly: "Your appointments for the week",
+    footer: [
+      "You get this e-mail because you turned the report on. Turn it off in ",
+      "Settings",
+      ".",
+    ],
     locale: "en-GB",
   },
   it: {
@@ -123,7 +129,13 @@ const TEXT = {
     conflicts: (n: number) =>
       `${n} ${n === 1 ? "nuovo conflitto" : "nuovi conflitti"} dall'ultimo report.`,
     open: "Apri Traghetto",
-    footer: "Ricevi questa e-mail perché hai attivato il report. Lo disattivi nelle Impostazioni.",
+    headDaily: "I tuoi appuntamenti di oggi e domani",
+    headWeekly: "I tuoi appuntamenti della settimana",
+    footer: [
+      "Ricevi questa e-mail perché hai attivato il report. Lo disattivi nelle ",
+      "Impostazioni",
+      ".",
+    ],
     locale: "it-IT",
   },
 } as const;
@@ -214,48 +226,73 @@ export function composeReport(input: {
   ];
   if (statusLines.length === 0) statusLines.push(t.allGood);
 
+  const BLUE = "#064bc5";
+  const app = input.appUrl.replace(/\/+$/, "");
+  const [footStart, footLink, footEnd] = t.footer;
   const text: string[] = [];
   const html: string[] = [
-    '<div style="font-family:Arial,sans-serif;font-size:14px;color:#111;max-width:640px">',
+    '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#111;max-width:640px">',
+    '<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e3e8f0"><tr>',
+    '<td style="padding:4px 0 12px">' +
+      // Remote image: mail clients may hold it until the reader allows images; the name still shows.
+      (app
+        ? `<img src="${escapeHtml(app)}/icon-192.png" width="32" height="32" alt="" style="vertical-align:middle;border-radius:7px"> `
+        : "") +
+      `<span style="vertical-align:middle;color:${BLUE};font-size:19px;font-weight:bold">Traghetto</span></td>`,
+    `<td align="right" style="padding:4px 0 12px;color:#666;font-size:13px">${escapeHtml(
+      input.frequency === "daily" ? t.headDaily : t.headWeekly,
+    )}</td></tr></table>`,
   ];
   if (lines.length === 0) {
     text.push(t.none, "");
-    html.push(`<p>${escapeHtml(t.none)}</p>`);
+    html.push(`<p style="margin:18px 0 0">${escapeHtml(t.none)}</p>`);
   }
   for (const day of days) {
     const ofDay = lines.filter((l) => l.day === day);
     if (ofDay.length === 0) continue;
     text.push(dayTitle(day));
-    html.push(`<h3 style="margin:16px 0 4px">${escapeHtml(dayTitle(day))}</h3>`);
-    html.push('<table cellpadding="4" style="border-collapse:collapse">');
+    html.push(
+      `<div style="margin:18px 0 0;border-left:3px solid ${BLUE};padding-left:12px">`,
+      `<div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:${BLUE};font-weight:bold">${escapeHtml(dayTitle(day))}</div>`,
+    );
     for (const l of ofDay) {
       text.push(
         `  ${l.time}  ${[l.title, l.location, l.calendar].filter(Boolean).join(" · ")}`,
         ...(l.link ? [`    ${l.link}`] : []),
       );
       html.push(
-        `<tr><td style="white-space:nowrap;vertical-align:top;color:#555">${escapeHtml(l.time)}</td>` +
-          `<td><strong>${escapeHtml(l.title)}</strong>` +
-          (l.location ? ` · ${escapeHtml(l.location)}` : "") +
-          ` <span style="color:#555">· ${escapeHtml(l.calendar)}</span>` +
-          (l.link ? `<br><a href="${escapeHtml(l.link)}">${escapeHtml(l.link)}</a>` : "") +
-          "</td></tr>",
+        '<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px"><tr>' +
+          `<td width="110" style="vertical-align:top;color:#555;font-size:13px;white-space:nowrap">${escapeHtml(l.time)}</td>` +
+          `<td style="vertical-align:top"><div style="font-weight:bold">${escapeHtml(l.title)}</div>` +
+          `<div style="color:#666;font-size:12px">${escapeHtml([l.location, l.calendar].filter(Boolean).join(" · "))}</div>` +
+          (l.link
+            ? `<div style="font-size:12px"><a href="${escapeHtml(l.link)}">${escapeHtml(l.link)}</a></div>`
+            : "") +
+          "</td></tr></table>",
       );
     }
     text.push("");
-    html.push("</table>");
+    html.push("</div>");
   }
+  const allGood = statusLines.length === 1 && statusLines[0] === t.allGood;
   text.push(t.status, ...statusLines.map((s) => `- ${s}`), "");
-  if (input.appUrl) text.push(`${t.open}: ${input.appUrl}`, "");
-  text.push(t.footer);
+  if (app) text.push(`${t.open}: ${app}`, "");
+  text.push(`${footStart}${footLink}${footEnd}` + (app ? ` ${app}/settings` : ""));
   html.push(
-    `<h3 style="margin:24px 0 4px">${escapeHtml(t.status)}</h3><ul>`,
-    ...statusLines.map((s) => `<li>${escapeHtml(s)}</li>`),
-    "</ul>",
-    ...(input.appUrl
-      ? [`<p><a href="${escapeHtml(input.appUrl)}">${escapeHtml(t.open)}</a></p>`]
+    `<div style="margin-top:24px;font-weight:bold">${escapeHtml(t.status)}</div>`,
+    `<div style="margin-top:6px;padding:10px 12px;border-radius:8px;background:${allGood ? "#e7f6ec;color:#17663a" : "#fff4e0;color:#8a5300"}">` +
+      statusLines.map((s) => escapeHtml(s)).join("<br>") +
+      "</div>",
+    ...(app
+      ? [
+          `<p style="margin:20px 0"><a href="${escapeHtml(app)}" style="display:inline-block;background:${BLUE};color:#fff;text-decoration:none;font-weight:bold;padding:9px 16px;border-radius:8px">${escapeHtml(t.open)}</a></p>`,
+        ]
       : []),
-    `<p style="color:#777;font-size:12px">${escapeHtml(t.footer)}</p></div>`,
+    `<p style="color:#888;font-size:12px">${escapeHtml(footStart)}` +
+      (app
+        ? `<a href="${escapeHtml(app)}/settings" style="color:#888">${escapeHtml(footLink)}</a>`
+        : escapeHtml(footLink)) +
+      `${escapeHtml(footEnd)}</p></div>`,
   );
   return {
     subject: input.frequency === "daily" ? t.subjectDaily : t.subjectWeekly,

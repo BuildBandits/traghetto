@@ -102,6 +102,16 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
+/** Card title with a status badge in the top-right corner. */
+export function CardHead({ title, pill }: { title: string; pill?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {pill}
+    </div>
+  );
+}
+
 export function Button({
   variant = "primary",
   className = "",

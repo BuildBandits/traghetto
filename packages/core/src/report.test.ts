@@ -229,5 +229,12 @@ describe("composeReport", () => {
     expect(r.text).not.toContain("Open Traghetto");
     expect(r.html).not.toContain("Open Traghetto");
     expect(r.html).not.toContain("<a ");
+    expect(r.html).not.toContain("<img");
+  });
+  it("shows the instance icon and links the footer to its settings page", () => {
+    const r = composeReport({ ...base, events: [] });
+    expect(r.html).toContain('src="https://calendar.contoso.com/icon-192.png"');
+    expect(r.html).toContain('href="https://calendar.contoso.com/settings"');
+    expect(r.text).toContain("https://calendar.contoso.com/settings");
   });
 });
