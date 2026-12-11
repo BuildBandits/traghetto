@@ -335,5 +335,11 @@ describe("composeReport", () => {
     expect(r.html).toContain('src="https://calendar.contoso.com/icon-192.png"');
     expect(r.html).toContain('href="https://calendar.contoso.com/settings"');
     expect(r.text).toContain("https://calendar.contoso.com/settings");
+    const slashes = composeReport({
+      ...base,
+      appUrl: "https://calendar.contoso.com//",
+      events: [],
+    });
+    expect(slashes.html).toContain('href="https://calendar.contoso.com/settings"');
   });
 });

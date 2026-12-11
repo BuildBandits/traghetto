@@ -274,7 +274,9 @@ export function composeReport(input: {
   if (statusLines.length === 0) statusLines.push(t.allGood);
 
   const BLUE = "#064bc5";
-  const app = input.appUrl.replace(/\/+$/, "");
+  // A loop, not /\/+$/: that regex is quadratic on long runs of "/" (CodeQL js/polynomial-redos).
+  let app = input.appUrl;
+  while (app.endsWith("/")) app = app.slice(0, -1);
   const [footStart, footLink, footEnd] = t.footer;
   const text: string[] = [];
   const html: string[] = [
