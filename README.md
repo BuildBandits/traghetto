@@ -3,7 +3,7 @@
 Open-source, cloud-native calendar synchronization between Microsoft 365 and Google Calendar,
 running on Cloudflare Workers. No desktop app, no Outlook add-in, no always-on PC.
 
-> **Status: pre-1.0 (0.7.0).**
+> **Status: pre-1.0 (0.8.0).**
 > One-way and two-way synchronization between Microsoft 365 and Google Calendar, with real
 > recurring series, preview before anything is written, privacy options, passkeys and
 > invitations for family members, an experimental container target and an optional periodic

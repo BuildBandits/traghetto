@@ -4,6 +4,17 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+### Known limitations
+
+- The container target is still experimental; Cloudflare Workers stays the reference deployment.
+- The Deploy to Cloudflare button has had little testing; `pnpm run deploy` from a clone is the
+  tested path.
+- Cloudflare Email Service on the Workers Free plan sends only to verified destination addresses;
+  use an SMTP server to reach any address.
+- Server error messages are shown in English also in the Italian interface (#8).
+
 ### Added
 
 - Periodic e-mail report: daily or weekly, your upcoming appointments from the calendars you
@@ -36,9 +47,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
   interface language.
 - E-mail addresses are no longer pre-filled in "Send a test to" and the report's "Send to": the
   fields start empty and suggest the addresses of the connected accounts.
-- Settings: the "E-mail sending" and "E-mail report" cards show their state as a badge (Ready,
-  Not tested, Active, To confirm, Paused, Off) and, once set up, a one-line summary with an
-  **Edit** button instead of the full form.
+- The "E-mail sending" and "E-mail report" cards show their state as a badge (Ready, Not
+  tested, Active, To confirm, Paused, Off) and, once set up, a summary with an **Edit** button
+  instead of the full form.
 - The report e-mail has a header with the instance's icon and name, day blocks, a coloured sync
   status box and an "Open Traghetto" button; "Settings" in the footer links to the instance's
   Settings page.
