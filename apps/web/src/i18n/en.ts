@@ -16,8 +16,6 @@ export const en = {
   account: {
     owner: "Owner",
     member: "Member",
-    preferences: "Theme and language",
-    language: "Language",
     menu: "Menu",
   },
   notImplemented: "Not implemented yet. Synchronization arrives in a later milestone.",

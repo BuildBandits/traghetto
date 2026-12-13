@@ -4,6 +4,12 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Changed
+
+- The sidebar no longer has the theme and language pop-up next to your name: both are in
+  **Settings**. The version moved under the Traghetto name, next to Privacy and Terms (next to the
+  name at the top on a phone).
+
 ## [0.8.1] - 2026-12-13
 
 ### Added

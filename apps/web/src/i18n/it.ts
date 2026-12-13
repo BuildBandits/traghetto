@@ -18,8 +18,6 @@ export const it: Strings = {
   account: {
     owner: "Proprietario",
     member: "Membro",
-    preferences: "Tema e lingua",
-    language: "Lingua",
     menu: "Menu",
   },
   notImplemented: "Non ancora disponibile.",

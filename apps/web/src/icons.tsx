@@ -72,23 +72,6 @@ export const icons = {
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
     </Icon>
   ),
-  system: (
-    <Icon className="size-[15px]">
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4" />
-    </Icon>
-  ),
-  light: (
-    <Icon className="size-[15px]">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </Icon>
-  ),
-  dark: (
-    <Icon className="size-[15px]">
-      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-    </Icon>
-  ),
   menu: (
     <Icon>
       <path d="M4 6h16M4 12h16M4 18h16" />
