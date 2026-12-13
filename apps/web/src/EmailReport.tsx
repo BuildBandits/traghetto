@@ -7,7 +7,8 @@ import type {
 } from "@traghetto/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
-import { errorText } from "./MailSettings";
+import { errorText, MailChannelCard } from "./MailSettings";
+import { useMe } from "./me";
 import { language, section, strings } from "./strings";
 import { Button, Card, CardHead, ErrorText, inputClass, Pill } from "./ui";
 import { useSettings } from "./userSettings";
@@ -38,7 +39,22 @@ const when = (ms: number, timeZone: string | null) =>
     minute: "2-digit",
   }).format(ms);
 
-/** Settings → E-mail report: every user picks when, where and which calendars. */
+/**
+ * The Report page: how the instance sends mail (owner only), then the user's own report. The
+ * report card reloads when the channel becomes ready or stops being ready.
+ */
+export function ReportPage() {
+  const me = useMe();
+  const [revision, setRevision] = useState(0);
+  return (
+    <>
+      {me?.role === "owner" && <MailChannelCard onReadyChange={() => setRevision((r) => r + 1)} />}
+      <ReportCard key={revision} />
+    </>
+  );
+}
+
+/** Report → E-mail report: every user picks when, where and which calendars. */
 export function ReportCard() {
   const settings = useSettings();
   const [report, setReport] = useState<ReportSettings | null>(null);

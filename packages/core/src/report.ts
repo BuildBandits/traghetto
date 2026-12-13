@@ -136,9 +136,9 @@ const TEXT = {
     headDaily: "Your appointments for today and tomorrow",
     headWeekly: "Your appointments for the week",
     footer: [
-      "You get this e-mail because you turned the report on. Turn it off in ",
-      "Settings",
-      ".",
+      "You get this e-mail because you turned the report on. Turn it off on the ",
+      "Report",
+      " page.",
     ],
     locale: "en-GB",
   },
@@ -159,8 +159,8 @@ const TEXT = {
     headDaily: "I tuoi appuntamenti di oggi e domani",
     headWeekly: "I tuoi appuntamenti della settimana",
     footer: [
-      "Ricevi questa e-mail perché hai attivato il report. Lo disattivi nelle ",
-      "Impostazioni",
+      "Ricevi questa e-mail perché hai attivato il report. Lo disattivi nella pagina ",
+      "Report",
       ".",
     ],
     locale: "it-IT",
@@ -327,7 +327,7 @@ export function composeReport(input: {
   const allGood = statusLines.length === 1 && statusLines[0] === t.allGood;
   text.push(t.status, ...statusLines.map((s) => `- ${s}`), "");
   if (app) text.push(`${t.open}: ${app}`, "");
-  text.push(`${footStart}${footLink}${footEnd}` + (app ? ` ${app}/settings` : ""));
+  text.push(`${footStart}${footLink}${footEnd}` + (app ? ` ${app}/report` : ""));
   html.push(
     `<div style="margin-top:24px;font-weight:bold">${escapeHtml(t.status)}</div>`,
     `<div style="margin-top:6px;padding:10px 12px;border-radius:8px;background:${allGood ? "#e7f6ec;color:#17663a" : "#fff4e0;color:#8a5300"}">` +
@@ -340,7 +340,7 @@ export function composeReport(input: {
       : []),
     `<p style="color:#888;font-size:12px">${escapeHtml(footStart)}` +
       (app
-        ? `<a href="${escapeHtml(app)}/settings" style="color:#888">${escapeHtml(footLink)}</a>`
+        ? `<a href="${escapeHtml(app)}/report" style="color:#888">${escapeHtml(footLink)}</a>`
         : escapeHtml(footLink)) +
       `${escapeHtml(footEnd)}</p></div>`,
   );

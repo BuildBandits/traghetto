@@ -177,8 +177,7 @@ test("the e-mail report waits for the owner to set up sending", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Report");
   await expect(page.getByRole("heading", { name: "E-mail report" })).toBeVisible();
   await expect(page.getByText("E-mail sending is not set up yet.")).toBeVisible();
-  // Owner sees the channel card in Settings; Cloudflare is not offered without the binding.
-  await nav.getByRole("link", { name: "Settings" }).click();
+  // The owner sets up sending on the same page; Cloudflare is not offered without the binding.
   await expect(page.getByRole("heading", { name: "E-mail sending" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Cloudflare Email Service" })).toBeDisabled();
 });
@@ -211,14 +210,18 @@ test("a saved report calendar whose account was removed can be unchecked", async
   );
   await signIn(page);
   await page.goto("/report");
-  await page.getByRole("button", { name: "Edit" }).click();
-  const gone = page.getByRole("checkbox", { name: "Old team (not available)" });
+  // The owner's "E-mail sending" card shares the page: stay inside the report card.
+  const card = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "E-mail report" }) });
+  await card.getByRole("button", { name: "Edit" }).click();
+  const gone = card.getByRole("checkbox", { name: "Old team (not available)" });
   await expect(gone).toBeChecked();
   // Unchecked, it leaves the list: click, since uncheck() would wait to verify the state.
   await gone.click();
   await expect(gone).toHaveCount(0);
   // With no calendar left the report cannot be saved.
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
 test("disconnecting an account names the profiles it deletes, and can be cancelled", async ({

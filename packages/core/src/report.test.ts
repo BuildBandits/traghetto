@@ -349,16 +349,16 @@ describe("composeReport", () => {
     expect(r.html).not.toContain("<a ");
     expect(r.html).not.toContain("<img");
   });
-  it("shows the instance icon and links the footer to its settings page", () => {
+  it("shows the instance icon and links the footer to its report page", () => {
     const r = composeReport({ ...base, events: [] });
     expect(r.html).toContain('src="https://calendar.contoso.com/icon-192.png"');
-    expect(r.html).toContain('href="https://calendar.contoso.com/settings"');
-    expect(r.text).toContain("https://calendar.contoso.com/settings");
+    expect(r.html).toContain('href="https://calendar.contoso.com/report"');
+    expect(r.text).toContain("https://calendar.contoso.com/report");
     const slashes = composeReport({
       ...base,
       appUrl: "https://calendar.contoso.com//",
       events: [],
     });
-    expect(slashes.html).toContain('href="https://calendar.contoso.com/settings"');
+    expect(slashes.html).toContain('href="https://calendar.contoso.com/report"');
   });
 });

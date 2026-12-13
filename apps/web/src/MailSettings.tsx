@@ -1,5 +1,5 @@
 import type { ConnectionSummary, MailChannelStatus } from "@traghetto/shared";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { StepUp } from "./Security";
 import { section } from "./strings";
@@ -15,8 +15,15 @@ export function errorText(err: unknown): string {
 }
 
 /** Settings → E-mail sending (owner only): Cloudflare Email Service or an SMTP server. */
-export function MailChannelCard() {
+/** Owner only. `onReadyChange` runs when the channel becomes ready or stops being ready. */
+export function MailChannelCard({ onReadyChange }: { onReadyChange?: () => void }) {
   const [status, setStatus] = useState<MailChannelStatus | null>(null);
+  const lastReady = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!status) return;
+    if (lastReady.current !== null && lastReady.current !== status.ready) onReadyChange?.();
+    lastReady.current = status.ready;
+  }, [status, onReadyChange]);
   const [kind, setKind] = useState<"cloudflare" | "smtp">("smtp");
   const [from, setFrom] = useState("");
   const [host, setHost] = useState("");

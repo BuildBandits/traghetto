@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Accounts } from "./Accounts";
 import { Activity } from "./Activity";
 import { Conflicts } from "./Conflicts";
-import { ReportCard } from "./EmailReport";
+import { ReportPage } from "./EmailReport";
 import { Gate } from "./Gate";
 import { Overview } from "./Overview";
 import { icons } from "./icons";
@@ -182,7 +182,7 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
           {page.key === "activity" && <Activity />}
           {page.key === "settings" && <Settings />}
           {page.key === "conflicts" && <Conflicts />}
-          {page.key === "report" && <ReportCard />}
+          {page.key === "report" && <ReportPage />}
         </div>
       </main>
     </div>

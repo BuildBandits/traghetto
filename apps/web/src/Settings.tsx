@@ -2,7 +2,6 @@ import { ACTIVITY_RETENTION_DAYS, type DataExport, type UserSettings } from "@tr
 import { type FormEvent, useMemo, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { icons } from "./icons";
-import { MailChannelCard } from "./MailSettings";
 import { useMe } from "./me";
 import { People, Profile } from "./People";
 import { Security, Sessions } from "./Security";
@@ -118,8 +117,6 @@ export function Settings() {
           </select>
         </label>
       </Card>
-
-      {me?.role === "owner" && <MailChannelCard />}
 
       <Security />
       <Sessions />

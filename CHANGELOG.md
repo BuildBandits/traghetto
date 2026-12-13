@@ -9,6 +9,13 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - The sidebar no longer has the theme and language pop-up next to your name: both are in
   **Settings**. The version moved under the Traghetto name, next to Privacy and Terms (next to the
   name at the top on a phone).
+- **E-mail sending** moved from **Settings** to the **Report** page, above the e-mail report, like
+  accounts and profiles have their own pages. The report card reloads when sending becomes ready.
+
+### Fixed
+
+- The footer of the report e-mail pointed to **Settings**; it now says to turn the report off on
+  the **Report** page and links there.
 
 ## [0.8.1] - 2026-12-13
 
