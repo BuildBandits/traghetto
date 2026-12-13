@@ -125,7 +125,7 @@ export function Profiles() {
                 {t.runAll(runnable.length)}
               </Button>
             )}
-            <Button onClick={() => setCreating(true)}>{t.create}</Button>
+            <Button onClick={() => setCreating(true)}>{t.createButton}</Button>
           </>,
           actions,
         )}

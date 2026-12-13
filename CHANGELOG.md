@@ -4,6 +4,11 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Changed
+
+- The button that opens a new sync profile on the **Profiles** page now just says **New**; the
+  form keeps its full title.
+
 ## [0.8.2] - 2026-12-13
 
 ### Changed

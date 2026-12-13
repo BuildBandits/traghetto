@@ -157,6 +157,7 @@ export const it: Strings = {
     loadFailed: "Impossibile caricare i profili di sincronizzazione.",
     none: "Ancora nessun profilo di sincronizzazione.",
     create: "Nuovo profilo di sincronizzazione",
+    createButton: "Nuovo",
     defaultName: "Lavoro verso famiglia",
     name: "Nome",
     source: "Copia da",

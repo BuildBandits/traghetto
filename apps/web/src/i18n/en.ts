@@ -154,6 +154,7 @@ export const en = {
     loadFailed: "Could not load sync profiles.",
     none: "No sync profiles yet.",
     create: "New sync profile",
+    createButton: "New",
     defaultName: "Work to family",
     name: "Name",
     source: "Copy from",
