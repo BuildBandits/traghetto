@@ -4,24 +4,26 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-13
+
 ### Added
 
 - Google birthdays have their own choice. Google marks every birthday private and does not let you
   change it, so a profile no longer treats them as private events: **Google birthdays** in the
   profile decides whether they are copied, as "Busy" or with their subject. The e-mail report
   leaves them out unless you tick **Include Google birthdays**, and then shows their name. Traghetto
-  never changes or deletes a birthday.
+  never changes or deletes a birthday (migration 0021).
 
 ### Changed
 
 - Profiles stop copying Google birthdays unless you turn them on. In one-way profiles, copies of
   birthdays already made are removed at the next run. In two-way profiles they stay until you
   delete them, and a deleted birthday copy is no longer created again.
-
+- The Italian interface, report e-mail and documentation say "sincronizzazione" instead of
+  "sync" (for example **Profili di sincronizzazione**), and "servizio" instead of "provider".
 - New typeface: Titillium Web (Accademia di Belle Arti di Urbino), bundled with the app, replaces
   Inter and Space Grotesk. Its letters are scaled to an x-height of 0.53 (`font-size-adjust`), a
   little larger, without changing the layout.
-
 - Server error messages are shown in Italian in the Italian interface (#8); unknown or technical
   text, such as a mail server's reply, stays as sent.
 - Disconnecting an account first asks for confirmation and names the sync profiles that will be
