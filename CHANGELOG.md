@@ -4,6 +4,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-13
+
 ### Changed
 
 - The sidebar no longer has the theme and language pop-up next to your name: both are in
