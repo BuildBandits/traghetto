@@ -559,6 +559,8 @@ export const en = {
     includeBirthdays: "Include Google birthdays",
     includeBirthdaysNote:
       "Google marks every birthday private. When included, the report shows them with their name.",
+    birthdaysIncluded: "Google birthdays included, with their name.",
+    birthdaysExcluded: "Google birthdays left out.",
     pending: "Enter the code we sent to confirm the address.",
     code: "Code",
     confirm: "Confirm",

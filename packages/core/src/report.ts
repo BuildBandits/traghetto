@@ -148,7 +148,7 @@ const TEXT = {
     allDay: "Tutto il giorno",
     busy: "Occupato",
     none: "Nessun appuntamento.",
-    status: "Stato della sync",
+    status: "Stato della sincronizzazione",
     allGood: "Tutti i profili funzionano.",
     issue: { error: "ha errori", reauth_required: "va ricollegato", paused: "è in pausa" },
     unreadable: "Non inclusi (non leggibili):",

@@ -7,7 +7,7 @@ export const it: Strings = {
   nav: {
     overview: "Panoramica",
     accounts: "Account",
-    profiles: "Profili di sync",
+    profiles: "Profili di sincronizzazione",
     activity: "Attività",
     conflicts: "Conflitti",
     report: "Report",
@@ -92,11 +92,11 @@ export const it: Strings = {
     hideCalendars: "Nascondi calendari",
     calendarsFailed: "Impossibile caricare i calendari. Riprova più tardi.",
     disconnect: "Scollega",
-    disconnectConfirm: "Scollegare questo account? Nessun profilo di sync lo usa.",
+    disconnectConfirm: "Scollegare questo account? Nessun profilo di sincronizzazione lo usa.",
     disconnectDeletes: (n: number) =>
       n === 1
-        ? "Scollegandolo cancelli anche il profilo di sync che usa questo account:"
-        : `Scollegandolo cancelli anche i ${n} profili di sync che usano questo account:`,
+        ? "Scollegandolo cancelli anche il profilo di sincronizzazione che usa questo account:"
+        : `Scollegandolo cancelli anche i ${n} profili di sincronizzazione che usano questo account:`,
     disconnectKeeps:
       "Gli eventi già copiati restano nei calendari. Puoi ricollegare l'account in seguito.",
     disconnectYes: "Scollega",
@@ -112,7 +112,7 @@ export const it: Strings = {
         "I permessi sul calendario non sono stati concessi. Ricollega l'account e consenti tutti i permessi richiesti.",
       invalid_state: "Il link di accesso è scaduto o è già stato usato. Ricomincia.",
       authentication_required: "La sessione di Traghetto è terminata. Accedi e ricomincia.",
-      instance_not_configured: "Questo provider non è ancora configurato.",
+      instance_not_configured: "Questo servizio non è ancora configurato.",
       default: "Collegamento dell'account non riuscito. Riprova.",
     },
   },
@@ -126,22 +126,23 @@ export const it: Strings = {
       confirm_deletes: (name: string) =>
         `«${name}» si è fermato prima di cancellare molte copie: conferma o mettilo in pausa.`,
       reconnect: (name: string) => `«${name}» aspetta che un account venga ricollegato.`,
-      problem: (name: string) => `«${name}» ha avuto un problema nell'ultima sync.`,
+      problem: (name: string) => `«${name}» ha avuto un problema nell'ultima sincronizzazione.`,
       stale: (name: string) => `«${name}» non viene eseguito da un po'.`,
     },
     reconnect: (account: string) => `Ricollega ${account}: l'accesso è scaduto o è stato revocato.`,
-    statProfiles: "Profili di sync",
+    statProfiles: "Profili di sincronizzazione",
     statProfilesDetail: (running: number, other: number) =>
-      `${running} in sync · ${other} da controllare o in pausa`,
+      `${running} sincronizzati · ${other} da controllare o in pausa`,
     statAccounts: "Account",
     statAccountsOk: "Tutti collegati",
     statAccountsReconnect: (n: number) => `${n} da ricollegare`,
     statDay: "Ultime 24 ore",
-    statDayDetail: (failures: number) => `modifiche copiate · ${failures} sync non riuscite`,
+    statDayDetail: (failures: number) =>
+      `modifiche copiate · ${failures} sincronizzazioni non riuscite`,
     allProfiles: "Tutti i profili",
     recentActivity: "Attività recente",
     allActivity: "Tutte le attività",
-    lastRun: (when: string) => `ultima sync ${when}`,
+    lastRun: (when: string) => `ultima sincronizzazione ${when}`,
     changes: (c: number, u: number, d: number) =>
       c + u + d === 0 ? "Nessuna modifica" : `${c} creati · ${u} aggiornati · ${d} cancellati`,
     state: {
@@ -151,13 +152,13 @@ export const it: Strings = {
       problem: "Problema",
       stale: "Ferma",
       paused: "In pausa",
-      in_sync: "In sync",
+      in_sync: "Sincronizzato",
     },
   },
   profiles: {
-    loadFailed: "Impossibile caricare i profili di sync.",
-    none: "Ancora nessun profilo di sync.",
-    create: "Nuovo profilo di sync",
+    loadFailed: "Impossibile caricare i profili di sincronizzazione.",
+    none: "Ancora nessun profilo di sincronizzazione.",
+    create: "Nuovo profilo di sincronizzazione",
     defaultName: "Lavoro verso famiglia",
     name: "Nome",
     source: "Copia da",
@@ -169,7 +170,7 @@ export const it: Strings = {
     chooseCalendar: "Scegli un calendario",
     pickCalendars: "Scegli entrambi i calendari.",
     needAccounts:
-      "La destinazione deve essere un account dell'altro provider collegato in scrittura. Collegalo prima in Account.",
+      "La destinazione deve essere un account dell'altro servizio collegato in scrittura. Collegalo prima in Account.",
     providerName: { microsoft: "Microsoft 365", google: "Google" },
     pastDays: "Giorni nel passato (0–365)",
     futureDays: "Giorni nel futuro (1–365)",
@@ -212,13 +213,13 @@ export const it: Strings = {
       paused: "In pausa",
     },
     bulkDelete:
-      "L'ultima sync avrebbe cancellato molte copie insieme, quindi si è fermata. Conferma solo se te lo aspetti (per esempio se hai svuotato o accorciato il calendario di origine).",
+      "L'ultima sincronizzazione avrebbe cancellato molte copie insieme, quindi si è fermata. Conferma solo se te lo aspetti (per esempio se hai svuotato o accorciato il calendario di origine).",
     confirmDeletes: "Cancella queste copie",
-    problem: (reason: string) => `Problema nell'ultima sync: ${reason}`,
+    problem: (reason: string) => `Problema nell'ultima sincronizzazione: ${reason}`,
     stale: (minutes: number) =>
-      `Nessuna sync eseguita da ${minutes} minuti. Se continua, controlla Attività e i log di Cloudflare.`,
-    lastRun: "Ultima sync",
-    lastSuccess: "Ultima sync completa",
+      `Nessuna sincronizzazione eseguita da ${minutes} minuti. Se continua, controlla Attività e i log di Cloudflare.`,
+    lastRun: "Ultima sincronizzazione",
+    lastSuccess: "Ultima sincronizzazione completa",
     preview: "Anteprima",
     runNow: "Esegui ora",
     runAll: (n: number) => `Esegui tutti (${n})`,
@@ -385,7 +386,7 @@ export const it: Strings = {
     noPasskeySupport: "Questo browser non supporta le passkey.",
     password: "Accesso con password",
     passwordOnHelp:
-      "La password del deployment funziona ancora, seguita da un secondo passo. Disattivala quando hai una passkey.",
+      "La password dell'installazione funziona ancora, seguita da un secondo passo. Disattivala quando hai una passkey.",
     passwordOffHelp:
       "Funzioneranno solo le passkey. Chi controlla l'account Cloudflare può sempre azzerare l'accesso (vedi la guida self-hosting).",
     off: "Disattivata",
@@ -500,7 +501,7 @@ export const it: Strings = {
     saved: "Salvato.",
     saveFailed: "Salvataggio non riuscito. Riprova.",
     notice:
-      "Imposta il fuso orario prima di avviare una sync, così le copie mostrano il fuso giusto.",
+      "Imposta il fuso orario prima di avviare una sincronizzazione, così le copie mostrano il fuso giusto.",
     detected: (tz: string) => `Questo browser usa ${tz}.`,
     useZone: (tz: string) => `Usa ${tz}`,
     otherZone: "Scegline un altro",
@@ -553,7 +554,7 @@ export const it: Strings = {
     previewShow: "Mostra anteprima",
     previewRefresh: "Aggiorna",
     reportTitle: "Report via e-mail",
-    reportHelp: "I tuoi prossimi appuntamenti e lo stato della sync, per e-mail.",
+    reportHelp: "I tuoi prossimi appuntamenti e lo stato della sincronizzazione, per e-mail.",
     notSetUp: "L'invio delle e-mail non è ancora configurato.",
     notTested:
       "L'invio delle e-mail è configurato ma non ancora provato. I report partono dopo un'e-mail di prova riuscita.",
@@ -569,6 +570,8 @@ export const it: Strings = {
     includeBirthdays: "Includi i compleanni Google",
     includeBirthdaysNote:
       "Google segna ogni compleanno come privato. Se li includi, il report li mostra con il nome.",
+    birthdaysIncluded: "Compleanni Google inclusi, con il nome.",
+    birthdaysExcluded: "Compleanni Google esclusi.",
     pending: "Inserisci il codice che ti abbiamo inviato per confermare l'indirizzo.",
     code: "Codice",
     confirm: "Conferma",
@@ -588,7 +591,7 @@ export const it: Strings = {
     loadFailed: "Impossibile caricare i conflitti.",
     none: "Nessun conflitto finora.",
     intro:
-      "Compare quando lo stesso campo cambia su entrambi i lati tra due sync. Vince il lato dove l'evento è stato creato; l'altra modifica è riportata qui.",
+      "Compare quando lo stesso campo cambia su entrambi i lati tra due sincronizzazioni. Vince il lato dove l'evento è stato creato; l'altra modifica è riportata qui.",
     kept: "Tenuto",
     discarded: "Scartato",
     time: "Orario",
@@ -616,7 +619,7 @@ export const it: Strings = {
   },
   activity: {
     loadFailed: "Impossibile caricare l'attività.",
-    none: "Ancora nessuna sync eseguita.",
+    none: "Ancora nessuna sincronizzazione eseguita.",
     summary: "Riepilogo",
     statRuns: "Esecuzioni",
     period: (days: number) => `Ultimi ${days} giorni`,
@@ -664,14 +667,14 @@ export const it: Strings = {
     "Password sign-in is turned off": "L'accesso con password è disattivato",
     "Too many failed attempts. Try again later.": "Troppi tentativi falliti. Riprova più tardi.",
     "Wrong password": "Password errata",
-    "Unknown provider": "Provider sconosciuto",
+    "Unknown provider": "Servizio sconosciuto",
     "OAuth client is not set up yet": "Il client OAuth non è ancora configurato",
     "Connection not found": "Account non trovato",
     "Sign in to the account to grant write access":
       "Accedi all'account per concedere l'accesso in scrittura",
     "Reconnect this account first": "Prima ricollega questo account",
     "Reconnect this account": "Ricollega questo account",
-    "The provider request failed": "La richiesta al provider non è riuscita",
+    "The provider request failed": "La richiesta al servizio non è riuscita",
     "Type DELETE to confirm": "Scrivi DELETE per confermare",
     "Invalid mail settings": "Impostazioni e-mail non valide",
     "The EMAIL binding is not configured": "Il binding EMAIL non è configurato",
@@ -723,17 +726,17 @@ export const it: Strings = {
     "Client secret required": "Client secret obbligatorio",
     "Invalid profile": "Profilo non valido",
     "Source and destination must use different providers":
-      "Origine e destinazione devono usare provider diversi",
+      "Origine e destinazione devono usare servizi diversi",
     "The destination account must be connected with write access":
       "L'account di destinazione deve essere collegato con accesso in scrittura",
     "At most # profiles per person": "Al massimo # profili per persona",
     "A profile already copies these calendars the other way; turn on two-way there instead":
-      "Un profilo copia già questi calendari nell'altro verso: attiva lì la sync bidirezionale",
+      "Un profilo copia già questi calendari nell'altro verso: attiva lì la sincronizzazione bidirezionale",
     "A profile for these calendars already exists": "Esiste già un profilo per questi calendari",
     "Profile not found": "Profilo non trovato",
     "Invalid changes": "Modifiche non valide",
     "Two-way sync needs both accounts connected with write access":
-      "La sync bidirezionale richiede entrambi gli account collegati con accesso in scrittura",
+      "La sincronizzazione bidirezionale richiede entrambi gli account collegati con accesso in scrittura",
     "Switch the account to read and write first": "Prima passa l'account a lettura e scrittura",
     "Show the preview before enabling": "Guarda l'anteprima prima di attivare",
     "Reconnect the account with write access first":
@@ -742,7 +745,7 @@ export const it: Strings = {
     "Duplicate detection supports Google destinations":
       "La ricerca dei duplicati funziona solo con destinazioni Google",
     "Invalid selection": "Selezione non valida",
-    "A sync is running; try again shortly": "È in corso una sync: riprova tra poco",
+    "A sync is running; try again shortly": "È in corso una sincronizzazione: riprova tra poco",
     "Name must be # to # characters": "Il nome deve avere da # a # caratteri",
     "You cannot remove yourself": "Non puoi rimuovere te stesso",
     "This invitation is no longer valid": "Questo invito non è più valido",

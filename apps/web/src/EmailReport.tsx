@@ -241,6 +241,8 @@ export function ReportCard() {
     );
 
   const isSelected = (c: ReportCalendar) => selected.some((s) => keyOf(s) === keyOf(c));
+  // Birthdays exist only in Google calendars: the choice shows once a Google account is connected.
+  const hasGoogle = sources.some((s) => s.connection.provider === "google");
   const toggle = (c: ReportCalendar) =>
     setSelected(isSelected(c) ? selected.filter((s) => keyOf(s) !== keyOf(c)) : [...selected, c]);
   const field = "block text-sm font-medium";
@@ -331,6 +333,11 @@ export function ReportCard() {
                   </li>
                 ))}
               </ul>
+              {hasGoogle && (
+                <p className="mt-2 text-xs text-muted">
+                  {report.includeBirthdays ? t.birthdaysIncluded : t.birthdaysExcluded}
+                </p>
+              )}
             </div>
             <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
               {report.status === "active" && (
@@ -463,21 +470,21 @@ export function ReportCard() {
                         {c.name} {t.unavailable}
                       </label>
                     ))}
-                  {sources.some((s) => s.connection.provider === "google") && (
-                    <label className="mt-3 flex items-start gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={birthdays}
-                        onChange={(e) => setBirthdays(e.target.checked)}
-                      />
-                      <span>
-                        {t.includeBirthdays}
-                        <span className="block text-xs text-muted">{t.includeBirthdaysNote}</span>
-                      </span>
-                    </label>
-                  )}
                 </fieldset>
+                {hasGoogle && (
+                  <label className="grid cursor-pointer gap-3 rounded-xl border border-line p-3.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center md:col-span-2">
+                    <span className="text-sm">
+                      <b className="block">{t.includeBirthdays}</b>
+                      <span className="text-muted">{t.includeBirthdaysNote}</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-brand"
+                      checked={birthdays}
+                      onChange={(e) => setBirthdays(e.target.checked)}
+                    />
+                  </label>
+                )}
               </>
             )}
             <div className="flex flex-wrap gap-2 md:col-span-2">

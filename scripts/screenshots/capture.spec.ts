@@ -27,7 +27,7 @@ function totp(secret: string): string {
 // path, file name, and the page heading per language (apps/web/src/i18n nav labels).
 const PAGES = [
   ["/", "overview", { en: "Overview", it: "Panoramica" }],
-  ["/profiles", "profiles", { en: "Sync Profiles", it: "Profili di sync" }],
+  ["/profiles", "profiles", { en: "Sync Profiles", it: "Profili di sincronizzazione" }],
   ["/activity", "activity", { en: "Activity", it: "Attività" }],
   ["/conflicts", "conflicts", { en: "Conflicts", it: "Conflitti" }],
   ["/accounts", "accounts", { en: "Accounts", it: "Account" }],
