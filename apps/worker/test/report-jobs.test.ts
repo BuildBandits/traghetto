@@ -145,6 +145,33 @@ describe("report jobs", () => {
     expect(sent[0]!.text).not.toContain("Copy");
   });
 
+  it("leaves Google birthdays out unless the report includes them, then shows their title", async () => {
+    const events = {
+      [`${GOOGLE}calendar/v3/calendars/primary/events`]: () =>
+        Response.json({
+          items: [
+            {
+              id: "b1",
+              status: "confirmed",
+              summary: "Alice's birthday",
+              eventType: "birthday",
+              visibility: "private",
+              transparency: "transparent",
+              start: { date: "2026-12-10" },
+              end: { date: "2026-12-11" },
+            },
+          ],
+        }),
+    };
+    await run(events);
+    expect(sent[0]!.text).not.toContain("Alice");
+    expect(sent[0]!.text).not.toContain("Busy");
+    await env.DB.prepare("UPDATE email_reports SET include_birthdays = 1").run();
+    await run(events);
+    expect(sent[1]!.text).toContain("Alice's birthday");
+    expect(sent[1]!.text).not.toContain("Busy");
+  });
+
   it("sends without an unreadable calendar and says so", async () => {
     await run({ [GOOGLE]: () => new Response("{}", { status: 401 }) });
     expect(sent[0]!.text).toContain("Home");

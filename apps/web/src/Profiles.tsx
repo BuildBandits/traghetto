@@ -209,6 +209,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
   const [intervalMinutes, setIntervalMinutes] = useState<number>(DEFAULT_SYNC_INTERVAL);
   const [privateEvents, setPrivateEvents] =
     useState<ProfileOptions["privateEvents"]>("busy_placeholder");
+  const [birthdays, setBirthdays] = useState<ProfileOptions["birthdays"]>("skip");
   const [copyLocation, setCopyLocation] = useState(false);
   const [skipDeclined, setSkipDeclined] = useState(true);
   const [recurrence, setRecurrence] = useState<ProfileOptions["recurrence"]>("series");
@@ -269,6 +270,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
           intervalMinutes,
           options: {
             privateEvents,
+            birthdays,
             copyLocation,
             skipDeclined,
             subjectPrefix: prefix,
@@ -453,7 +455,12 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
         )}
         {step === 2 && (
           <>
-            <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
+            <PrivacyFields
+              privateEvents={privateEvents}
+              onPrivateEvents={setPrivateEvents}
+              birthdays={sourceProvider === "google" ? birthdays : undefined}
+              onBirthdays={setBirthdays}
+            />
             <CheckRow
               checked={privateCopies}
               onChange={setPrivateCopies}
@@ -1017,6 +1024,7 @@ function EditProfile({
   const [future, setFuture] = useState(p.windowFutureDays);
   const [interval, setIntervalMinutes] = useState(p.intervalMinutes);
   const [privateEvents, setPrivateEvents] = useState(p.options.privateEvents);
+  const [birthdays, setBirthdays] = useState(p.options.birthdays);
   const [prefix, setPrefix] = useState(p.options.subjectPrefix);
   const [skipDeclined, setSkipDeclined] = useState(p.options.skipDeclined);
   const [copyLocation, setCopyLocation] = useState(p.options.copyLocation);
@@ -1028,6 +1036,7 @@ function EditProfile({
 
   const optionsChanged =
     privateEvents !== p.options.privateEvents ||
+    birthdays !== p.options.birthdays ||
     prefix !== p.options.subjectPrefix ||
     skipDeclined !== p.options.skipDeclined ||
     copyLocation !== p.options.copyLocation ||
@@ -1053,6 +1062,7 @@ function EditProfile({
           ...(optionsChanged && {
             options: {
               privateEvents,
+              birthdays,
               subjectPrefix: prefix,
               skipDeclined,
               copyLocation,
@@ -1104,7 +1114,16 @@ function EditProfile({
         <CheckRow checked={copyLocation} onChange={setCopyLocation} label={t.copyLocation} />
       </Section>
       <Section title={t.wizard[2]!}>
-        <PrivacyFields privateEvents={privateEvents} onPrivateEvents={setPrivateEvents} />
+        <PrivacyFields
+          privateEvents={privateEvents}
+          onPrivateEvents={setPrivateEvents}
+          birthdays={
+            p.source.provider === "google" || (twoWay && p.destination.provider === "google")
+              ? birthdays
+              : undefined
+          }
+          onBirthdays={setBirthdays}
+        />
         <CheckRow
           checked={privateB}
           onChange={setPrivateB}
@@ -1229,27 +1248,51 @@ function TwoWayPreviewView({
   );
 }
 
-/** How private source events are copied (wizard and edit form). */
+/**
+ * How private source events and Google birthdays are copied (wizard and edit form). The birthday
+ * choice shows only when a Google calendar is a source (`birthdays` undefined otherwise).
+ */
 function PrivacyFields({
   privateEvents,
   onPrivateEvents,
+  birthdays,
+  onBirthdays,
 }: {
   privateEvents: ProfileOptions["privateEvents"];
   onPrivateEvents: (v: ProfileOptions["privateEvents"]) => void;
+  birthdays: ProfileOptions["birthdays"] | undefined;
+  onBirthdays: (v: ProfileOptions["birthdays"]) => void;
 }) {
   return (
-    <label className="block text-sm">
-      {t.privateEvents}
-      <select
-        value={privateEvents}
-        onChange={(e) => onPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
-        className={inputClass}
-      >
-        <option value="busy_placeholder">{t.privateBusy}</option>
-        <option value="skip">{t.privateSkip}</option>
-        <option value="copy_subject">{t.privateCopy}</option>
-      </select>
-    </label>
+    <>
+      <label className="block text-sm">
+        {t.privateEvents}
+        <select
+          value={privateEvents}
+          onChange={(e) => onPrivateEvents(e.target.value as ProfileOptions["privateEvents"])}
+          className={inputClass}
+        >
+          <option value="busy_placeholder">{t.privateBusy}</option>
+          <option value="skip">{t.privateSkip}</option>
+          <option value="copy_subject">{t.privateCopy}</option>
+        </select>
+      </label>
+      {birthdays !== undefined && (
+        <label className="block text-sm">
+          {t.birthdays}
+          <select
+            value={birthdays}
+            onChange={(e) => onBirthdays(e.target.value as ProfileOptions["birthdays"])}
+            className={inputClass}
+          >
+            <option value="skip">{t.privateSkip}</option>
+            <option value="busy_placeholder">{t.privateBusy}</option>
+            <option value="copy_subject">{t.privateCopy}</option>
+          </select>
+          <span className="mt-1 block text-xs text-muted">{t.birthdaysNote}</span>
+        </label>
+      )}
+    </>
   );
 }
 

@@ -56,6 +56,14 @@ been shown once.
 attendees, organizer or meeting links. Private or confidential events become "Busy". Declined
 and cancelled events are skipped. Free/busy status is kept.
 
+**Google birthdays.** Google stores birthdays (from Contacts or added by hand) as events of
+`eventType: "birthday"` in the primary calendar and always marks them private, with no way for
+the user to change it. Their visibility therefore says nothing about intent, so they do not follow
+the private-events option: each profile has its own `birthdays` option (`skip`, the default for
+new and existing profiles, `busy_placeholder` or `copy_subject`). Google limits which fields of a
+birthday can change, so Traghetto treats them like meetings organized by others and never writes
+one; in two-way profiles edits on a copy do not flow back.
+
 ## Consequences
 
 - Every run reads the whole window: about 2–5 provider calls and a few hundred D1 row reads per

@@ -151,6 +151,17 @@ describe("Google as a source", () => {
     });
   });
 
+  it("marks birthdays as such and never writable", () => {
+    const e = fromGoogleEvent("primary", {
+      ...base,
+      eventType: "birthday",
+      visibility: "private",
+      transparency: "transparent",
+    });
+    expect(e).toMatchObject({ birthday: true, protectedMeeting: true, visibility: "private" });
+    expect(fromGoogleEvent("primary", base)).not.toHaveProperty("birthday");
+  });
+
   it("ignores working-location entries", () => {
     expect(fromGoogleEvent("fam", { ...base, eventType: "workingLocation" })).toBeNull();
   });

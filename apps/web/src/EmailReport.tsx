@@ -48,6 +48,7 @@ export function ReportCard() {
   const [hour, setHour] = useState(7);
   const [address, setAddress] = useState("");
   const [selected, setSelected] = useState<ReportCalendar[]>([]);
+  const [birthdays, setBirthdays] = useState(false);
   const [code, setCode] = useState("");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,7 @@ export function ReportCard() {
     setHour(r.hour);
     setAddress(r.address ?? "");
     setSelected(r.calendars);
+    setBirthdays(r.includeBirthdays);
   };
 
   useEffect(() => {
@@ -131,6 +133,7 @@ export function ReportCard() {
             language,
             address,
             calendars: selected,
+            includeBirthdays: birthdays,
           };
           show(await api<ReportSettings>("/report", { method: "PUT", json }));
         }
@@ -460,6 +463,20 @@ export function ReportCard() {
                         {c.name} {t.unavailable}
                       </label>
                     ))}
+                  {sources.some((s) => s.connection.provider === "google") && (
+                    <label className="mt-3 flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={birthdays}
+                        onChange={(e) => setBirthdays(e.target.checked)}
+                      />
+                      <span>
+                        {t.includeBirthdays}
+                        <span className="block text-xs text-muted">{t.includeBirthdaysNote}</span>
+                      </span>
+                    </label>
+                  )}
                 </fieldset>
               </>
             )}

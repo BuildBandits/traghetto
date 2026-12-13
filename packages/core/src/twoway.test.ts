@@ -56,6 +56,16 @@ describe("canonicalSubject", () => {
     expect(canonicalSubject("Busy", opts)).toBeNull();
     expect(canonicalSubject("Plain", opts)).toBe("Plain");
   });
+
+  it("treats the placeholder as no information when only birthdays use it", () => {
+    const o = {
+      ...opts,
+      privateEvents: "copy_subject" as const,
+      birthdays: "busy_placeholder" as const,
+    };
+    expect(canonicalSubject("Busy", o)).toBeNull();
+    expect(canonicalSubject("Busy", { ...o, birthdays: "skip" as const })).toBe("Busy");
+  });
 });
 
 describe("mergePair", () => {

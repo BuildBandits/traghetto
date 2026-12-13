@@ -71,8 +71,14 @@ export interface CalendarEvent {
   cancelled: boolean;
   /** The calendar owner's own response when the event is a meeting they were invited to. */
   myResponse?: "accepted" | "declined" | "tentative" | "none";
-  /** A meeting organized by someone else, with attendees: never written. */
+  /** A meeting organized by someone else, with attendees, or a Google birthday: never written. */
   protectedMeeting?: boolean;
+  /**
+   * A Google birthday (eventType "birthday"), from Google Contacts or added by hand. Google always
+   * marks these private, so their visibility says nothing about the user's intent: copies and the
+   * e-mail report follow their own birthday option instead.
+   */
+  birthday?: boolean;
   /** Profile id from the Traghetto copy marker, when the event is one of our copies. */
   copyOf?: string;
   organizer?: Person;

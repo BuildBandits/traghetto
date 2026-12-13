@@ -4,7 +4,19 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- Google birthdays have their own choice. Google marks every birthday private and does not let you
+  change it, so a profile no longer treats them as private events: **Google birthdays** in the
+  profile decides whether they are copied, as "Busy" or with their subject. The e-mail report
+  leaves them out unless you tick **Include Google birthdays**, and then shows their name. Traghetto
+  never changes or deletes a birthday.
+
 ### Changed
+
+- Profiles stop copying Google birthdays unless you turn them on. In one-way profiles, copies of
+  birthdays already made are removed at the next run. In two-way profiles they stay until you
+  delete them, and a deleted birthday copy is no longer created again.
 
 - New typeface: Titillium Web (Accademia di Belle Arti di Urbino), bundled with the app, replaces
   Inter and Space Grotesk. Its letters are scaled to an x-height of 0.53 (`font-size-adjust`), a

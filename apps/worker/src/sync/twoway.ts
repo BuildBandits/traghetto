@@ -347,6 +347,12 @@ export async function runTwoWay(env: Env, deps: Deps, profile: ProfileRow): Prom
     if (aEv && bEv) continue; // both exist: one moved out of the window; nothing to do now
     const survivorSide: "a" | "b" = aEv ? "a" : "b";
     const survivor = (aEv ?? bEv)!;
+    // A Google birthday the profile no longer copies: its deleted copy stays deleted, and a
+    // birthday is never deleted (Traghetto never writes one). Forget the pair.
+    if (survivor.birthday && !("copy" in toCopy(survivor, options))) {
+      decisions.push({ kind: "drop", mapping: m });
+      continue;
+    }
     const start = survivor.start.kind === "date" ? survivor.start.date : survivor.start.dateTime;
     if (!inWindow(start, window)) continue;
     // ADR 0009: a meeting organized by someone else is never deleted; an edit beats a delete.

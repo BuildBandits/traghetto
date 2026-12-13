@@ -30,6 +30,8 @@ interface GoogleEv {
   end: { dateTime?: string; date?: string };
   status?: string;
   transparency?: string;
+  visibility?: string;
+  eventType?: string;
   description?: string;
   extendedProperties?: { private?: Record<string, string> };
 }
@@ -339,6 +341,38 @@ describe("two-way synchronization", () => {
       (g) => g.status !== "cancelled" && g.summary === "[W] Work w1",
     );
     expect(live).toHaveLength(1);
+  });
+
+  it("copies a Google birthday only when asked, never writes it, and lets its copy go once off", async () => {
+    fake.google.set(
+      "bd",
+      family("bd", 2, {
+        summary: "Alice's birthday",
+        eventType: "birthday",
+        visibility: "private",
+        transparency: "transparent",
+        start: { date: day(2) },
+        end: { date: day(3) },
+      }),
+    );
+    const { app, cookie, profileId } = await setup();
+    const patch = (json: Record<string, unknown>) =>
+      app.request(`/api/v1/sync-profiles/${profileId}`, { method: "PATCH", cookie, json });
+    await patch({ direction: "bidirectional", options: { birthdays: "copy_subject" } });
+    await enable(app, cookie, profileId);
+    await run(profileId);
+    const copies = () => [...fake.graph.values()].filter((g) => g.subject.includes("Alice"));
+    expect(copies()).toHaveLength(1);
+
+    await patch({ options: { birthdays: "skip" } });
+    await enable(app, cookie, profileId);
+    fake.graph.delete(copies()[0]!.id);
+    fake.writes.length = 0;
+    await run(profileId);
+
+    expect(copies()).toHaveLength(0);
+    expect(fake.google.get("bd")!.status).toBe("confirmed");
+    expect(fake.writes).toEqual([]);
   });
 
   it("keeps an edit when the other side deleted the pair (edit beats delete)", async () => {

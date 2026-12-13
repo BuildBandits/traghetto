@@ -14,7 +14,9 @@ invocation, so a report cannot be built inside the scheduler tick.
 
 - **Content.** Daily (today and tomorrow) or weekly (next 7 days) at an hour the user chooses
   in their own time zone, from up to 10 calendars the user picks. Private and confidential
-  events show as Busy. Copies made by Traghetto are left out. The report also shows the sync
+  events show as Busy. Google birthdays, which Google always marks private, are left out unless
+  the user includes them (migration 0021), and then show with their title. Copies made by
+  Traghetto are left out. The report also shows the sync
   status: profiles with errors, needing a reconnect or paused, unreadable calendars and new
   conflicts since the last report.
 - **Per user.** Each user has their own schedule and address (migration 0019). The address is

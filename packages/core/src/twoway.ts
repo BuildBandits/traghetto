@@ -94,7 +94,9 @@ export function canonicalSubject(copySubject: string, options: CopyOptions): str
   if (options.subjectSuffix && s.endsWith(options.subjectSuffix)) {
     s = s.slice(0, s.length - options.subjectSuffix.length);
   }
-  if (options.privateEvents === "busy_placeholder" && s === options.privatePlaceholder) return null;
+  const placeholderInUse =
+    options.privateEvents === "busy_placeholder" || options.birthdays === "busy_placeholder";
+  if (placeholderInUse && s === options.privatePlaceholder) return null;
   return s;
 }
 

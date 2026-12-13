@@ -209,7 +209,8 @@ export function composeReport(input: {
   const lines: Line[] = [];
   for (const { event: e, calendarName } of input.events) {
     if (e.cancelled || e.copyOf !== undefined) continue;
-    const hidden = e.visibility === "private" || e.visibility === "confidential";
+    // Google marks every birthday private: the report includes them only when asked, with the title.
+    const hidden = !e.birthday && (e.visibility === "private" || e.visibility === "confidential");
     const common = {
       title: hidden ? t.busy : e.subject || "—",
       ...(!hidden && e.location && { location: e.location }),

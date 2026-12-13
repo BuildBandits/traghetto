@@ -83,6 +83,7 @@ describe("your data", () => {
       language: "en",
       address: "alice@contoso.com",
       calendars: [{ connectionId: "conn-g", calendarId: "primary", name: "Home" }],
+      includeBirthdays: false,
     });
     const del = await app.request("/api/v1/data/delete", {
       method: "POST",

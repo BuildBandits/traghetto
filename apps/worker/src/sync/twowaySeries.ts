@@ -22,6 +22,7 @@ import {
   type SideEvent,
   sideFields,
   syncedFields,
+  toCopy,
   type TwoWayMapping,
 } from "@traghetto/core";
 import { sha256Hex } from "@traghetto/security";
@@ -363,6 +364,12 @@ export async function decideMissing(
     }
     const survivor: Side = sA ? "a" : "b";
     const s = (sA ?? sB)!;
+    // A Google birthday the profile no longer copies: forget the pair instead of recreating the
+    // copy (a birthday itself is never deleted).
+    if (s.master.birthday && !("copy" in toCopy({ ...s.master, kind: "single" }, ctx.options))) {
+      decisions.push({ kind: "drop", pair });
+      continue;
+    }
     if (!pair.baseline) {
       // Left by one-way mode: original kept, copy gone -> recreate; original gone -> delete the copy.
       decisions.push(
@@ -650,7 +657,13 @@ async function createPair(
   // syncSeries writes as a one-way destination ("b"); a rebuilt origin is never marked private.
   const writeOptions: CopyOptions = {
     ...(plain
-      ? { ...ctx.options, subjectPrefix: "", subjectSuffix: "", privateEvents: "copy_subject" }
+      ? {
+          ...ctx.options,
+          subjectPrefix: "",
+          subjectSuffix: "",
+          privateEvents: "copy_subject",
+          birthdays: "copy_subject",
+        }
       : ctx.options),
     privateCopiesB: !plain && privateCopiesOn(ctx.options, other(from)),
   };

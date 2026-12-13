@@ -174,7 +174,11 @@ export async function buildReport(
       let page: string | undefined;
       for (let i = 0; i < MAX_PAGES_PER_CALENDAR && budget.left >= 1; i++) {
         const r = await source.list({ timeMin: window.timeMin, timeMax: window.timeMax }, page);
-        events.push(...r.events.map((event) => ({ event, calendarName: cal.name })));
+        for (const event of r.events) {
+          // Google birthdays only when the user asked for them (Google marks them all private).
+          if (event.birthday && row.include_birthdays !== 1) continue;
+          events.push({ event, calendarName: cal.name });
+        }
         page = r.next;
         if (!page) break;
       }

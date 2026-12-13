@@ -33,6 +33,7 @@ export interface ReportRow {
   confirm_expires_at: number | null;
   confirm_attempts: number;
   calendars: string;
+  include_birthdays: number;
   last_sent_period: string | null;
   last_report_at: number | null;
   suspended_reason: string | null;
@@ -59,6 +60,7 @@ async function view(env: Env, row: ReportRow | null, now: number): Promise<Repor
       language: "en",
       address: null,
       calendars: [],
+      includeBirthdays: false,
       suspendedReason: null,
       channelReady,
       channelConfigured,
@@ -88,6 +90,7 @@ async function view(env: Env, row: ReportRow | null, now: number): Promise<Repor
     language: row.language,
     address: row.address,
     calendars: JSON.parse(row.calendars) as ReportCalendar[],
+    includeBirthdays: row.include_birthdays === 1,
     suspendedReason: row.suspended_reason,
     channelReady,
     channelConfigured,
@@ -113,6 +116,8 @@ const Body = z.object({
       }),
     )
     .check(z.minLength(1), z.maxLength(MAX_REPORT_CALENDARS)),
+  // Absent: keep the saved choice (off for a new report).
+  includeBirthdays: z.optional(z.boolean()),
 });
 
 // Rejection sampling: a plain modulo would make some codes slightly more likely.
@@ -184,12 +189,13 @@ export const reportRoutes = new Hono<AppEnv>()
         : current!.status;
     await c.env.DB.prepare(
       `INSERT INTO email_reports (user_id, status, frequency, weekday, hour, language, address,
-         confirm_code_hash, confirm_expires_at, confirm_attempts, calendars, last_sent_period,
-         created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, NULL, ?11, ?11)
+         confirm_code_hash, confirm_expires_at, confirm_attempts, calendars, include_birthdays,
+         last_sent_period, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?12, NULL, ?11, ?11)
        ON CONFLICT (user_id) DO UPDATE SET status = excluded.status, frequency = excluded.frequency,
          weekday = excluded.weekday, hour = excluded.hour, language = excluded.language,
          address = excluded.address, calendars = excluded.calendars,
+         include_birthdays = excluded.include_birthdays,
          suspended_reason = NULL, updated_at = excluded.updated_at,
          confirm_code_hash = COALESCE(excluded.confirm_code_hash, email_reports.confirm_code_hash),
          confirm_expires_at = COALESCE(excluded.confirm_expires_at, email_reports.confirm_expires_at),
@@ -208,6 +214,7 @@ export const reportRoutes = new Hono<AppEnv>()
         code ? now + CODE_TTL_MS : null,
         JSON.stringify(body.calendars),
         now,
+        (body.includeBirthdays ?? current?.include_birthdays === 1) ? 1 : 0,
       )
       .run();
     if (code) {

@@ -409,6 +409,9 @@ export function fromGoogleEvent(calendarId: string, e: GoogleEventResource): Cal
               : "none",
     }),
     ...((e.attendees?.length ?? 0) > 0 && e.organizer?.self !== true && { protectedMeeting: true }),
+    // Google limits which fields of a birthday can change (timing not at all when it comes from a
+    // contact), so Traghetto never writes one: edits on a copy do not flow back.
+    ...(e.eventType === "birthday" && { birthday: true, protectedMeeting: true }),
     ...(e.extendedProperties?.private?.[COPY_MARKER.profile] && {
       copyOf: e.extendedProperties.private[COPY_MARKER.profile],
     }),

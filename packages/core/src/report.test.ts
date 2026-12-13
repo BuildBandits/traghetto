@@ -202,6 +202,25 @@ describe("composeReport", () => {
     expect(r.text).not.toContain("Secret");
     expect(r.text).toContain("Busy");
   });
+  it("shows Google birthdays with their title although Google marks them private", () => {
+    const r = composeReport({
+      ...base,
+      events: [
+        {
+          calendarName: "Personal",
+          event: ev({
+            subject: "Alice's birthday",
+            visibility: "private",
+            birthday: true,
+            start: { kind: "date", date: "2026-12-10" },
+            end: { kind: "date", date: "2026-12-11" },
+          }),
+        },
+      ],
+    });
+    expect(r.text).toContain("Alice's birthday");
+    expect(r.text).not.toContain("Busy");
+  });
   it("keeps location and meeting link of private and confidential events out of the report", () => {
     const hidden = {
       location: "Secret Room 9",

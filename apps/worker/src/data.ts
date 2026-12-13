@@ -61,6 +61,7 @@ export const dataRoutes = new Hono<AppEnv>()
         language: report.language,
         address: report.address,
         calendars: JSON.parse(report.calendars) as ReportCalendar[],
+        includeBirthdays: report.include_birthdays === 1,
       },
       profiles: profiles.results.map((p) => ({
         ...p,

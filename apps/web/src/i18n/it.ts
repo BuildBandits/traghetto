@@ -177,6 +177,9 @@ export const it: Strings = {
     privateBusy: "Mostra come «Occupato»",
     privateSkip: "Non copiare",
     privateCopy: "Copia l'oggetto",
+    birthdays: "Compleanni Google",
+    birthdaysNote:
+      "Google segna ogni compleanno come privato e non permette di cambiarlo: per questo i compleanni hanno una scelta a parte.",
     privateCopiesOn: (calendar: string) => `Segna come private le copie in «${calendar}»`,
     privateCopiesNote:
       "Chi vede un calendario segnato così, per esempio un responsabile, vede solo l'orario delle copie.",
@@ -246,6 +249,7 @@ export const it: Strings = {
       free: "liberi",
       all_day: "giornata intera",
       private: "privati",
+      birthday: "compleanni",
       series_master: "serie",
       copy: "copie di Traghetto",
     },
@@ -562,6 +566,9 @@ export const it: Strings = {
     hour: "Ora",
     address: "Invia a",
     calendars: (n: number) => `Calendari (${n} di 10)`,
+    includeBirthdays: "Includi i compleanni Google",
+    includeBirthdaysNote:
+      "Google segna ogni compleanno come privato. Se li includi, il report li mostra con il nome.",
     pending: "Inserisci il codice che ti abbiamo inviato per confermare l'indirizzo.",
     code: "Codice",
     confirm: "Conferma",

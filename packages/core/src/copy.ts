@@ -23,6 +23,11 @@ export interface CopyOptions {
   /** How private or confidential source events appear in the copy. */
   privateEvents: "busy_placeholder" | "copy_subject" | "skip";
   privatePlaceholder: string;
+  /**
+   * How Google birthdays appear in the copy. Google marks every birthday private, so they do not
+   * follow privateEvents; "busy_placeholder" uses privatePlaceholder as subject.
+   */
+  birthdays: "skip" | "busy_placeholder" | "copy_subject";
   skipDeclined: boolean;
   skipFree: boolean;
   skipAllDay: boolean;
@@ -44,6 +49,8 @@ export const DEFAULT_COPY_OPTIONS: CopyOptions = {
   copyLocation: false,
   privateEvents: "busy_placeholder",
   privatePlaceholder: "Busy",
+  // Off unless the user turns it on: existing profiles stop copying birthdays too.
+  birthdays: "skip",
   skipDeclined: true,
   skipFree: false,
   skipAllDay: false,
@@ -57,7 +64,7 @@ export const DEFAULT_COPY_OPTIONS: CopyOptions = {
 };
 
 export type SkipReason =
-  "cancelled" | "declined" | "free" | "all_day" | "private" | "series_master" | "copy";
+  "cancelled" | "declined" | "free" | "all_day" | "private" | "birthday" | "series_master" | "copy";
 
 /** Applies filters and privacy rules. Returns the copy to write, or why the event is skipped. */
 export function toCopy(
@@ -75,9 +82,15 @@ export function toCopy(
   if (options.skipFree && event.availability === "free") return { skip: "free" };
   if (options.skipAllDay && event.start.kind === "date") return { skip: "all_day" };
 
-  const isPrivate = event.visibility === "private" || event.visibility === "confidential";
-  if (isPrivate && options.privateEvents === "skip") return { skip: "private" };
-  const hide = isPrivate && options.privateEvents === "busy_placeholder";
+  let hide: boolean;
+  if (event.birthday) {
+    if (options.birthdays === "skip") return { skip: "birthday" };
+    hide = options.birthdays === "busy_placeholder";
+  } else {
+    const isPrivate = event.visibility === "private" || event.visibility === "confidential";
+    if (isPrivate && options.privateEvents === "skip") return { skip: "private" };
+    hide = isPrivate && options.privateEvents === "busy_placeholder";
+  }
 
   const subject = hide ? options.privatePlaceholder : event.subject;
   return {

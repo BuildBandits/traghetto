@@ -47,6 +47,43 @@ describe("private copies", () => {
   });
 });
 
+describe("Google birthdays", () => {
+  const bday = ev("bd", {
+    provider: "google",
+    subject: "Alice's birthday",
+    start: { kind: "date", date: "2026-12-13" },
+    end: { kind: "date", date: "2026-12-14" },
+    availability: "free",
+    visibility: "private",
+    birthday: true,
+  });
+
+  it("are not copied by default", () => {
+    expect(toCopy(bday, DEFAULT_COPY_OPTIONS)).toEqual({ skip: "birthday" });
+  });
+
+  it("follow their own option, not the private-events one", () => {
+    const placeholder = { ...DEFAULT_COPY_OPTIONS, privateEvents: "copy_subject" as const };
+    expect(toCopy(bday, { ...placeholder, birthdays: "busy_placeholder" })).toMatchObject({
+      copy: { subject: "Busy", free: true },
+    });
+    const skipPrivate = { ...DEFAULT_COPY_OPTIONS, privateEvents: "skip" as const };
+    expect(toCopy(bday, { ...skipPrivate, birthdays: "copy_subject" })).toMatchObject({
+      copy: { subject: "Alice's birthday" },
+    });
+  });
+
+  it("removes the copies of an existing profile once birthdays are off", async () => {
+    const m = {
+      ...(await mappingFor(ev("x"))),
+      sourceEventId: "bd",
+      destEventId: "dest-bd",
+    };
+    const plan = await planOneWay([bday], [m], DEFAULT_COPY_OPTIONS);
+    expect(plan.removals).toEqual([{ mapping: m, reason: "birthday" }]);
+  });
+});
+
 describe("toCopy privacy defaults", () => {
   it("copies subject and times only", () => {
     const r = toCopy(ev("a", { location: "Room 1", description: "secret" }), DEFAULT_COPY_OPTIONS);

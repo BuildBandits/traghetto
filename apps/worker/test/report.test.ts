@@ -167,6 +167,28 @@ describe("report settings", () => {
     ).toBe(400);
   });
 
+  it("saves the birthday choice and keeps it when a later save leaves it out", async () => {
+    const { app, cookie } = await setup();
+    await readyChannel(app, cookie);
+    const read = async () =>
+      (
+        await (
+          await app.request("/api/v1/report", { cookie })
+        ).json<{ includeBirthdays: boolean }>()
+      ).includeBirthdays;
+    expect(await read()).toBe(false);
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: body });
+    expect(await read()).toBe(false);
+    await app.request("/api/v1/report", {
+      method: "PUT",
+      cookie,
+      json: { ...body, includeBirthdays: true },
+    });
+    expect(await read()).toBe(true);
+    await app.request("/api/v1/report", { method: "PUT", cookie, json: { ...body, hour: 9 } });
+    expect(await read()).toBe(true);
+  });
+
   it("keeps the status when only the hour changes, and DELETE turns it off", async () => {
     const { app, cookie } = await setup();
     await readyChannel(app, cookie);

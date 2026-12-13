@@ -175,6 +175,9 @@ export const en = {
     privateBusy: 'Show as "Busy"',
     privateSkip: "Do not copy",
     privateCopy: "Copy the subject",
+    birthdays: "Google birthdays",
+    birthdaysNote:
+      "Google marks every birthday private and does not let you change it, so birthdays have their own choice here.",
     privateCopiesOn: (calendar: string) => `Mark copies in "${calendar}" as private`,
     privateCopiesNote:
       "People who can see a calendar marked this way, such as a manager, see only the time of the copies.",
@@ -244,6 +247,7 @@ export const en = {
       free: "free",
       all_day: "all-day",
       private: "private",
+      birthday: "birthdays",
       series_master: "series",
       copy: "copies made by Traghetto",
     },
@@ -552,6 +556,9 @@ export const en = {
     hour: "Time",
     address: "Send to",
     calendars: (n: number) => `Calendars (${n} of 10)`,
+    includeBirthdays: "Include Google birthdays",
+    includeBirthdaysNote:
+      "Google marks every birthday private. When included, the report shows them with their name.",
     pending: "Enter the code we sent to confirm the address.",
     code: "Code",
     confirm: "Confirm",

@@ -181,6 +181,8 @@ export interface ProfileOptions {
   copyLocation: boolean;
   privateEvents: "busy_placeholder" | "copy_subject" | "skip";
   privatePlaceholder: string;
+  /** Google birthdays: Google marks them private, so they have their own option. */
+  birthdays: "skip" | "busy_placeholder" | "copy_subject";
   skipDeclined: boolean;
   skipFree: boolean;
   skipAllDay: boolean;
@@ -297,6 +299,8 @@ export interface ReportSettings {
   language: "en" | "it";
   address: string | null;
   calendars: ReportCalendar[];
+  /** Google birthdays appear in the report, with their title. */
+  includeBirthdays: boolean;
   suspendedReason: string | null;
   /** False until the owner configured and tested a send channel. */
   channelReady: boolean;
@@ -364,6 +368,7 @@ export interface DataExport {
     language: "en" | "it";
     address: string;
     calendars: ReportCalendar[];
+    includeBirthdays: boolean;
   } | null;
 }
 

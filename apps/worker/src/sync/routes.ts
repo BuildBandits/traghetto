@@ -34,6 +34,7 @@ const OptionsBody = z.partial(
     copyLocation: z.boolean(),
     privateEvents: z.enum(["busy_placeholder", "copy_subject", "skip"]),
     privatePlaceholder: str(1, 100),
+    birthdays: z.enum(["skip", "busy_placeholder", "copy_subject"]),
     skipDeclined: z.boolean(),
     skipFree: z.boolean(),
     skipAllDay: z.boolean(),
