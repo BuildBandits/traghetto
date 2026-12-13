@@ -56,7 +56,8 @@ test.describe("signed out", () => {
 
 test("dashboard shell shows navigation and API status", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
+  // The version sits in the mobile header and in the desktop sidebar: one of them shows.
+  await expect(page.getByText(/^v\d+\.\d+\.\d+$/).filter({ visible: true })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Sync Profiles" }).click();
   await expect(page).toHaveURL(/\/profiles$/);
