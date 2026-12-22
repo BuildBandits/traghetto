@@ -14,6 +14,13 @@ export const it: Strings = {
     settings: "Impostazioni",
   },
   profilesTitle: "Profili di sincronizzazione",
+  notFound: {
+    title: "Pagina non trovata",
+    text: "Il traghetto si è arenato: questa pagina non è su nessuna mappa.",
+    home: "Torna a Traghetto",
+    imageAlt:
+      "Il traghetto del logo e il suo calendario, che mostra 404, arenati accanto a un'isoletta deserta",
+  },
   help: { label: "Aiuto", url: "https://traghetto.buildbandits.com/it/docs/" },
   theme: { label: "Tema", system: "Sistema", light: "Chiaro", dark: "Scuro" },
   signOut: "Esci",

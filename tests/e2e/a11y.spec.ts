@@ -24,7 +24,7 @@ async function expectNoViolations(page: Page) {
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  for (const path of ["/", "/privacy", "/terms", "/invite"]) {
+  for (const path of ["/", "/privacy", "/terms", "/invite", "/nowhere"]) {
     test(`${path} has no axe violations`, async ({ page }) => {
       await page.goto(path);
       await expectNoViolations(page);

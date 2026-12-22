@@ -10,6 +10,7 @@ import { Gate } from "./Gate";
 import { Overview } from "./Overview";
 import { icons } from "./icons";
 import { PROJECT_URL, PrivacyPolicy, TermsOfService } from "./Legal";
+import { NotFound } from "./NotFound";
 import { Profiles } from "./Profiles";
 import { Settings, TimeZoneNotice } from "./Settings";
 import { strings } from "./strings";
@@ -26,10 +27,13 @@ const PAGES = [
   { path: "/settings", key: "settings" },
 ] as const;
 
+/** The address without a trailing slash: /profiles/ is /profiles. */
+const currentPath = () => location.pathname.replace(/\/+$/, "") || "/";
+
 function usePath(): [string, (to: string) => void] {
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(currentPath);
   useEffect(() => {
-    const onPop = () => setPath(location.pathname);
+    const onPop = () => setPath(currentPath());
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
   }, []);
@@ -43,9 +47,11 @@ function usePath(): [string, (to: string) => void] {
 
 export function App() {
   // Public pages, reachable without signing in (linked from the OAuth consent screen).
-  if (location.pathname === "/privacy") return <PrivacyPolicy />;
-  if (location.pathname === "/terms") return <TermsOfService />;
-  if (location.pathname === "/invite") return <Invite />;
+  const path = currentPath();
+  if (path === "/privacy") return <PrivacyPolicy />;
+  if (path === "/terms") return <TermsOfService />;
+  if (path === "/invite") return <Invite />;
+  if (!PAGES.some((p) => p.path === path)) return <NotFound />;
   return <Gate>{(logout, status) => <Shell onLogout={logout} status={status} />}</Gate>;
 }
 

@@ -121,6 +121,18 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
   expect(authUrl!.searchParams.get("code_challenge_method")).toBe("S256");
 });
 
+test("an unknown address shows the not-found page, a trailing slash does not", async ({ page }) => {
+  await page.goto("/nowhere");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  const image = page.getByRole("img", { name: /404/ });
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole("link", { name: "Back to Traghetto" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/privacy/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
+});
+
 test("privacy policy and terms are public", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");

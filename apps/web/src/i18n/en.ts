@@ -13,6 +13,13 @@ export const en = {
   },
   /** Title of the Profiles page; the sidebar uses nav.profiles, which can be shorter. */
   profilesTitle: "Sync Profiles",
+  notFound: {
+    title: "Page not found",
+    text: "The ferry ran aground: this page is not on any map.",
+    home: "Back to Traghetto",
+    imageAlt:
+      "The Traghetto ferry and its calendar, showing 404, run aground next to a tiny desert island",
+  },
   help: { label: "Help", url: "https://traghetto.buildbandits.com/docs/" },
   theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
   signOut: "Sign out",

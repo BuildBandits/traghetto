@@ -8,6 +8,7 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 - A **Help** link in the sidebar, next to Privacy and Terms, opens the documentation in your
   language.
+- An address that does not exist shows a "Page not found" page instead of the Overview.
 
 ### Changed
 
