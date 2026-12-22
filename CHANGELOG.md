@@ -4,7 +4,15 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- A **Help** link in the sidebar, next to Privacy and Terms, opens the documentation in your
+  language.
+
 ### Changed
+
+- In Italian the sidebar says **Profili**; the page keeps its full title, **Profili di
+  sincronizzazione**.
 
 - The button that opens a new sync profile on the **Profiles** page now just says **New**; the
   form keeps its full title.

@@ -11,6 +11,9 @@ export const en = {
     report: "Report",
     settings: "Settings",
   },
+  /** Title of the Profiles page; the sidebar uses nav.profiles, which can be shorter. */
+  profilesTitle: "Sync Profiles",
+  help: { label: "Help", url: "https://traghetto.buildbandits.com/docs/" },
   theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
   signOut: "Sign out",
   account: {

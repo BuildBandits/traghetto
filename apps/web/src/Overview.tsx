@@ -100,7 +100,7 @@ export function Overview({ onNavigate }: { onNavigate: (path: string) => void })
 
       <Card>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{strings.nav.profiles}</h2>
+          <h2 className="text-lg font-semibold">{strings.profilesTitle}</h2>
           <button
             type="button"
             className="text-sm text-brand underline"

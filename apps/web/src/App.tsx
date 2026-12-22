@@ -157,6 +157,14 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
               <span className="text-xs text-muted tabular-nums">v{status.version}</span>
             </span>
             <span className="flex gap-3 text-xs text-muted">
+              <a
+                className="hover:text-ink hover:underline"
+                href={strings.help.url}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                {strings.help.label}
+              </a>
               <a className="hover:text-ink hover:underline" href="/privacy">
                 {strings.landing.privacy}
               </a>
@@ -172,7 +180,9 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
         <div className="mx-auto flex max-w-5xl flex-col gap-5">
           {/* Pages put their main actions in #page-actions, on the title's line. */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-semibold">{strings.nav[page.key]}</h1>
+            <h1 className="text-2xl font-semibold">
+              {page.key === "profiles" ? strings.profilesTitle : strings.nav[page.key]}
+            </h1>
             <div id="page-actions" className="flex flex-wrap items-center gap-2 empty:hidden" />
           </div>
           {page.key !== "settings" && <TimeZoneNotice onOpenSettings={() => go("/settings")} />}

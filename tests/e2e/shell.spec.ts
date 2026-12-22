@@ -69,6 +69,20 @@ test("dashboard shell shows navigation and API status", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
 });
 
+test("Italian: short sidebar name, full page title, help in Italian", async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => localStorage.setItem("language", "it"));
+  await page.goto("/profiles");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.locator('[href="/profiles"]')).toHaveText("Profili");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profili di sincronizzazione");
+  // The sidebar footer is hidden on a phone.
+  await expect(page.locator("aside a", { hasText: "Aiuto" })).toHaveAttribute(
+    "href",
+    "https://traghetto.buildbandits.com/it/docs/",
+  );
+});
+
 test("setup wizard configures Google and starts the OAuth flow", async ({ page }) => {
   await signIn(page);
   await page

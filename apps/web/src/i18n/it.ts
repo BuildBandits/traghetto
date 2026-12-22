@@ -7,12 +7,14 @@ export const it: Strings = {
   nav: {
     overview: "Panoramica",
     accounts: "Account",
-    profiles: "Profili di sincronizzazione",
+    profiles: "Profili",
     activity: "Attività",
     conflicts: "Conflitti",
     report: "Report",
     settings: "Impostazioni",
   },
+  profilesTitle: "Profili di sincronizzazione",
+  help: { label: "Aiuto", url: "https://traghetto.buildbandits.com/it/docs/" },
   theme: { label: "Tema", system: "Sistema", light: "Chiaro", dark: "Scuro" },
   signOut: "Esci",
   account: {
