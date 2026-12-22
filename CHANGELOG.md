@@ -12,6 +12,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Changed
 
+- The privacy policy and terms follow your language when you are signed in. Signed out, they are in
+  English.
+- The Traghetto icon in the sidebar opens the product website instead of the GitHub repository.
 - In Italian the sidebar says **Profili**; the page keeps its full title, **Profili di
   sincronizzazione**.
 

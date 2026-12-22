@@ -77,6 +77,10 @@ test("Italian: short sidebar name, full page title, help in Italian", async ({ p
   await expect(nav.locator('[href="/profiles"]')).toHaveText("Profili");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profili di sincronizzazione");
   // The sidebar footer is hidden on a phone.
+  await expect(page.getByRole("link", { name: "Sito di Traghetto" })).toHaveAttribute(
+    "href",
+    "https://traghetto.buildbandits.com/it/",
+  );
   await expect(page.locator("aside a", { hasText: "Aiuto" })).toHaveAttribute(
     "href",
     "https://traghetto.buildbandits.com/it/docs/",
@@ -131,6 +135,31 @@ test("an unknown address shows the not-found page, a trailing slash does not", a
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/privacy/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
+});
+
+test("privacy policy and terms: chosen language signed in, English signed out", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await page.evaluate(() => localStorage.setItem("language", "it"));
+  const h1 = page.getByRole("heading", { level: 1 });
+  const html = page.locator("html");
+  for (const [path, it, en] of [
+    ["/privacy", "Informativa privacy", "Privacy policy"],
+    ["/terms", "Termini di utilizzo", "Terms of use"],
+  ] as const) {
+    await page.goto(path);
+    await expect(h1).toHaveText(it);
+    await expect(html).toHaveAttribute("lang", "it");
+    // Same browser and saved language, without the session.
+    const cookies = await context.cookies();
+    await context.clearCookies();
+    await page.reload();
+    await expect(h1).toHaveText(en);
+    await expect(html).toHaveAttribute("lang", "en");
+    await context.addCookies(cookies);
+  }
 });
 
 test("privacy policy and terms are public", async ({ page }) => {

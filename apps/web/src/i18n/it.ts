@@ -21,6 +21,7 @@ export const it: Strings = {
     imageAlt:
       "Il traghetto del logo e il suo calendario, che mostra 404, arenati accanto a un'isoletta deserta",
   },
+  website: { label: "Sito di Traghetto", url: "https://traghetto.buildbandits.com/it/" },
   help: { label: "Aiuto", url: "https://traghetto.buildbandits.com/it/docs/" },
   theme: { label: "Tema", system: "Sistema", light: "Chiaro", dark: "Scuro" },
   signOut: "Esci",
@@ -436,7 +437,6 @@ export const it: Strings = {
       ],
     ] as [string, string][],
     privacy: "Privacy",
-    sourceCode: "Traghetto su GitHub",
     personalTitle: "Un'installazione personale",
     personalText:
       "Questa è un'installazione privata di Traghetto, gestita dal suo proprietario. Gli account sono solo su invito. Il progetto Traghetto non gestisce questa istanza e non ne vede i dati.",

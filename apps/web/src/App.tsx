@@ -9,7 +9,7 @@ import { ReportPage } from "./EmailReport";
 import { Gate } from "./Gate";
 import { Overview } from "./Overview";
 import { icons } from "./icons";
-import { PROJECT_URL, PrivacyPolicy, TermsOfService } from "./Legal";
+import { PrivacyPolicy, TermsOfService } from "./Legal";
 import { NotFound } from "./NotFound";
 import { Profiles } from "./Profiles";
 import { Settings, TimeZoneNotice } from "./Settings";
@@ -142,15 +142,15 @@ function Shell({ onLogout, status }: { onLogout: () => void; status: InstanceSta
         <div className={`${menuOpen ? "flex" : "hidden"} mt-auto flex-col md:flex`}>
           <div className="mb-3.5 hidden flex-col items-center gap-1.5 md:flex">
             <a
-              href={PROJECT_URL}
+              href={strings.website.url}
               target="_blank"
               rel="noreferrer noopener"
-              title={strings.landing.sourceCode}
+              title={strings.website.label}
               className="rounded-lg"
             >
               <img
                 src="/icon-192.png"
-                alt={strings.landing.sourceCode}
+                alt={strings.website.label}
                 width={88}
                 height={88}
                 className="opacity-45 transition-opacity hover:opacity-75 motion-reduce:transition-none"

@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import type { InstanceStatus } from "@traghetto/shared";
+import { type ReactNode, useEffect, useState } from "react";
+import { api } from "./api";
+import { type Language, useLanguage } from "./strings";
 import { Wordmark } from "./ui";
 
 // Public policy pages for a self-hosted installation. Google requires a privacy policy and terms
@@ -7,7 +10,44 @@ import { Wordmark } from "./ui";
 
 export const PROJECT_URL = "https://github.com/BuildBandits/traghetto";
 
-function Page({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Language of these pages: the chosen one for a signed-in person, English for everyone else
+ * (e.g. whoever reviews the OAuth app). Null until the session is known.
+ */
+function useLegalLanguage(): Language | null {
+  const chosen = useLanguage();
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api<InstanceStatus>("/status")
+      .then((status) => setSignedIn(status.signedIn))
+      .catch(() => setSignedIn(false));
+  }, []);
+  const shown = chosen === "en" || signedIn === false ? "en" : signedIn ? chosen : null;
+  useEffect(() => {
+    if (shown) document.documentElement.lang = shown;
+  }, [shown]);
+  return shown;
+}
+
+export function PrivacyPolicy() {
+  const lang = useLegalLanguage();
+  return lang && (lang === "it" ? <PrivacyIt /> : <PrivacyEn />);
+}
+
+export function TermsOfService() {
+  const lang = useLegalLanguage();
+  return lang && (lang === "it" ? <TermsIt /> : <TermsEn />);
+}
+
+function Page({
+  title,
+  terms = "Terms",
+  children,
+}: {
+  title: string;
+  terms?: string;
+  children: ReactNode;
+}) {
   return (
     <>
       <header className="border-b border-line bg-surface">
@@ -32,7 +72,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
           </a>{" "}
           ·{" "}
           <a href="/terms" className="underline">
-            Terms
+            {terms}
           </a>
         </p>
       </main>
@@ -40,7 +80,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function PrivacyPolicy() {
+function PrivacyEn() {
   return (
     <Page title="Privacy policy">
       <p>
@@ -121,7 +161,7 @@ export function PrivacyPolicy() {
   );
 }
 
-export function TermsOfService() {
+function TermsEn() {
   return (
     <Page title="Terms of use">
       <p>
@@ -143,6 +183,119 @@ export function TermsOfService() {
       </p>
       <h2>Changes</h2>
       <p>The operator may change or stop this installation at any time.</p>
+    </Page>
+  );
+}
+
+function PrivacyIt() {
+  return (
+    <Page title="Informativa privacy" terms="Termini">
+      <p>
+        Questa è un&apos;installazione self-hosted di Traghetto, software open source che copia gli
+        eventi tra i calendari Microsoft 365 e Google. La gestisce il suo operatore, cioè la persona
+        che l&apos;ha installata, per sé e per le persone che invita. Gli autori di Traghetto non
+        gestiscono questa installazione e non hanno accesso ai suoi dati.
+      </p>
+      <h2>Cosa viene trattato</h2>
+      <ul>
+        <li>
+          Gli identificativi dell&apos;account restituiti all&apos;accesso (un ID stabile del
+          servizio, nome e indirizzo e-mail), per distinguere gli account collegati.
+        </li>
+        <li>
+          I token OAuth di accesso e di aggiornamento, conservati cifrati e usati solo per leggere
+          e, dove l&apos;hai consentito, scrivere eventi di calendario per tuo conto.
+        </li>
+        <li>
+          I nomi dei calendari e i campi degli eventi necessari a sincronizzare i calendari che
+          scegli. Per impostazione predefinita descrizioni, luoghi e partecipanti non vengono
+          copiati.
+        </li>
+        <li>
+          Per ogni sessione di accesso: lo User-Agent del browser, l&apos;indirizzo IP e la
+          posizione approssimativa (Paese e città) indicata da Cloudflare, per permetterti di vedere
+          e chiudere le tue sessioni. Sono conservati solo finché la sessione è attiva.
+        </li>
+      </ul>
+      <h2>Report via e-mail (facoltativo)</h2>
+      <p>
+        Se attivi il report periodico via e-mail, Traghetto legge i prossimi eventi dai calendari
+        che hai scelto e ti invia un messaggio con orari, titoli, luoghi e link alle riunioni, oltre
+        allo stato della sincronizzazione. Gli eventi privati e riservati compaiono solo come
+        Occupato. Il messaggio passa da questa installazione al servizio di invio configurato dal
+        suo operatore (Cloudflare Email Service o un server SMTP), che lo consegna
+        all&apos;indirizzo che hai confermato. I servizi di posta attraversati possono vederne il
+        contenuto. Il report è disattivato finché non lo attivi e non confermi l&apos;indirizzo;
+        puoi disattivarlo in qualsiasi momento nelle impostazioni del report, e non verrà inviato
+        nessun altro messaggio.
+      </p>
+      <h2>Dove sono conservati i dati</h2>
+      <p>
+        Nell&apos;account Cloudflare dell&apos;operatore (Workers e D1). I dati non vengono venduti,
+        condivisi con terzi, usati per pubblicità o per addestrare modelli di IA.
+      </p>
+      <h2>Dati degli utenti Google</h2>
+      <p>
+        L&apos;uso e il trasferimento da parte di Traghetto delle informazioni ricevute dalle API di
+        Google rispettano le{" "}
+        <a
+          className="underline"
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+        >
+          norme sui dati utente dei servizi API di Google
+        </a>
+        , compresi i requisiti di uso limitato (Limited Use). I dati Google sono usati solo per
+        fornire la sincronizzazione dei calendari che configuri.
+      </p>
+      <h2>Il tuo controllo</h2>
+      <ul>
+        <li>
+          Scollegando un account da Traghetto ne cancelli i token conservati; per Google viene
+          revocata anche l&apos;autorizzazione.
+        </li>
+        <li>
+          Puoi revocare l&apos;accesso in qualsiasi momento dal tuo account Google (Sicurezza →
+          Accesso di terze parti) o Microsoft (App personali).
+        </li>
+        <li>Scollegare un account non elimina mai eventi dai tuoi calendari.</li>
+      </ul>
+      <h2>Contatti</h2>
+      <p>
+        Contatta l&apos;operatore di questa installazione. Codice sorgente e documentazione:{" "}
+        <a className="underline" href={PROJECT_URL}>
+          {PROJECT_URL}
+        </a>
+        .
+      </p>
+    </Page>
+  );
+}
+
+function TermsIt() {
+  return (
+    <Page title="Termini di utilizzo" terms="Termini">
+      <p>
+        Questa installazione di Traghetto è gestita privatamente dalla persona che l&apos;ha
+        installata, per sé e per le persone che invita. Per accedere serve il permesso
+        dell&apos;operatore.
+      </p>
+      <h2>Uso</h2>
+      <ul>
+        <li>Collega solo account e calendari che hai il diritto di usare.</li>
+        <li>
+          Rispetta le regole della tua organizzazione prima di copiare dati dei calendari di lavoro
+          in calendari personali.
+        </li>
+      </ul>
+      <h2>Nessuna garanzia</h2>
+      <p>
+        Traghetto è software libero distribuito con licenza GNU Affero General Public License v3.0,
+        senza alcuna garanzia. Tieni una tua copia di backup dei calendari importanti.
+      </p>
+      <h2>Modifiche</h2>
+      <p>
+        L&apos;operatore può modificare o interrompere questa installazione in qualsiasi momento.
+      </p>
     </Page>
   );
 }

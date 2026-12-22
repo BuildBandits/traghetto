@@ -20,6 +20,7 @@ export const en = {
     imageAlt:
       "The Traghetto ferry and its calendar, showing 404, run aground next to a tiny desert island",
   },
+  website: { label: "Traghetto website", url: "https://traghetto.buildbandits.com/" },
   help: { label: "Help", url: "https://traghetto.buildbandits.com/docs/" },
   theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
   signOut: "Sign out",
@@ -428,7 +429,6 @@ export const en = {
       ],
     ] as [string, string][],
     privacy: "Privacy",
-    sourceCode: "Traghetto on GitHub",
     personalTitle: "A personal installation",
     personalText:
       "This is a private Traghetto installation run by its owner. Accounts are by invitation only. The Traghetto project does not run this instance and cannot see its data.",
