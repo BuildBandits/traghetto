@@ -219,8 +219,8 @@ importers:
   apps/web:
     dependencies:
       '@fontsource/titillium-web':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@simplewebauthn/browser':
         specifier: 14.2.0
         version: 14.2.0
@@ -638,8 +638,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource/titillium-web@5.3.1':
-    resolution: {integrity: sha512-txF29UZsXLU2PJIEGDB5gvgeyk97GX/M2gE4NYkO6eY3qQhAOhAwS/pbCagr68nneGJEuL3h7ZdXX/xVmhfxvA==}
+  '@fontsource/titillium-web@6.0.0':
+    resolution: {integrity: sha512-EHDOl9J8uAlW/T7W9QtAMQcFEdsTMg83H162uB4wNBEMz598S2MoFOrlsn6dmW7cGr/loaD+xBm0lOK+cH9lDw==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -2164,7 +2164,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource/titillium-web@5.3.1': {}
+  '@fontsource/titillium-web@6.0.0': {}
 
   '@hexagon/base64@1.1.28': {}
 
