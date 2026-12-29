@@ -8,5 +8,9 @@ ALTER TABLE connections ADD COLUMN ics_url TEXT;
 ALTER TABLE connections ADD COLUMN kind TEXT
   GENERATED ALWAYS AS (CASE WHEN ics_url IS NULL THEN provider ELSE 'ics' END) VIRTUAL;
 
--- iCalendar UID of a copy made in Microsoft 365, to recognize it in a calendar link.
-ALTER TABLE event_mappings ADD COLUMN dest_ical_uid TEXT;
+-- iCalendar UIDs of the copies made in Microsoft 365, to recognize them in a calendar link.
+CREATE TABLE copy_ical_uids (
+  profile_id TEXT NOT NULL REFERENCES sync_profiles(id) ON DELETE CASCADE,
+  ical_uid TEXT NOT NULL,
+  PRIMARY KEY (profile_id, ical_uid)
+);

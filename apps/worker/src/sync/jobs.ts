@@ -120,7 +120,16 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
       `UPDATE sync_profiles SET health_status = ?1, health_reason = ?2, last_run_at = ?3,
          next_run_at = COALESCE(?4, next_run_at), updated_at = ?3 WHERE id = ?5`,
     )
-      .bind(health, category, deps.now(), retryAt, profile.id)
+      .bind(
+        health,
+        // The answer about an empty calendar link holds until the deletion is finished.
+        retryAt && profile.health_reason === "empty_feed_confirmed"
+          ? profile.health_reason
+          : category,
+        deps.now(),
+        retryAt,
+        profile.id,
+      )
       .run();
     await recordRun(env, profile, msg.trigger, now, deps.now(), {
       outcome: "failed",

@@ -7,6 +7,7 @@ import type {
   ProviderContext,
   ProviderId,
 } from "@traghetto/core";
+import type { IcsFeed } from "@traghetto/provider-ics";
 import {
   createGoogleCopy,
   deleteGoogleCopy,
@@ -43,6 +44,8 @@ export interface SeriesMaster {
 
 /** Reads the source side of a profile. */
 export interface SourceAdapter {
+  /** The whole calendar, for a calendar link: its rules for missing events differ (ADR 0015). */
+  feed?: IcsFeed;
   list(window: Window, page?: string): Promise<{ events: CalendarEvent[]; next?: string }>;
   /** Null when the event no longer exists. */
   get(id: string): Promise<CalendarEvent | null>;
@@ -97,6 +100,8 @@ export function destAdapter(
   calendarId: string,
   profileId: string,
   timeZone: string | undefined,
+  /** Told the iCalendar UID of each new Microsoft copy. */
+  onCopyUid?: (uid: string) => Promise<void>,
 ): DestAdapter {
   if (provider === "google") {
     return {
@@ -123,9 +128,16 @@ export function destAdapter(
       },
     };
   }
+  const createMicrosoft = async (
+    copy: CopyEvent,
+    ref: { profileId: string; sourceEventId: string; attempt?: string },
+  ) => {
+    const r = await createMicrosoftCopy(ctx, calendarId, copy, ref, timeZone);
+    if (r.status === "written" && r.iCalUid) await onCopyUid?.(r.iCalUid);
+    return r;
+  };
   return {
-    create: (sourceEventId, copy) =>
-      createMicrosoftCopy(ctx, calendarId, copy, { profileId, sourceEventId }, timeZone),
+    create: (sourceEventId, copy) => createMicrosoft(copy, { profileId, sourceEventId }),
     patch: (id, copy) => patchMicrosoftCopy(ctx, calendarId, id, copy, timeZone),
     patchFields: (id, fields) => patchMicrosoftFields(ctx, calendarId, id, fields, timeZone),
     delete: (id) => deleteMicrosoftCopy(ctx, calendarId, id),
@@ -138,13 +150,7 @@ export function destAdapter(
     async recreate(oldId, sourceEventId, copy, attempt) {
       const patched = await patchMicrosoftCopy(ctx, calendarId, oldId, copy, timeZone);
       if (patched.status === "written") return oldId;
-      const r = await createMicrosoftCopy(
-        ctx,
-        calendarId,
-        copy,
-        { profileId, sourceEventId, attempt },
-        timeZone,
-      );
+      const r = await createMicrosoft(copy, { profileId, sourceEventId, attempt });
       if (r.status === "dest_deleted") throw new Error("Unexpected create result");
       return r.id;
     },

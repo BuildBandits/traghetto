@@ -79,12 +79,12 @@ export const icsRoutes = new Hono<AppEnv>()
         now,
         id,
       ),
-      // Profiles that failed on the old link run at the next tick.
+      // Profiles that failed or stopped on the old link run at the next tick.
       c.env.DB.prepare(
         `UPDATE sync_profiles SET health_status = 'unknown', health_reason = NULL, next_run_at = ?1,
            updated_at = ?1
           WHERE a_connection_id = ?2 AND user_id = ?3
-            AND health_reason IN ('feed_unavailable', 'feed_invalid')`,
+            AND health_reason IN ('feed_unavailable', 'feed_invalid', 'empty_feed_confirmation')`,
       ).bind(now, id, c.var.userId),
     ]);
     return c.json({ events: checked.events });

@@ -19,6 +19,7 @@ import {
 import type { TwoWayPreview } from "@traghetto/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
+import { copyUidRecorder } from "./open";
 import { destAdapter, sourceAdapter } from "./adapters";
 import {
   Budget,
@@ -78,7 +79,14 @@ async function sideIO(
   };
   return {
     read: sourceAdapter(conn.provider, ctx, calendarId),
-    write: destAdapter(conn.provider, ctx, calendarId, profileId, timeZone),
+    write: destAdapter(
+      conn.provider,
+      ctx,
+      calendarId,
+      profileId,
+      timeZone,
+      copyUidRecorder(env, profileId),
+    ),
   };
 }
 

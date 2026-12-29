@@ -7,14 +7,18 @@ import {
   planOneWay,
   type ProviderContext,
   ProviderError,
-  type ProviderId,
+  type SkipReason,
+  type SourceId,
   startKey,
   type SyncPlan,
 } from "@traghetto/core";
 import type { SyncJobMessage, SyncPreview } from "@traghetto/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
-import { type DestAdapter, destAdapter, type SourceAdapter, sourceAdapter } from "./adapters";
+import { missingFromFeed } from "../ics/missing";
+import { feedSeriesDest, type Replaced, replacedCopies } from "../ics/series";
+import { type DestAdapter, destAdapter, type SourceAdapter } from "./adapters";
+import { copyUidRecorder, openSource } from "./open";
 import { groupSeries, type SeriesGroup, type SeriesMapping, syncSeries } from "./series";
 
 /** External calls allowed per run; the Free plan allows 50 per invocation (ADR 0003). */
@@ -86,6 +90,10 @@ interface Loaded {
   dest: DestAdapter;
   events: CalendarEvent[];
   mappings: MappingState[];
+  /** Calendar links only: copies to remove before anything new is written. */
+  replaced: Replaced[];
+  /** How many series have a copy. */
+  seriesCopies: number;
   plan: SyncPlan;
   series: {
     /** Groups whose instances changed since the last run (or new): reconcile them. */
@@ -114,24 +122,39 @@ async function loadAndPlan(
     "SELECT id, kind AS provider FROM connections WHERE id IN (?, ?)",
   )
     .bind(profile.a_connection_id, profile.b_connection_id)
-    .all<{ id: string; provider: ProviderId }>();
-  const providerOf = (id: string) => {
+    .all<{ id: string; provider: SourceId }>();
+  const connection = (id: string) => {
     const conn = conns.find((c) => c.id === id);
     if (!conn) throw new ProviderError("authentication_required", "Connection removed");
-    return conn.provider;
+    return conn;
   };
-  const aProvider = providerOf(profile.a_connection_id);
-  const bProvider = providerOf(profile.b_connection_id);
-  const sourceCtx: ProviderContext = {
-    accessToken: await getAccessToken(env, counted, profile.a_connection_id, aProvider),
-    fetch: fetchFn,
-  };
+  const { provider: bProvider } = connection(profile.b_connection_id);
+  if (bProvider === "ics") {
+    throw new ProviderError("authorization_denied", "A calendar link cannot be written to");
+  }
+  const source = await openSource(
+    env,
+    counted,
+    {
+      userId: profile.user_id,
+      connection: connection(profile.a_connection_id),
+      calendarId: profile.a_calendar_id,
+      timeZone: options.timeZone,
+    },
+    window,
+  );
   const destCtx: ProviderContext = {
     accessToken: await getAccessToken(env, counted, profile.b_connection_id, bProvider),
     fetch: fetchFn,
   };
-  const source = sourceAdapter(aProvider, sourceCtx, profile.a_calendar_id);
-  const dest = destAdapter(bProvider, destCtx, profile.b_calendar_id, profile.id, options.timeZone);
+  const dest = destAdapter(
+    bProvider,
+    destCtx,
+    profile.b_calendar_id,
+    profile.id,
+    options.timeZone,
+    copyUidRecorder(env, profile.id),
+  );
 
   const events: CalendarEvent[] = [];
   let pageUrl: string | undefined;
@@ -178,7 +201,19 @@ async function loadAndPlan(
       sourceStart: r.source_start,
       status: r.status,
     }));
-  const mappings: MappingState[] = allEventMappings;
+  let mappings: MappingState[] = allEventMappings;
+  const replaced = source.feed
+    ? replacedCopies(
+        source.feed,
+        mappings.map((m) => ({ sourceId: m.sourceEventId, destId: m.destEventId })),
+        seriesRows,
+        options,
+      )
+    : [];
+  if (replaced.length > 0) {
+    const ids = new Set(replaced.map((r) => r.sourceId));
+    mappings = mappings.filter((m) => !ids.has(m.sourceEventId));
+  }
   // Destination check (ADR 0008 amendment): copies the user deleted are missing from the
   // destination window; mark them so the planner recreates them. Only on a complete listing.
   const present = new Set<string>();
@@ -238,7 +273,65 @@ async function loadAndPlan(
   const plan = await planOneWay(singles, mappingsForPlan, options);
   for (const m of occurrenceCopiesToRemove)
     plan.removals.push({ mapping: m, reason: "series_master" });
-  return { profile, options, window, source, dest, events, mappings, plan, series };
+  for (const [reason, n] of Object.entries(source.feed?.skipped ?? {})) {
+    if (n > 0) plan.skipped[reason as SkipReason] = n;
+  }
+  const seriesCopies = seriesRows.filter((m) => m.kind === "series").length;
+  return {
+    profile,
+    options,
+    window,
+    source,
+    dest,
+    events,
+    mappings,
+    replaced,
+    seriesCopies,
+    plan,
+    series,
+  };
+}
+
+/** Series copies whose series is no longer in the feed; accounts are checked one by one instead. */
+function missingSeries({ source, series }: Loaded): SeriesMapping[] {
+  const { feed } = source;
+  return feed ? series.missing.filter((m) => m.kind === "series" && !feed.find(m.sourceId)) : [];
+}
+
+/** Copies the bulk-delete guard compares with. For a feed, series count too, one each. */
+function activeCopies({ source, mappings, seriesCopies }: Loaded): number {
+  const singles = mappings.filter((m) => m.status === "active").length;
+  return source.feed ? singles + seriesCopies : singles;
+}
+
+const withCopy = (replaced: Replaced[]) => replaced.filter((r) => r.destId).length;
+
+/** Looks in the window first, then a bit more than a year beyond it, for yearly series. */
+async function hasFutureOccurrences(
+  dest: DestAdapter,
+  id: string,
+  window: Loaded["window"],
+  now: number,
+): Promise<boolean> {
+  const { timeMax } = window;
+  const later = new Date(Date.parse(timeMax) + 370 * 86_400_000).toISOString();
+  const near = await dest.listInstances(id, { timeMin: new Date(now).toISOString(), timeMax });
+  if (near.length > 0) return true;
+  return (await dest.listInstances(id, { timeMin: timeMax, timeMax: later })).length > 0;
+}
+
+async function pauseForConfirmation(
+  env: Env,
+  profile: ProfileRow,
+  reason: "bulk_delete_confirmation" | "empty_feed_confirmation",
+  now: number,
+): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE sync_profiles SET health_status = 'paused', health_reason = ?, updated_at = ?
+      WHERE id = ?`,
+  )
+    .bind(reason, now, profile.id)
+    .run();
 }
 
 /** Same plan as a run, without writing anything. Marks the profile as previewed. */
@@ -248,13 +341,20 @@ export async function previewProfile(
   profile: ProfileRow,
 ): Promise<SyncPreview> {
   const budget = new Budget(Number.MAX_SAFE_INTEGER);
-  const { plan, window, mappings, options, series } = await loadAndPlan(env, deps, profile, budget);
+  const loaded = await loadAndPlan(env, deps, profile, budget);
+  const { plan, window, options, series } = loaded;
   await env.DB.prepare("UPDATE sync_profiles SET previewed_at = ?, updated_at = ? WHERE id = ?")
     .bind(deps.now(), deps.now(), profile.id)
     .run();
-  const active = mappings.filter((m) => m.status === "active").length;
+  const { feed } = loaded.source;
+  const goneSeries = missingSeries(loaded);
+  const active = activeCopies(loaded);
+  const missing = feed
+    ? plan.missing.filter((m) => missingFromFeed(m, feed, deps.now()) === "delete").length +
+      goneSeries.length
+    : plan.missing.length;
   const possibleDeletes =
-    plan.removals.length + (options.propagateDeletes ? plan.missing.length : 0);
+    plan.removals.length + withCopy(loaded.replaced) + (options.propagateDeletes ? missing : 0);
   return {
     window,
     creates: plan.creates.length + plan.recreates.length,
@@ -346,7 +446,22 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
   // Not looked up for lack of budget: they may all be deletions. The guard counts them, or a large
   // calendar emptied at once would be deleted step by step without ever reaching the threshold.
   let unchecked = 0;
+  const { feed } = source;
+  // Nothing at all in the feed is more often a publishing problem than a cleared calendar.
+  const emptyConfirmed = profile.health_reason === "empty_feed_confirmed";
+  if (feed?.total === 0 && activeCopies(loaded) > 0 && !emptyConfirmed) {
+    await pauseForConfirmation(env, profile, "empty_feed_confirmation", now());
+    return { ...result, outcome: "paused", calls: budget.used };
+  }
   for (const m of plan.missing) {
+    if (feed) {
+      const decision = missingFromFeed(m, feed, now());
+      if (decision === "delete") deletions.push(m);
+      else if (decision === "stop_tracking") {
+        await mappingSql.setStatus(m.sourceEventId, "out_of_window");
+      }
+      continue;
+    }
     if (budget.left < 2) {
       unresolved++;
       unchecked++;
@@ -367,16 +482,14 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     ...plan.removals.map((r) => r.mapping),
     ...(options.propagateDeletes ? deletions : []),
   ];
-  const active = loaded.mappings.filter((m) => m.status === "active").length;
-  const possible = toDelete.length + (options.propagateDeletes ? unchecked : 0);
+  const active = activeCopies(loaded);
+  const possible =
+    toDelete.length +
+    withCopy(loaded.replaced) +
+    (options.propagateDeletes ? unchecked + missingSeries(loaded).length : 0);
   if (exceedsDeleteThreshold(possible, active)) {
-    if (profile.health_reason !== "bulk_delete_confirmed") {
-      await env.DB.prepare(
-        `UPDATE sync_profiles SET health_status = 'paused', health_reason = 'bulk_delete_confirmation',
-           updated_at = ? WHERE id = ?`,
-      )
-        .bind(now(), profile.id)
-        .run();
+    if (profile.health_reason !== "bulk_delete_confirmed" && !(feed?.total === 0)) {
+      await pauseForConfirmation(env, profile, "bulk_delete_confirmation", now());
       return { ...result, outcome: "paused", calls: budget.used };
     }
   }
@@ -387,6 +500,17 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
 
   // 3. Writes, until the budget is spent. Each write is recorded immediately.
   let pending = 0;
+  for (const r of loaded.replaced) {
+    if (budget.left < 1) {
+      pending++;
+      continue;
+    }
+    if (r.destId) {
+      await dest.delete(r.destId);
+      result.deleted++;
+    }
+    await mappingSql.remove(r.sourceId);
+  }
   for (const m of toDelete) {
     if (budget.left < 1) {
       pending++;
@@ -470,7 +594,8 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
       pending++;
       continue;
     }
-    const out = await syncSeries(group, existing, source, dest, window, options);
+    const target = feed ? feedSeriesDest(dest, existing, group.instances, now()) : dest;
+    const out = await syncSeries(group, existing, source, target, window, options);
     if (out.kind === "series") {
       await saveSeries(group.masterId, out.destId, group.hash, "series");
       if (existing?.kind === "series") result.updated++;
@@ -489,7 +614,17 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     }
     // Missing from the window: delete the copy only if the source series is really gone.
     const obsolete = loaded.series.obsolete.includes(m);
-    if (!obsolete && (await source.getSeries(m.sourceId))) continue;
+    if (!obsolete && feed) {
+      if (feed.find(m.sourceId)) continue;
+      // Over already, or deletions not wanted: the copy stays, only the link to it goes.
+      if (
+        m.kind === "series" &&
+        (!options.propagateDeletes || !(await hasFutureOccurrences(dest, m.destId, window, now())))
+      ) {
+        await mappingSql.remove(m.sourceId);
+        continue;
+      }
+    } else if (!obsolete && (await source.getSeries(m.sourceId))) continue;
     if (m.kind === "series") await dest.delete(m.destId);
     await mappingSql.remove(m.sourceId);
     if (m.kind === "series") result.deleted++;
@@ -503,11 +638,19 @@ export async function runProfile(env: Env, deps: Deps, profile: ProfileRow): Pro
     `UPDATE sync_profiles SET last_run_at = ?1,
        last_success_at = CASE WHEN ?2 THEN ?1 ELSE last_success_at END,
        health_status = 'healthy',
-       health_reason = NULL,
+       health_reason = ?4,
        updated_at = ?1
      WHERE id = ?3`,
   )
-    .bind(done, result.outcome === "succeeded" ? 1 : 0, profile.id)
+    .bind(
+      done,
+      result.outcome === "succeeded" ? 1 : 0,
+      profile.id,
+      // One answer covers the whole deletion, also when it takes several slices.
+      feed && pending > 0 && profile.health_reason?.endsWith("_confirmed")
+        ? profile.health_reason
+        : null,
+    )
     .run();
 
   if (pending > 0) result.more = true;

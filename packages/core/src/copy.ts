@@ -64,7 +64,17 @@ export const DEFAULT_COPY_OPTIONS: CopyOptions = {
 };
 
 export type SkipReason =
-  "cancelled" | "declined" | "free" | "all_day" | "private" | "birthday" | "series_master" | "copy";
+  | "cancelled"
+  | "declined"
+  | "free"
+  | "all_day"
+  | "private"
+  | "birthday"
+  | "series_master"
+  | "copy"
+  /** Calendar links only: repeats in a way, or in a zone, that cannot be read (ADR 0015). */
+  | "unsupported_recurrence"
+  | "unknown_zone";
 
 /** Applies filters and privacy rules. Returns the copy to write, or why the event is skipped. */
 export function toCopy(
@@ -136,7 +146,12 @@ export async function copyHash(copy: CopyEvent): Promise<string> {
 
 /** Outcome of writing a copy to a destination provider. */
 export type CopyWriteResult =
-  | { status: "written"; id: string }
+  | {
+      status: "written";
+      id: string;
+      /** iCalendar UID the provider gave to a new copy, when it is not derived from the id. */
+      iCalUid?: string;
+    }
   /** The destination copy was deleted by the user; do not recreate it. */
   | { status: "dest_deleted" }
   /** The id already exists (lost mapping after an earlier create). */

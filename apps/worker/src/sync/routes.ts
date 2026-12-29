@@ -467,15 +467,19 @@ export const profileRoutes = new Hono<AppEnv>()
   .post("/:id/confirm-deletes", async (c) => {
     const row = await ownedProfile(c);
     if (!row) return apiError(c, 404, "not_found", "Profile not found");
-    if (row.health_reason !== "bulk_delete_confirmation") {
+    const confirmed = {
+      bulk_delete_confirmation: "bulk_delete_confirmed",
+      empty_feed_confirmation: "empty_feed_confirmed",
+    }[row.health_reason ?? ""];
+    if (!confirmed) {
       return apiError(c, 409, "invalid_request", "Nothing to confirm");
     }
     // One-shot: the next run may exceed the bulk-delete threshold once.
     await c.env.DB.prepare(
-      `UPDATE sync_profiles SET health_status = 'unknown', health_reason = 'bulk_delete_confirmed',
+      `UPDATE sync_profiles SET health_status = 'unknown', health_reason = ?3,
          updated_at = ?1 WHERE id = ?2`,
     )
-      .bind(c.var.deps.now(), row.id)
+      .bind(c.var.deps.now(), row.id, confirmed)
       .run();
     await queueManualRun(c, row);
     return c.json(summary((await ownedProfile(c))!));

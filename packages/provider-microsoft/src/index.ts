@@ -425,7 +425,10 @@ export async function createMicrosoftCopy(
       singleValueExtendedProperties: [{ id: MARKER_PROPERTY, value: marker }],
     }),
   });
-  if (res.ok) return { status: "written", id: ((await res.json()) as { id: string }).id };
+  if (res.ok) {
+    const e = (await res.json()) as { id: string; iCalUId?: string };
+    return { status: "written", id: e.id, ...(e.iCalUId && { iCalUid: e.iCalUId }) };
+  }
   if (res.status === 409 || res.status === 400) {
     const existing = await findMicrosoftCopy(ctx, calendarId, marker);
     if (existing) return { status: "exists", id: existing };
