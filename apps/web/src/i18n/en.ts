@@ -181,7 +181,7 @@ export const en = {
     pickCalendars: "Choose both calendars.",
     needAccounts:
       "The destination must be an account of the other provider connected with write access. Connect it in Accounts first.",
-    providerName: { microsoft: "Microsoft 365", google: "Google" },
+    providerName: { microsoft: "Microsoft 365", google: "Google", ics: "Calendar link (ICS)" },
     pastDays: "Days in the past (0–365)",
     futureDays: "Days ahead (1–365)",
     privateEvents: "Private events",

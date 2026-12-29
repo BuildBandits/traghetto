@@ -1,4 +1,4 @@
-import type { DataExport, ProviderId, ReportCalendar } from "@traghetto/shared";
+import type { DataExport, ReportCalendar, SourceId } from "@traghetto/shared";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import pkg from "../package.json";
@@ -20,11 +20,11 @@ export const dataRoutes = new Hono<AppEnv>()
       readSettings(c.env, userId),
       readReport(c.env, userId),
       c.env.DB.prepare(
-        "SELECT provider, email, display_name, access FROM connections WHERE user_id = ? ORDER BY created_at",
+        "SELECT kind AS provider, email, display_name, access FROM connections WHERE user_id = ? ORDER BY created_at",
       )
         .bind(userId)
         .all<{
-          provider: ProviderId;
+          provider: SourceId;
           email: string | null;
           display_name: string | null;
           access: string;
@@ -33,7 +33,7 @@ export const dataRoutes = new Hono<AppEnv>()
       c.env.DB.prepare(
         `SELECT p.name, p.direction, p.enabled, p.sync_interval_minutes, p.options,
                 p.a_calendar_id, p.a_calendar_name, p.b_calendar_id, p.b_calendar_name,
-                p.window_past_days, p.window_future_days, a.provider AS a_provider, b.provider AS b_provider,
+                p.window_past_days, p.window_future_days, a.kind AS a_provider, b.kind AS b_provider,
                 p.created_at
            FROM sync_profiles p
            JOIN connections a ON a.id = p.a_connection_id
@@ -83,10 +83,10 @@ export const dataRoutes = new Hono<AppEnv>()
     if (!body) return apiError(c, 400, "invalid_request", "Type DELETE to confirm");
     const userId = c.var.userId;
     const { results } = await c.env.DB.prepare(
-      "SELECT id, provider FROM connections WHERE user_id = ?",
+      "SELECT id, kind AS provider FROM connections WHERE user_id = ?",
     )
       .bind(userId)
-      .all<{ id: string; provider: ProviderId }>();
+      .all<{ id: string; provider: SourceId }>();
     for (const conn of results) await removeConnection(c.env, c.var.deps, userId, conn);
     await c.env.DB.batch(
       [

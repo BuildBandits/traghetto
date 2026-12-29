@@ -4,6 +4,7 @@ import {
   type ConflictSummary,
   DEFAULT_SYNC_INTERVAL,
   type ProfileSide,
+  type SourceId,
   type SyncJobMessage,
   type SyncProfileSummary,
   type SyncRunDay,
@@ -81,8 +82,8 @@ const AdoptBody = z.object({
 type Row = ProfileRow & {
   a_calendar_name: string;
   b_calendar_name: string;
-  a_provider: "microsoft" | "google";
-  b_provider: "microsoft" | "google";
+  a_provider: SourceId;
+  b_provider: SourceId;
   last_run_at: number | null;
   last_success_at: number | null;
   next_run_at: number | null;
@@ -94,7 +95,7 @@ type Row = ProfileRow & {
 
 // The active job (at most one per profile) and how long the last finished run took.
 const ACTIVE_JOB = `FROM sync_jobs j WHERE j.profile_id = p.id AND j.status IN ('queued', 'running', 'deferred')`;
-const SELECT_PROFILE = `SELECT p.*, a.provider AS a_provider, b.provider AS b_provider,
+const SELECT_PROFILE = `SELECT p.*, a.kind AS a_provider, b.kind AS b_provider,
     (SELECT j.status ${ACTIVE_JOB}) AS job_status,
     (SELECT j.created_at ${ACTIVE_JOB}) AS job_since,
     (SELECT r.finished_at - r.started_at FROM sync_runs r
@@ -167,7 +168,7 @@ export const profileRoutes = new Hono<AppEnv>()
     const body = await parseBody(c, CreateBody);
     if (!body) return apiError(c, 400, "invalid_request", "Invalid profile");
     const conns = await c.env.DB.prepare(
-      "SELECT id, provider, access, status FROM connections WHERE user_id = ? AND id IN (?, ?)",
+      "SELECT id, kind AS provider, access, status FROM connections WHERE user_id = ? AND id IN (?, ?)",
     )
       .bind(c.var.userId, body.source.connectionId, body.destination.connectionId)
       .all<{ id: string; provider: string; access: string; status: string }>();
@@ -182,6 +183,9 @@ export const profileRoutes = new Hono<AppEnv>()
         "invalid_request",
         "Source and destination must use different providers",
       );
+    }
+    if (src.provider === "ics" && body.source.calendarId !== src.id) {
+      return apiError(c, 400, "invalid_request", "Unknown calendar");
     }
     if (dst.access !== "readwrite") {
       return apiError(

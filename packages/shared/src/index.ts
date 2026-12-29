@@ -36,6 +36,8 @@ export const SYNC_DIRECTIONS = ["a_to_b", "b_to_a", "bidirectional"] as const;
 export type SyncDirection = (typeof SYNC_DIRECTIONS)[number];
 
 export type ProviderId = "microsoft" | "google";
+/** Where events come from: an account, or a published calendar link (read-only). */
+export type SourceId = ProviderId | "ics";
 
 export interface InstanceStatus {
   version: string;
@@ -156,7 +158,7 @@ export type OAuthSetupStatus = Record<ProviderId, OAuthClientStatus>;
 
 export interface ConnectionSummary {
   id: string;
-  provider: ProviderId;
+  provider: SourceId;
   displayName: string | null;
   email: string | null;
   access: "read" | "readwrite";
@@ -165,7 +167,7 @@ export interface ConnectionSummary {
 }
 
 export interface CalendarSummary {
-  provider: ProviderId;
+  provider: SourceId;
   id: string;
   name: string;
   isPrimary: boolean;
@@ -199,7 +201,7 @@ export interface ProfileOptions {
 
 export interface ProfileSide {
   connectionId: string;
-  provider: ProviderId;
+  provider: SourceId;
   calendarId: string;
   calendarName: string;
 }
@@ -355,7 +357,7 @@ export interface DataExport {
   version: string;
   settings: UserSettings;
   connections: {
-    provider: ProviderId;
+    provider: SourceId;
     email: string | null;
     displayName: string | null;
     access: string;

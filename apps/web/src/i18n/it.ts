@@ -183,7 +183,7 @@ export const it: Strings = {
     pickCalendars: "Scegli entrambi i calendari.",
     needAccounts:
       "La destinazione deve essere un account dell'altro servizio collegato in scrittura. Collegalo prima in Account.",
-    providerName: { microsoft: "Microsoft 365", google: "Google" },
+    providerName: { microsoft: "Microsoft 365", google: "Google", ics: "Link calendario (ICS)" },
     pastDays: "Giorni nel passato (0–365)",
     futureDays: "Giorni nel futuro (1–365)",
     privateEvents: "Eventi privati",

@@ -4,6 +4,7 @@ import type {
   Me,
   PasskeyCreated,
   PeopleSummary,
+  SourceId,
   UserRole,
 } from "@traghetto/shared";
 import { Hono } from "hono";
@@ -176,10 +177,10 @@ export const peopleRoutes = new Hono<AppEnv>()
       c.env.DB.prepare("DELETE FROM email_reports WHERE user_id = ?").bind(id),
     ]);
     const { results: conns } = await c.env.DB.prepare(
-      "SELECT id, provider FROM connections WHERE user_id = ?",
+      "SELECT id, kind AS provider FROM connections WHERE user_id = ?",
     )
       .bind(id)
-      .all<{ id: string; provider: "microsoft" | "google" }>();
+      .all<{ id: string; provider: SourceId }>();
     for (const conn of conns) await removeConnection(c.env, c.var.deps, id, conn);
     return c.body(null, 204);
   });

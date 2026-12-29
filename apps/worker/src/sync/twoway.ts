@@ -63,7 +63,7 @@ async function sideIO(
   profileId: string,
   timeZone: string | undefined,
 ): Promise<SideIO> {
-  const conn = await env.DB.prepare("SELECT provider FROM connections WHERE id = ?")
+  const conn = await env.DB.prepare("SELECT kind AS provider FROM connections WHERE id = ?")
     .bind(connectionId)
     .first<{ provider: ProviderId }>();
   if (!conn) throw new ProviderError("authentication_required", "Connection removed");

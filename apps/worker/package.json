@@ -12,6 +12,7 @@
     "@traghetto/core": "workspace:*",
     "@traghetto/database": "workspace:*",
     "@traghetto/provider-google": "workspace:*",
+    "@traghetto/provider-ics": "workspace:*",
     "@traghetto/provider-microsoft": "workspace:*",
     "@traghetto/security": "workspace:*",
     "@traghetto/shared": "workspace:*",

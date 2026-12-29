@@ -145,7 +145,7 @@ export async function buildReport(
   const calendars = JSON.parse(row.calendars) as ReportCalendar[];
   const connections = new Map(
     (
-      await env.DB.prepare("SELECT id, provider FROM connections WHERE user_id = ?")
+      await env.DB.prepare("SELECT id, kind AS provider FROM connections WHERE user_id = ?")
         .bind(row.user_id)
         .all<{ id: string; provider: ProviderId }>()
     ).results.map((c) => [c.id, c.provider]),

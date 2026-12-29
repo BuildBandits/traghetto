@@ -286,8 +286,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
   };
 
   const label = (c: ConnectionSummary) => `${c.email ?? c.displayName ?? c.id}`;
-  const providerName = (c: ConnectionSummary) =>
-    c.provider === "microsoft" ? "Microsoft 365" : "Google";
+  const providerName = (c: ConnectionSummary) => t.providerName[c.provider];
 
   return (
     <Card>

@@ -273,6 +273,9 @@ importers:
       '@traghetto/provider-google':
         specifier: workspace:*
         version: link:../../packages/provider-google
+      '@traghetto/provider-ics':
+        specifier: workspace:*
+        version: link:../../packages/provider-ics
       '@traghetto/provider-microsoft':
         specifier: workspace:*
         version: link:../../packages/provider-microsoft
