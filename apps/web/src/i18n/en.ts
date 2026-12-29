@@ -63,6 +63,9 @@ export const en = {
       "Add them in the Cloudflare dashboard (Workers → traghetto → Settings → Variables and Secrets, type Secret) or with Wrangler:",
     copy: "Copy",
     copied: "Copied",
+    itRequest: "Not allowed to register applications?",
+    itRequestHint:
+      "Send this message to your IT department, then enter the values they give you below.",
     save: "Save",
     keepSecret: "Leave empty to keep the saved secret",
     publicUrls: {

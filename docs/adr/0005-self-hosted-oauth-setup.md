@@ -35,3 +35,7 @@ has its own URL. Alternatives were evaluated:
 - Microsoft: corporate tenants may block user consent to unverified multi-tenant apps. The
   wizard and docs explain how to request admin consent. Traghetto does not work around
   tenant policy.
+- Registering in a separate tenant does not avoid that approval: the Microsoft-managed default
+  consent policy excludes `Calendars.Read` and `Calendars.ReadWrite` from user consent (checked
+  2026-12-29,
+  <https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies>).

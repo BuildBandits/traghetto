@@ -223,6 +223,7 @@ function SetupWizard({
           </li>
         ))}
       </ol>
+      {guide.itRequest && <ItRequest text={guide.itRequest(status.redirectUri)} />}
       <form onSubmit={save} className="space-y-3">
         <label className="block text-sm">
           {guide.clientIdLabel}
@@ -282,6 +283,29 @@ function SetupWizard({
         ))}
       </ul>
     </div>
+  );
+}
+
+function ItRequest({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+  };
+  return (
+    <details className="mb-4 rounded-lg border border-line bg-page p-3 text-sm">
+      <summary className="cursor-pointer font-medium">{strings.setup.itRequest}</summary>
+      <p className="mt-2 text-muted">{strings.setup.itRequestHint}</p>
+      <pre
+        data-testid="it-request"
+        className="my-3 font-sans text-xs wrap-anywhere whitespace-pre-wrap"
+      >
+        {text}
+      </pre>
+      <Button variant="secondary" onClick={copy}>
+        {copied ? strings.setup.copied : strings.setup.copy}
+      </Button>
+    </details>
   );
 }
 

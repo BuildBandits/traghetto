@@ -9,9 +9,13 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - A **Help** link in the sidebar, next to Privacy and Terms, opens the documentation in your
   language.
 - An address that does not exist shows a "Page not found" page instead of the Overview.
+- The Microsoft 365 setup has a ready-made message for your IT department, for when you are not
+  allowed to register applications.
 
 ### Changed
 
+- The Microsoft 365 setup no longer suggests a separate Microsoft Entra tenant for a work calendar:
+  by default an administrator of your organization still has to approve calendar access.
 - The privacy policy and terms follow your language when you are signed in. Signed out, they are in
   English.
 - The Traghetto icon in the sidebar opens the product website instead of the GitHub repository.

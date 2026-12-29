@@ -98,6 +98,12 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
     "http://localhost:8788/api/v1/oauth/google/callback",
   );
 
+  await page.getByText("Not allowed to register applications?").click();
+  await expect(page.getByTestId("it-request")).toBeVisible();
+  await expect(page.getByTestId("it-request")).toContainText(
+    "http://localhost:8788/api/v1/oauth/microsoft/callback",
+  );
+
   const google = page.locator("section", { hasText: "Google Calendar" });
   await google.getByLabel("Client ID").fill("not-a-client-id");
   await google.getByLabel("Client secret").fill("GOCSPX-e2e-secret");

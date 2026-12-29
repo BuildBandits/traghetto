@@ -64,6 +64,9 @@ export const it: Strings = {
       "Aggiungili nella dashboard di Cloudflare (Workers → traghetto → Settings → Variables and Secrets, tipo Secret) oppure con Wrangler:",
     copy: "Copia",
     copied: "Copiato",
+    itRequest: "Non puoi registrare applicazioni?",
+    itRequestHint:
+      "Invia questo messaggio al reparto IT, poi inserisci qui sotto i valori che ti forniscono.",
     save: "Salva",
     keepSecret: "Lascia vuoto per mantenere il secret salvato",
     publicUrls: {
