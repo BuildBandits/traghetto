@@ -10,6 +10,12 @@ const LEASE_MS = 5 * 60 * 1000;
 const MAX_DISPATCH_PER_TICK = 50;
 const BACKOFF_MINUTES = 30;
 
+/**
+ * Cron ticks do not arrive at exact intervals. Without this margin, a tick a few milliseconds
+ * early skipped the profile until the next one: every 5 minutes became every 10.
+ */
+const TICK_JITTER_MS = 60_000;
+
 /** Central scheduler (ADR 0003): one queue message per due profile. */
 export async function dispatchDueProfiles(env: Env, now: number): Promise<number> {
   const { results } = await env.DB.prepare(
@@ -19,7 +25,7 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
         AND (next_run_at IS NULL OR next_run_at <= ?)
       ORDER BY next_run_at LIMIT ?`,
   )
-    .bind(now, MAX_DISPATCH_PER_TICK)
+    .bind(now + TICK_JITTER_MS, MAX_DISPATCH_PER_TICK)
     .all<{ id: string; sync_interval_minutes: number }>();
 
   if (results.length > 0) {

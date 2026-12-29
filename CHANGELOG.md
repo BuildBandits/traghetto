@@ -35,6 +35,11 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - The button that opens a new sync profile on the **Profiles** page now just says **New**; the
   form keeps its full title.
 
+### Fixed
+
+- Profiles run at the interval you chose. A scheduler tick a few milliseconds early used to skip a
+  profile until the next one, so "every 5 minutes" was often every 10.
+
 ## [0.8.2] - 2026-12-13
 
 ### Changed

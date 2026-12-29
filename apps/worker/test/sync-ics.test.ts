@@ -575,3 +575,21 @@ describe("feeds that cannot be trusted", () => {
     expect(w.google.size).toBe(1);
   });
 });
+
+describe("scheduler", () => {
+  it("does not skip a tick that arrives slightly before the profile is due", async () => {
+    w.event("a", 1);
+    const { id } = await start();
+    const due = (at: number) =>
+      env.DB.prepare("UPDATE sync_profiles SET next_run_at = ? WHERE id = ?").bind(at, id).run();
+    // Cron ticks vary by a few hundred milliseconds.
+    await due(NOW + 300);
+    expect(await dispatchDueProfiles(env, NOW)).toBe(1);
+    // The next tick, five minutes later, must not find it due again before its interval.
+    const next = await env.DB.prepare("SELECT next_run_at FROM sync_profiles").first<number>(
+      "next_run_at",
+    );
+    expect(next! - NOW).toBeGreaterThan(5 * 60_000);
+    expect(await dispatchDueProfiles(env, NOW + 5 * 60_000)).toBe(0);
+  });
+});
