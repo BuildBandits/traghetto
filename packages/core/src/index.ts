@@ -6,5 +6,6 @@ export * from "./copy";
 export * from "./plan";
 export * from "./twoway";
 export * from "./recurrence";
+export * from "./expand";
 export * from "./twowaySeries";
 export * from "./report";
