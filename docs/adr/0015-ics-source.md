@@ -55,6 +55,9 @@ limited period that moves forward, and no marker on the copies Traghetto made. T
   in the preview, and never treated as deleted.
 - Copies made in Microsoft 365 before this version have no stored UID, so they are not recognized in
   a feed. The interface warns against adding the link of a calendar Traghetto copies events to.
-- Every slice of a run fetches and reads the whole feed again. The CPU cost on Cloudflare has not
-  been measured yet.
+- Every slice of a run fetches and reads the whole feed again. With a small feed a run
+  takes 17 ms of CPU (P50) on Cloudflare; see `docs/architecture/free-tier.md`.
+- Time zones come from the feed's own definitions (`VTIMEZONE`), because loading the runtime's costs
+  more CPU than reading the feed. Unusual or missing definitions, and zones whose clock follows
+  Ramadan, use the runtime.
 - Bypassing an organization's policy is not a goal: where publishing is turned off, there is no link.

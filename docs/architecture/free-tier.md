@@ -122,12 +122,29 @@ Scaling from these numbers, per profile:
 - D1 writes: about 15 rows per run, so about 4,300 a day at 5 minutes; 100,000 allows about 23.
 - The 10-profile cap is per person; several people on one installation share these budgets.
 
+## Measurements (calendar link, 2026-12-29)
+
+Test installation: one profile every 5 minutes from an Outlook calendar link (8 events, 2 of them
+series) to Google. CPU per sync run (ms), from `wrangler tail`:
+
+| Reader                                 | Runs | P50 | P90 | Max |
+| -------------------------------------- | ---- | --- | --- | --- |
+| Time zones from the runtime (`Intl`)   | 7    | 32  | 38  | 38  |
+| Time zones from the feed (`VTIMEZONE`) | 12   | 17  | 28  | 33  |
+
+The first use of `Intl.DateTimeFormat` in a new isolate loads its time zone data: about 6.5 ms of
+the 7.9 ms a laptop needs to read this feed. Feeds define their own zones, so the reader uses those
+and asks `Intl` only when a definition is missing or unusual. Part of the difference can come from
+warmer isolates: in the first round most runs were 10 minutes apart (see the scheduler fix in the
+changelog). Large feeds have not been measured on Cloudflare.
+
 ## Open risks
 
 - **10 ms CPU**: sync runs measure about 21 ms (P50). Not enforced today; if Cloudflare starts
   enforcing it, runs fail. Mitigation to explore before 1.0: smaller slices, less JSON parsing.
-- **Calendar links (ICS)**: a run downloads and reads the whole feed in every slice. Not measured on
-  Cloudflare yet; on a laptop 300 events take about 8 ms and 5,000 about 44 ms.
+- **Calendar links (ICS)**: a run downloads and reads the whole feed in every slice. A small feed
+  measures 17 ms (P50). Large ones were only measured on a laptop, before the time zone change: 300
+  events took about 8 ms and 5,000 about 44 ms.
 - **Free plan queue ops** grow linearly with profiles × frequency: about 11 profiles at 5
   minutes per installation. Each person is capped at 10 profiles; with several people, use
   longer intervals.
