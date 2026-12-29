@@ -577,6 +577,8 @@ function ProfileCard({
   }, [running, run?.status]);
   const elapsed = running ? Math.max(0, Math.round((Date.now() - run.since) / 1000)) : 0;
   const [preview, setPreview] = useState<SyncPreview | TwoWayPreview | null>(null);
+  // A scheduled run also makes a preview out of date.
+  useEffect(() => setPreview(null), [p.lastRunAt]);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
   // Opened from the overview with ?edit=<id>: start in edit mode, once.
   const [editing, setEditing] = useState(
@@ -597,6 +599,8 @@ function ProfileCard({
     try {
       await api(`/sync-profiles/${p.id}${path}`, { method });
       if (path === "/run") onRun();
+      // The preview says what would happen; once it happens, it is out of date.
+      if (path !== "/pause") setPreview(null);
       onChange();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : t.actionFailed);

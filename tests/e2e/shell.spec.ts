@@ -552,3 +552,58 @@ test("an account whose access expired is reconnected from its own row", async ({
   await expect(page).toHaveURL(/back/);
   expect(asked).toBe(1);
 });
+
+test("the preview goes away once the profile runs", async ({ page }) => {
+  let profile = {
+    id: "p1",
+    name: "Work to family",
+    source: { connectionId: "ms", provider: "microsoft", calendarId: "w", calendarName: "Work" },
+    destination: {
+      connectionId: "gg",
+      provider: "google",
+      calendarId: "f",
+      calendarName: "Family",
+    },
+    direction: "a_to_b",
+    windowPastDays: 15,
+    windowFutureDays: 90,
+    intervalMinutes: 30,
+    options: {},
+    enabled: false,
+    previewedAt: "2026-01-01T00:00:00Z",
+    nextRunAt: null,
+    lastRunAt: null as string | null,
+    lastSuccessAt: null as string | null,
+    health: "paused",
+    healthReason: null,
+    typicalSeconds: null,
+  };
+  await page.route("**/api/v1/sync-profiles", (r) => r.fulfill({ json: [profile] }));
+  await page.route("**/api/v1/sync-profiles/p1/preview", (r) =>
+    r.fulfill({
+      json: {
+        window: { timeMin: "2026-01-01T00:00:00Z", timeMax: "2026-04-01T00:00:00Z" },
+        creates: 4,
+        updates: 0,
+        removals: 0,
+        toVerify: 0,
+        unchanged: 0,
+        skipped: {},
+        sample: [],
+        bulkDeleteGuard: false,
+      },
+    }),
+  );
+  await page.route("**/api/v1/sync-profiles/p1/enable", (r) => {
+    profile = { ...profile, enabled: true, health: "healthy" };
+    return r.fulfill({ json: profile });
+  });
+  await signIn(page);
+  await page.goto("/profiles");
+  const summary = page.getByTestId("preview-summary");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(summary).toBeVisible();
+  await page.getByRole("button", { name: "Start synchronizing" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});

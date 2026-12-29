@@ -39,6 +39,7 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 - Profiles run at the interval you chose. A scheduler tick a few milliseconds early used to skip a
   profile until the next one, so "every 5 minutes" was often every 10.
+- The preview result goes away once the profile runs, instead of still listing events to create.
 
 ## [0.8.2] - 2026-12-13
 
