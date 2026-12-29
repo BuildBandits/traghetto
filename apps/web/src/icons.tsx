@@ -24,6 +24,34 @@ function Icon({
   );
 }
 
+const LARGE = "size-8 sm:size-10";
+
+/**
+ * Sources on the Accounts page. Our own drawings: Google and Microsoft allow their logos only on
+ * their official sign-in buttons.
+ */
+export const sourceIcons = {
+  google: (
+    <Icon className={`${LARGE} text-gg`}>
+      <rect x="3" y="5" width="18" height="16" rx="2.5" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+      <path d="m9 15.5 2 2 4-4" />
+    </Icon>
+  ),
+  microsoft: (
+    <Icon className={`${LARGE} text-ms dark:text-brand`}>
+      <rect x="3" y="8" width="18" height="12" rx="2.5" />
+      <path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M12 12v2" />
+    </Icon>
+  ),
+  ics: (
+    <Icon className={`${LARGE} text-muted`}>
+      <path d="M10 14a4.5 4.5 0 0 0 6.5.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.6 1.6" />
+      <path d="M14 10a4.5 4.5 0 0 0-6.5-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6" />
+    </Icon>
+  ),
+};
+
 export const icons = {
   overview: (
     <Icon>

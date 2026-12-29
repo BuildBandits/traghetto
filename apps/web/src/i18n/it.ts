@@ -4,6 +4,7 @@ import type { Strings } from "./en";
 export const it: Strings = {
   appName: "Traghetto",
   loading: "Caricamento…",
+  close: "Chiudi",
   nav: {
     overview: "Panoramica",
     accounts: "Account",
@@ -94,11 +95,10 @@ export const it: Strings = {
     connect: (provider: string) => `Collega ${provider}`,
     connectFailed: "Impossibile avviare l'accesso. Riprova.",
     connected: (provider: string) => `Account ${provider} collegato.`,
+    connectedTitle: "Account collegati",
+    none: "Ancora nessuno. Scegli da dove collegare un calendario.",
     connectAnother: "Collega un altro account",
     reconnect: "Ricollega",
-    setUp: "Configura",
-    setUpLabel: (provider: string) => `Configura ${provider}`,
-    setupHint: "Serve prima la registrazione di un'app: circa 10 minuti, una volta sola.",
     state: {
       connected: "Collegato",
       expired: "Da ricollegare",
@@ -155,8 +155,6 @@ export const it: Strings = {
     ],
     name: "Nome del calendario",
     link: "Link ICS",
-    start: "Aggiungi un link",
-    another: "Aggiungi un altro link",
     add: "Aggiungi calendario",
     checking: "Controllo del link…",
     found: (n: number) =>

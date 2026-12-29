@@ -95,8 +95,8 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
     .click();
 
   // Guides are closed until asked for, and only one is open.
-  await expect(page.getByTestId("redirect-uri-google")).toHaveCount(0);
-  await page.getByRole("button", { name: "Set up Microsoft 365" }).click();
+  await expect(page.getByTestId("redirect-uri-google")).toBeHidden();
+  await page.getByRole("button", { name: /^Microsoft 365/ }).click();
   await page.getByText("Not allowed to register applications?").click();
   await expect(page.getByTestId("it-request")).toBeVisible();
   await expect(page.getByTestId("it-request")).toContainText(
@@ -104,15 +104,22 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
   );
   await page.getByRole("button", { name: /calendar link/ }).click();
   await expect(page.getByLabel("ICS link")).toBeVisible();
-  await expect(page.getByTestId("it-request")).toHaveCount(0);
-  await page.getByRole("button", { name: "Set up Google Calendar" }).click();
-  await expect(page.getByLabel("ICS link")).toHaveCount(0);
+  await expect(page.getByTestId("it-request")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Google Calendar/ }).click();
   await expect(page.getByTestId("redirect-uri-google")).toHaveText(
     "http://localhost:8788/api/v1/oauth/google/callback",
   );
 
-  const google = page.locator("section", { hasText: "Google Calendar" });
+  const google = page.getByRole("dialog", { name: "Google Calendar" });
   await google.getByLabel("Client ID").fill("not-a-client-id");
+  // A click outside does not close it, and closing it does not lose what was typed.
+  await page.mouse.click(5, 5);
+  await expect(google).toBeVisible();
+  await google.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: /^Google Calendar/ }).click();
+  await expect(google.getByLabel("Client ID")).toHaveValue("not-a-client-id");
   await google.getByLabel("Client secret").fill("GOCSPX-e2e-secret");
   await google.getByRole("button", { name: "Save" }).click();
   await expect(google.getByRole("alert")).toContainText("expected format");
@@ -121,6 +128,8 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
   await google.getByRole("button", { name: "Save" }).click();
   const connect = google.getByRole("button", { name: "Connect Google Calendar" });
   await expect(connect).toBeVisible();
+  // The window is only as tall as its content.
+  expect((await google.boundingBox())!.height).toBeLessThan(400);
 
   // Stop at Google's consent page; never contact Google from tests.
   let authUrl: URL | undefined;
@@ -393,9 +402,10 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
 
   await signIn(page);
   await page.goto("/accounts");
-  const card = page.locator("section", { hasText: "Calendar link (ICS)" });
-  await expect(card).toContainText("Not connected");
-  await card.getByRole("button", { name: "Add a link" }).click();
+  const tile = page.getByRole("button", { name: /^Calendar link/ });
+  await expect(tile).toContainText("Not connected");
+  await tile.click();
+  const card = page.getByRole("dialog", { name: "Calendar link (ICS)" });
   await card.getByText("Where to find the link in Outlook").click();
   await expect(card.getByText("Shared calendars")).toBeVisible();
   const url = "https://calendar.contoso.com/token/calendar.ics";
@@ -404,12 +414,12 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   await card.getByRole("button", { name: "Add calendar" }).click();
   await expect(card.getByRole("alert")).toContainText("No calendar at this link");
   await card.getByRole("button", { name: "Add calendar" }).click();
-  await expect(card.getByRole("status")).toContainText("42 events found");
-  await expect(card).toContainText("Connected");
-  await expect(card.getByLabel("ICS link")).toHaveCount(0);
-  await card.getByRole("button", { name: "Add another link" }).click();
+  await expect(page.getByRole("status")).toContainText("42 events found");
+  await expect(card).toBeHidden();
+  await expect(tile).toContainText("Connected");
+  await tile.click();
   await expect(card.getByLabel("ICS link")).toHaveValue("");
-  await card.getByRole("button", { name: "Add another link" }).click();
+  await page.keyboard.press("Escape");
 
   const row = page.getByRole("listitem").filter({ hasText: "Office" });
   await expect(row.getByRole("group", { name: "Access" })).toHaveCount(0);
@@ -529,8 +539,9 @@ test("an account whose access expired is reconnected from its own row", async ({
   });
   await signIn(page);
   await page.goto("/accounts");
-  const card = page.locator("section", { hasText: "Microsoft 365" });
-  await expect(card).toContainText("Reconnect needed");
+  await expect(page.getByRole("button", { name: /^Microsoft 365/ })).toContainText(
+    "Reconnect needed",
+  );
   const alice = page.getByRole("listitem").filter({ hasText: "alice@contoso.com" });
   await expect(alice.getByRole("button", { name: "Reconnect" })).toHaveCount(0);
   await page

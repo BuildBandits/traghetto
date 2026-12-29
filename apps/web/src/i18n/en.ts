@@ -2,6 +2,7 @@
 export const en = {
   appName: "Traghetto",
   loading: "Loading…",
+  close: "Close",
   nav: {
     overview: "Overview",
     accounts: "Accounts",
@@ -92,11 +93,10 @@ export const en = {
     connect: (provider: string) => `Connect ${provider}`,
     connectFailed: "Could not start the sign-in. Try again.",
     connected: (provider: string) => `${provider} account connected.`,
+    connectedTitle: "Connected accounts",
+    none: "None yet. Choose where to connect a calendar from.",
     connectAnother: "Connect another account",
     reconnect: "Reconnect",
-    setUp: "Set up",
-    setUpLabel: (provider: string) => `Set up ${provider}`,
-    setupHint: "Needs an app registration first: about 10 minutes, once.",
     state: {
       connected: "Connected",
       expired: "Reconnect needed",
@@ -153,8 +153,6 @@ export const en = {
     ],
     name: "Calendar name",
     link: "ICS link",
-    start: "Add a link",
-    another: "Add another link",
     add: "Add calendar",
     checking: "Checking the link…",
     found: (n: number) =>

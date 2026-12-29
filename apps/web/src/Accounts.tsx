@@ -8,21 +8,24 @@ import type {
   ProviderId,
   SourceId,
 } from "@traghetto/shared";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { IcsForm, ReplaceLink } from "./CalendarLink";
+import { sourceIcons } from "./icons";
 import { StepUp } from "./Security";
 import { guides } from "./setupGuide";
 import { strings } from "./strings";
-import { Button, Card, CardHead, Chevron, ErrorText, inputClass, Pill } from "./ui";
+import { Button, Dialog, ErrorText, inputClass } from "./ui";
 
 const PROVIDERS: ProviderId[] = ["microsoft", "google"];
+const SOURCES: SourceId[] = ["google", "microsoft", "ics"];
 
 export function Accounts() {
   const [setup, setSetup] = useState<OAuthSetupStatus | null>(null);
   const [connections, setConnections] = useState<ConnectionSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
-  /** The card whose guide or form is open. */
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The source whose window is open. */
   const [open, setOpen] = useState<SourceId | null>(null);
 
   const load = useCallback(() => {
@@ -37,6 +40,15 @@ export function Accounts() {
       .catch(() => setError(strings.accounts.loadFailed));
   }, []);
   useEffect(load, [load]);
+
+  // What was typed survives closing a window, until it has been saved.
+  const [forms, setForms] = useState(0);
+  const done = () => {
+    setOpen(null);
+    setForms((n) => n + 1);
+    load();
+  };
+  const of = (source: SourceId) => connections.filter((c) => c.provider === source);
 
   const params = new URLSearchParams(location.search);
   // Query values can come from any link: show only what the OAuth callback itself can produce.
@@ -68,162 +80,168 @@ export function Accounts() {
           {detail && <span className="ml-1 font-mono text-xs">({detail})</span>}
         </ErrorText>
       )}
-      {(["google", "microsoft", "ics"] as const).map((source) => (
-        <SourceCard
+      {notice && (
+        <p role="status" className="text-sm text-ok">
+          {notice}
+        </p>
+      )}
+      <div className="grid max-w-xl grid-cols-3 gap-2.5 sm:gap-4">
+        {SOURCES.map((source) => (
+          <SourceTile
+            key={source}
+            source={source}
+            ready={source === "ics" || setup[source].configured}
+            connections={of(source)}
+            onOpen={() => {
+              setNotice(null);
+              setOpen(source);
+            }}
+          />
+        ))}
+      </div>
+      {SOURCES.map((source) => (
+        <Dialog
           key={source}
-          source={source}
-          setup={source === "ics" ? null : setup[source]}
-          connections={connections.filter((c) => c.provider === source)}
+          title={sourceTitle(source)}
           open={open === source}
-          onOpen={(next) => setOpen(next)}
-          onChange={load}
-        />
+          // Another window may have taken its place already.
+          onClose={() => setOpen((now) => (now === source ? null : now))}
+        >
+          {source === "ics" ? (
+            <>
+              <p className="mb-3 text-sm">{strings.ics.intro}</p>
+              <IcsForm
+                key={forms}
+                onAdded={(events) => {
+                  setNotice(strings.ics.found(events));
+                  done();
+                }}
+              />
+            </>
+          ) : (
+            <ProviderPanel
+              key={forms}
+              provider={source}
+              status={setup[source]}
+              hasAccounts={of(source).length > 0}
+              onUseLink={() => setOpen("ics")}
+              onSaved={load}
+            />
+          )}
+        </Dialog>
       ))}
+      <section>
+        <h2 className="mt-6 mb-2 text-lg font-semibold">{strings.accounts.connectedTitle}</h2>
+        {connections.length === 0 ? (
+          <p className="text-sm text-muted">{strings.accounts.none}</p>
+        ) : (
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface px-4 sm:px-5">
+            {SOURCES.flatMap(of).map((c) => (
+              <ConnectionItem key={c.id} connection={c} onChange={load} />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
-/**
- * One place events come from: its state, the accounts (or links) connected there, and the way to
- * add one. The setup guide opens inside the card, one card at a time.
- */
-function SourceCard({
+const sourceTitle = (source: SourceId) =>
+  source === "ics" ? strings.ics.title : guides()[source].title;
+
+/** One source to connect: opens its window. Shows whether something is connected there. */
+function SourceTile({
   source,
-  setup,
+  ready,
   connections,
-  open,
   onOpen,
-  onChange,
 }: {
   source: SourceId;
-  /** App registration of a provider; null for calendar links, which need none. */
-  setup: OAuthClientStatus | null;
+  ready: boolean;
   connections: ConnectionSummary[];
-  open: boolean;
-  onOpen: (source: SourceId | null) => void;
-  onChange: () => void;
+  onOpen: () => void;
+}) {
+  const t = strings.accounts.state;
+  const [color, state] = connections.some((c) => c.status === "reauth_required")
+    ? ["text-warn", t.expired]
+    : connections.length > 0
+      ? ["text-ok", t.connected]
+      : ["text-muted", ready ? t.none : t.setup];
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onOpen}
+      className="flex min-h-32 flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-surface p-2 text-center hover:border-brand sm:aspect-square sm:gap-2.5"
+    >
+      {sourceIcons[source]}
+      <span className="text-sm leading-tight font-semibold sm:text-base">
+        {sourceTitle(source)}
+      </span>
+      <span className={`flex items-center gap-1.5 text-xs font-semibold ${color}`}>
+        <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
+        {state}
+      </span>
+    </button>
+  );
+}
+
+/** Window of a provider: the setup guide until the app is registered, then the sign-in. */
+function ProviderPanel({
+  provider,
+  status,
+  hasAccounts,
+  onUseLink,
+  onSaved,
+}: {
+  provider: ProviderId;
+  status: OAuthClientStatus;
+  hasAccounts: boolean;
+  onUseLink: () => void;
+  onSaved: () => void;
 }) {
   const t = strings.accounts;
-  const title = source === "ics" ? strings.ics.title : guides()[source].title;
-  const isOwner = useMe()?.role === "owner";
+  const { title } = guides()[provider];
+  const me = useMe();
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const card = useRef<HTMLDivElement>(null);
-  // Opened from another card (the Microsoft guide points to calendar links): bring it into view.
-  useEffect(() => {
-    if (open) card.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
 
-  const ready = !setup || setup.configured;
-  const expired = connections.some((c) => c.status === "reauth_required");
-  const [tone, state] = expired
-    ? (["warn", t.state.expired] as const)
-    : connections.length > 0
-      ? (["ok", t.state.connected] as const)
-      : (["idle", ready ? t.state.none : t.state.setup] as const);
-
-  const toggle = () => {
-    setNotice(null);
-    onOpen(open ? null : source);
-  };
-  const connect = async () => {
-    setError(null);
-    try {
-      await startSignIn(source);
-    } catch {
-      setError(t.connectFailed);
-    }
-  };
-
+  if (!status.configured && me?.role !== "owner") {
+    return <p className="text-sm">{me ? t.askOwner(title) : ""}</p>;
+  }
+  if (!status.configured || editing) {
+    return (
+      <SetupWizard
+        provider={provider}
+        status={status}
+        onCancel={status.configured ? () => setEditing(false) : undefined}
+        onUseLink={onUseLink}
+        onSaved={() => {
+          setEditing(false);
+          onSaved();
+        }}
+      />
+    );
+  }
   return (
-    <div ref={card} className="scroll-mt-20">
-      <Card>
-        <CardHead title={title} pill={<Pill tone={tone}>{state}</Pill>} />
-        {connections.length > 0 ? (
-          <ul className="mt-3 divide-y divide-line border-y border-line">
-            {connections.map((c) => (
-              <ConnectionItem key={c.id} connection={c} onChange={onChange} />
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-1 text-sm text-muted">
-            {source === "ics"
-              ? strings.ics.intro
-              : ready
-                ? t.connectHint
-                : isOwner
-                  ? t.setupHint
-                  : t.askOwner(title)}
-          </p>
+    <>
+      <p className="mb-3 text-sm">{t.connectHint}</p>
+      <Button onClick={() => startSignIn(provider).catch(() => setError(t.connectFailed))}>
+        {hasAccounts ? t.connectAnother : t.connect(title)}
+      </Button>
+      {error && <ErrorText>{error}</ErrorText>}
+      <p className="mt-5 text-xs wrap-anywhere text-muted">
+        {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
+        {status.source === "wizard" && me?.role === "owner" && (
+          <>
+            {" · "}
+            <button type="button" className="text-brand underline" onClick={() => setEditing(true)}>
+              {strings.setup.change}
+            </button>
+          </>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {source === "ics" ? (
-            <Button
-              variant={connections.length > 0 ? "secondary" : "primary"}
-              aria-expanded={open}
-              onClick={toggle}
-            >
-              {connections.length > 0 ? strings.ics.another : strings.ics.start}
-              <Chevron open={open} />
-            </Button>
-          ) : (
-            <>
-              {ready && (
-                <Button
-                  variant={connections.length > 0 ? "secondary" : "primary"}
-                  onClick={connect}
-                >
-                  {connections.length > 0 ? t.connectAnother : t.connect(title)}
-                </Button>
-              )}
-              {isOwner && setup?.source !== "environment" && (
-                <Button
-                  variant={ready ? "secondary" : "primary"}
-                  aria-expanded={open}
-                  aria-label={ready ? undefined : t.setUpLabel(title)}
-                  onClick={toggle}
-                >
-                  {ready ? strings.setup.change : t.setUp}
-                  <Chevron open={open} />
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-        {error && <ErrorText>{error}</ErrorText>}
-        {notice && (
-          <p role="status" className="mt-3 text-sm text-ok">
-            {notice}
-          </p>
-        )}
-        {open && (
-          <div className="mt-4 border-t border-line pt-4">
-            {source === "ics" ? (
-              <IcsForm
-                onAdded={(events) => {
-                  setNotice(strings.ics.found(events));
-                  onOpen(null);
-                  onChange();
-                }}
-              />
-            ) : (
-              setup && (
-                <SetupWizard
-                  provider={source}
-                  status={setup}
-                  onCancel={() => onOpen(null)}
-                  onUseLink={() => onOpen("ics")}
-                  onSaved={() => {
-                    onOpen(null);
-                    onChange();
-                  }}
-                />
-              )
-            )}
-          </div>
-        )}
-      </Card>
-    </div>
+      </p>
+    </>
   );
 }
 
@@ -246,7 +264,7 @@ function SetupWizard({
   provider: ProviderId;
   status: OAuthClientStatus;
   onSaved: () => void;
-  onCancel: () => void;
+  onCancel: (() => void) | undefined;
   onUseLink: () => void;
 }) {
   const guide = guides()[provider];
@@ -367,9 +385,11 @@ function SetupWizard({
         {error && <ErrorText>{error}</ErrorText>}
         <div className="flex gap-2">
           <Button type="submit">{strings.setup.save}</Button>
-          <Button variant="secondary" onClick={onCancel}>
-            {strings.setup.cancel}
-          </Button>
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel}>
+              {strings.setup.cancel}
+            </Button>
+          )}
         </div>
       </form>
       {/* Outside the form: the code entry is a form of its own. */}
@@ -418,7 +438,7 @@ function ItRequest({ text, onUseLink }: { text: string; onUseLink: () => void })
   );
 }
 
-/** Same width in every row, whatever the label, so the buttons line up across the cards. */
+/** Same width in every row, whatever the label, so the buttons line up. */
 const rowAction = "min-w-40";
 
 function ConnectionItem({
@@ -504,6 +524,8 @@ function ConnectionItem({
     <li className="py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
+          <span className="text-xs text-muted">{sourceTitle(c.provider)}</span>
+          <br />
           <span className="font-medium wrap-anywhere">{c.email ?? c.displayName}</span>
           {c.status === "reauth_required" && (
             <span className="ml-2 text-xs text-warn">{strings.accounts.reauthBadge}</span>

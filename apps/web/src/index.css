@@ -75,6 +75,11 @@
   color-scheme: dark;
 }
 
+/* The page behind a modal window does not scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 body {
   background: var(--cb-page);
   color: var(--cb-ink);
