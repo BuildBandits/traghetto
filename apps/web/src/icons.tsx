@@ -40,8 +40,9 @@ export const sourceIcons = {
   ),
   microsoft: (
     <Icon className={`${LARGE} text-ms dark:text-brand`}>
-      <rect x="3" y="8" width="18" height="12" rx="2.5" />
-      <path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M12 12v2" />
+      <rect x="3" y="5" width="18" height="16" rx="2.5" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" />
     </Icon>
   ),
   ics: (
