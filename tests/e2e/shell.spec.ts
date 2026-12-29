@@ -413,6 +413,9 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
 
   const row = page.getByRole("listitem").filter({ hasText: "Office" });
   await expect(row.getByRole("group", { name: "Access" })).toHaveCount(0);
+  const width = async (name: string) =>
+    (await page.getByRole("button", { name, exact: true }).boundingBox())!.width;
+  expect(await width("Replace link")).toBe(await width("Show calendars"));
   await row.getByRole("button", { name: "Replace link" }).click();
   await row.getByLabel("ICS link").fill(`${url}?new`);
   await row.getByRole("button", { name: "Save new link" }).click();

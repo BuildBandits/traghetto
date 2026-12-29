@@ -418,6 +418,9 @@ function ItRequest({ text, onUseLink }: { text: string; onUseLink: () => void })
   );
 }
 
+/** Same width in every row, whatever the label, so the buttons line up across the cards. */
+const rowAction = "min-w-40";
+
 function ConnectionItem({
   connection: c,
   onChange,
@@ -543,6 +546,7 @@ function ConnectionItem({
           {isLink ? (
             <Button
               variant="secondary"
+              className={rowAction}
               aria-expanded={replacing}
               onClick={() => {
                 setNotice(null);
@@ -554,6 +558,7 @@ function ConnectionItem({
           ) : (
             <Button
               variant="secondary"
+              className={rowAction}
               onClick={showCalendars}
               disabled={c.status !== "active"}
               aria-expanded={!!calendars}
