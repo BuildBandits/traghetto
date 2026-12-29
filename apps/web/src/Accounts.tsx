@@ -6,14 +6,15 @@ import type {
   OAuthSetupStatus,
   SyncProfileSummary,
   ProviderId,
+  SourceId,
 } from "@traghetto/shared";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiRequestError } from "./api";
-import { IcsCard, ReplaceLink } from "./IcsCard";
+import { IcsForm, ReplaceLink } from "./CalendarLink";
 import { StepUp } from "./Security";
 import { guides } from "./setupGuide";
 import { strings } from "./strings";
-import { Button, Card, ErrorText, inputClass } from "./ui";
+import { Button, Card, CardHead, Chevron, ErrorText, inputClass, Pill } from "./ui";
 
 const PROVIDERS: ProviderId[] = ["microsoft", "google"];
 
@@ -21,6 +22,8 @@ export function Accounts() {
   const [setup, setSetup] = useState<OAuthSetupStatus | null>(null);
   const [connections, setConnections] = useState<ConnectionSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** The card whose guide or form is open. */
+  const [open, setOpen] = useState<SourceId | null>(null);
 
   const load = useCallback(() => {
     Promise.all([
@@ -53,7 +56,7 @@ export function Accounts() {
   if (!setup) return <p>{strings.loading}</p>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {connected && (
         <p role="status" className="text-sm text-ok">
           {strings.accounts.connected(guides()[connected].title)}
@@ -65,80 +68,172 @@ export function Accounts() {
           {detail && <span className="ml-1 font-mono text-xs">({detail})</span>}
         </ErrorText>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {PROVIDERS.map((p) => (
-          <ProviderCard key={p} provider={p} status={setup[p]} onChange={load} />
-        ))}
-        <IcsCard onChange={load} />
-      </div>
-      <ConnectionList connections={connections} onChange={load} />
+      {(["google", "microsoft", "ics"] as const).map((source) => (
+        <SourceCard
+          key={source}
+          source={source}
+          setup={source === "ics" ? null : setup[source]}
+          connections={connections.filter((c) => c.provider === source)}
+          open={open === source}
+          onOpen={(next) => setOpen(next)}
+          onChange={load}
+        />
+      ))}
     </div>
   );
 }
 
-function ProviderCard({
-  provider,
-  status,
+/**
+ * One place events come from: its state, the accounts (or links) connected there, and the way to
+ * add one. The setup guide opens inside the card, one card at a time.
+ */
+function SourceCard({
+  source,
+  setup,
+  connections,
+  open,
+  onOpen,
   onChange,
 }: {
-  provider: ProviderId;
-  status: OAuthClientStatus;
+  source: SourceId;
+  /** App registration of a provider; null for calendar links, which need none. */
+  setup: OAuthClientStatus | null;
+  connections: ConnectionSummary[];
+  open: boolean;
+  onOpen: (source: SourceId | null) => void;
   onChange: () => void;
 }) {
-  const guide = guides()[provider];
-  const me = useMe();
-  const isOwner = me?.role === "owner";
-  const [editing, setEditing] = useState(!status.configured);
+  const t = strings.accounts;
+  const title = source === "ics" ? strings.ics.title : guides()[source].title;
+  const isOwner = useMe()?.role === "owner";
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  // Opened from another card (the Microsoft guide points to calendar links): bring it into view.
+  useEffect(() => {
+    if (open) card.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
 
+  const ready = !setup || setup.configured;
+  const expired = connections.some((c) => c.status === "reauth_required");
+  const [tone, state] = expired
+    ? (["warn", t.state.expired] as const)
+    : connections.length > 0
+      ? (["ok", t.state.connected] as const)
+      : (["idle", ready ? t.state.none : t.state.setup] as const);
+
+  const toggle = () => {
+    setNotice(null);
+    onOpen(open ? null : source);
+  };
   const connect = async () => {
     setError(null);
     try {
-      const { authorizationUrl } = await api<{ authorizationUrl: string }>(
-        `/connections/${provider}/authorize`,
-        // Always with write access; the account's row can switch it to read-only afterwards.
-        { method: "POST", json: { access: "readwrite" } },
-      );
-      location.assign(authorizationUrl);
+      await startSignIn(source);
     } catch {
-      setError(strings.accounts.connectFailed);
+      setError(t.connectFailed);
     }
   };
 
   return (
-    <Card>
-      <h2 className="mb-2 text-lg font-semibold">{guide.title}</h2>
-      {status.configured && !editing ? (
-        <>
-          <p className="text-sm text-muted">{strings.accounts.connectHint}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={connect}>{strings.accounts.connect(guide.title)}</Button>
-            {status.source === "wizard" && isOwner && (
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                {strings.setup.change}
-              </Button>
+    <div ref={card} className="scroll-mt-20">
+      <Card>
+        <CardHead title={title} pill={<Pill tone={tone}>{state}</Pill>} />
+        {connections.length > 0 ? (
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {connections.map((c) => (
+              <ConnectionItem key={c.id} connection={c} onChange={onChange} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-sm text-muted">
+            {source === "ics"
+              ? strings.ics.intro
+              : ready
+                ? t.connectHint
+                : isOwner
+                  ? t.setupHint
+                  : t.askOwner(title)}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {source === "ics" ? (
+            <Button
+              variant={connections.length > 0 ? "secondary" : "primary"}
+              aria-expanded={open}
+              onClick={toggle}
+            >
+              {connections.length > 0 ? strings.ics.another : strings.ics.start}
+              <Chevron open={open} />
+            </Button>
+          ) : (
+            <>
+              {ready && (
+                <Button
+                  variant={connections.length > 0 ? "secondary" : "primary"}
+                  onClick={connect}
+                >
+                  {connections.length > 0 ? t.connectAnother : t.connect(title)}
+                </Button>
+              )}
+              {isOwner && setup?.source !== "environment" && (
+                <Button
+                  variant={ready ? "secondary" : "primary"}
+                  aria-expanded={open}
+                  aria-label={ready ? undefined : t.setUpLabel(title)}
+                  onClick={toggle}
+                >
+                  {ready ? strings.setup.change : t.setUp}
+                  <Chevron open={open} />
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+        {error && <ErrorText>{error}</ErrorText>}
+        {notice && (
+          <p role="status" className="mt-3 text-sm text-ok">
+            {notice}
+          </p>
+        )}
+        {open && (
+          <div className="mt-4 border-t border-line pt-4">
+            {source === "ics" ? (
+              <IcsForm
+                onAdded={(events) => {
+                  setNotice(strings.ics.found(events));
+                  onOpen(null);
+                  onChange();
+                }}
+              />
+            ) : (
+              setup && (
+                <SetupWizard
+                  provider={source}
+                  status={setup}
+                  onCancel={() => onOpen(null)}
+                  onUseLink={() => onOpen("ics")}
+                  onSaved={() => {
+                    onOpen(null);
+                    onChange();
+                  }}
+                />
+              )
             )}
           </div>
-          {error && <ErrorText>{error}</ErrorText>}
-          <p className="mt-3 text-xs wrap-anywhere text-muted">
-            {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
-          </p>
-        </>
-      ) : !isOwner ? (
-        <p className="text-sm text-muted">{me ? strings.accounts.askOwner(guide.title) : ""}</p>
-      ) : (
-        <SetupWizard
-          provider={provider}
-          status={status}
-          onCancel={status.configured ? () => setEditing(false) : undefined}
-          onSaved={() => {
-            setEditing(false);
-            onChange();
-          }}
-        />
-      )}
-    </Card>
+        )}
+      </Card>
+    </div>
   );
+}
+
+/** Leaves for the provider's sign-in page. Always asks for write access; see setAccess. */
+async function startSignIn(provider: SourceId) {
+  const { authorizationUrl } = await api<{ authorizationUrl: string }>(
+    `/connections/${provider}/authorize`,
+    { method: "POST", json: { access: "readwrite" } },
+  );
+  location.assign(authorizationUrl);
 }
 
 function SetupWizard({
@@ -146,11 +241,13 @@ function SetupWizard({
   status,
   onSaved,
   onCancel,
+  onUseLink,
 }: {
   provider: ProviderId;
   status: OAuthClientStatus;
   onSaved: () => void;
-  onCancel: (() => void) | undefined;
+  onCancel: () => void;
+  onUseLink: () => void;
 }) {
   const guide = guides()[provider];
   const [clientId, setClientId] = useState(status.clientId ?? "");
@@ -193,6 +290,11 @@ function SetupWizard({
 
   return (
     <div>
+      {status.configured && (
+        <p className="mb-3 text-xs wrap-anywhere text-muted">
+          {strings.setup.configuredWith(status.clientId ?? "", status.source, status.tenantId)}
+        </p>
+      )}
       <p className="mb-3 text-sm">{guide.intro}</p>
       <ol className="mb-4 list-decimal space-y-2 pl-5 text-sm">
         {guide.steps.map((step) => (
@@ -225,7 +327,9 @@ function SetupWizard({
           </li>
         ))}
       </ol>
-      {guide.itRequest && <ItRequest text={guide.itRequest(status.redirectUri)} />}
+      {guide.itRequest && (
+        <ItRequest text={guide.itRequest(status.redirectUri)} onUseLink={onUseLink} />
+      )}
       <form onSubmit={save} className="space-y-3">
         <label className="block text-sm">
           {guide.clientIdLabel}
@@ -263,11 +367,9 @@ function SetupWizard({
         {error && <ErrorText>{error}</ErrorText>}
         <div className="flex gap-2">
           <Button type="submit">{strings.setup.save}</Button>
-          {onCancel && (
-            <Button variant="secondary" onClick={onCancel}>
-              {strings.setup.cancel}
-            </Button>
-          )}
+          <Button variant="secondary" onClick={onCancel}>
+            {strings.setup.cancel}
+          </Button>
         </div>
       </form>
       {/* Outside the form: the code entry is a form of its own. */}
@@ -288,7 +390,7 @@ function SetupWizard({
   );
 }
 
-function ItRequest({ text }: { text: string }) {
+function ItRequest({ text, onUseLink }: { text: string; onUseLink: () => void }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     await navigator.clipboard.writeText(text);
@@ -308,33 +410,11 @@ function ItRequest({ text }: { text: string }) {
         {copied ? strings.setup.copied : strings.setup.copy}
       </Button>
       <p className="mt-3">
-        <a href="#calendar-link" className="text-brand underline">
+        <button type="button" className="text-left text-brand underline" onClick={onUseLink}>
           {strings.setup.itRequestIcs}
-        </a>
+        </button>
       </p>
     </details>
-  );
-}
-
-function ConnectionList({
-  connections,
-  onChange,
-}: {
-  connections: ConnectionSummary[];
-  onChange: () => void;
-}) {
-  if (connections.length === 0) {
-    return <p className="text-sm text-muted">{strings.accounts.none}</p>;
-  }
-  return (
-    <section>
-      <h2 className="mb-2 text-lg font-semibold">{strings.accounts.connectedTitle}</h2>
-      <ul className="space-y-3">
-        {connections.map((c) => (
-          <ConnectionItem key={c.id} connection={c} onChange={onChange} />
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -404,11 +484,7 @@ function ConnectionItem({
       if (err instanceof ApiRequestError && err.status === 409) {
         // Connected read-only in the past: write access needs a new sign-in to the account.
         try {
-          const { authorizationUrl } = await api<{ authorizationUrl: string }>(
-            `/connections/${c.provider}/authorize`,
-            { method: "POST", json: { access: "readwrite" } },
-          );
-          location.assign(authorizationUrl);
+          await startSignIn(c.provider);
           return;
         } catch {
           setError(strings.accounts.connectFailed);
@@ -422,13 +498,10 @@ function ConnectionItem({
   };
 
   return (
-    <li className="rounded-xl border border-line bg-surface p-3.5 text-sm">
+    <li className="py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <span className="font-medium">
-            {c.provider === "ics" ? strings.profiles.providerName.ics : guides()[c.provider].title}
-          </span>{" "}
-          <span className="wrap-anywhere">{c.email ?? c.displayName}</span>
+          <span className="font-medium wrap-anywhere">{c.email ?? c.displayName}</span>
           {c.status === "reauth_required" && (
             <span className="ml-2 text-xs text-warn">{strings.accounts.reauthBadge}</span>
           )}
@@ -457,6 +530,16 @@ function ConnectionItem({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {c.status === "reauth_required" && (
+            <Button
+              variant="warn"
+              onClick={() =>
+                startSignIn(c.provider).catch(() => setError(strings.accounts.connectFailed))
+              }
+            >
+              {strings.accounts.reconnect}
+            </Button>
+          )}
           {isLink ? (
             <Button
               variant="secondary"

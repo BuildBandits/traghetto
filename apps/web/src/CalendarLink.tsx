@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { api, ApiRequestError } from "./api";
 import { strings } from "./strings";
-import { Button, Card, ErrorText, inputClass } from "./ui";
+import { Button, ErrorText, inputClass } from "./ui";
 
 function icsError(err: unknown): string {
   const { errors } = strings.ics;
@@ -31,41 +31,31 @@ function LinkField({ value, onChange }: { value: string; onChange: (value: strin
 }
 
 /** Adds a published calendar link as a read-only source (ADR 0015). Open to every user. */
-export function IcsCard({ onChange }: { onChange: () => void }) {
+export function IcsForm({ onAdded }: { onAdded: (events: number) => void }) {
   const t = strings.ics;
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    setFound(null);
     try {
       const { events } = await api<{ events: number }>("/connections/ics", {
         method: "POST",
         json: { name: name.trim(), url: url.trim() },
       });
-      setFound(events);
-      setName("");
-      setUrl("");
-      onChange();
+      onAdded(events);
     } catch (err) {
       setError(icsError(err));
-    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Card>
-      <h2 id="calendar-link" className="mb-2 text-lg font-semibold">
-        {t.title}
-      </h2>
-      <p className="mb-3 text-sm">{t.intro}</p>
+    <div>
       <details className="mb-4 rounded-lg border border-line bg-page p-3 text-sm">
         <summary className="cursor-pointer font-medium">{t.outlookTitle}</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
@@ -92,11 +82,6 @@ export function IcsCard({ onChange }: { onChange: () => void }) {
         </label>
         <LinkField value={url} onChange={setUrl} />
         {error && <ErrorText>{error}</ErrorText>}
-        {found !== null && (
-          <p role="status" className="text-sm text-ok">
-            {t.found(found)}
-          </p>
-        )}
         <Button type="submit" disabled={busy}>
           {busy ? t.checking : t.add}
         </Button>
@@ -106,7 +91,7 @@ export function IcsCard({ onChange }: { onChange: () => void }) {
           <li key={note}>{note}</li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 

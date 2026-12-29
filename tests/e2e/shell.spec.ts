@@ -94,14 +94,21 @@ test("setup wizard configures Google and starts the OAuth flow", async ({ page }
     .getByRole("link", { name: "Accounts" })
     .click();
 
-  await expect(page.getByTestId("redirect-uri-google")).toHaveText(
-    "http://localhost:8788/api/v1/oauth/google/callback",
-  );
-
+  // Guides are closed until asked for, and only one is open.
+  await expect(page.getByTestId("redirect-uri-google")).toHaveCount(0);
+  await page.getByRole("button", { name: "Set up Microsoft 365" }).click();
   await page.getByText("Not allowed to register applications?").click();
   await expect(page.getByTestId("it-request")).toBeVisible();
   await expect(page.getByTestId("it-request")).toContainText(
     "http://localhost:8788/api/v1/oauth/microsoft/callback",
+  );
+  await page.getByRole("button", { name: /calendar link/ }).click();
+  await expect(page.getByLabel("ICS link")).toBeVisible();
+  await expect(page.getByTestId("it-request")).toHaveCount(0);
+  await page.getByRole("button", { name: "Set up Google Calendar" }).click();
+  await expect(page.getByLabel("ICS link")).toHaveCount(0);
+  await expect(page.getByTestId("redirect-uri-google")).toHaveText(
+    "http://localhost:8788/api/v1/oauth/google/callback",
   );
 
   const google = page.locator("section", { hasText: "Google Calendar" });
@@ -386,7 +393,9 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
 
   await signIn(page);
   await page.goto("/accounts");
-  const card = page.locator("section", { hasText: "Where to find the link in Outlook" });
+  const card = page.locator("section", { hasText: "Calendar link (ICS)" });
+  await expect(card).toContainText("Not connected");
+  await card.getByRole("button", { name: "Add a link" }).click();
   await card.getByText("Where to find the link in Outlook").click();
   await expect(card.getByText("Shared calendars")).toBeVisible();
   const url = "https://calendar.contoso.com/token/calendar.ics";
@@ -396,7 +405,11 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   await expect(card.getByRole("alert")).toContainText("No calendar at this link");
   await card.getByRole("button", { name: "Add calendar" }).click();
   await expect(card.getByRole("status")).toContainText("42 events found");
+  await expect(card).toContainText("Connected");
+  await expect(card.getByLabel("ICS link")).toHaveCount(0);
+  await card.getByRole("button", { name: "Add another link" }).click();
   await expect(card.getByLabel("ICS link")).toHaveValue("");
+  await card.getByRole("button", { name: "Add another link" }).click();
 
   const row = page.getByRole("listitem").filter({ hasText: "Office" });
   await expect(row.getByRole("group", { name: "Access" })).toHaveCount(0);
@@ -491,4 +504,37 @@ test("a new profile needs a source and a writable account of another provider", 
   await page.reload();
   await expect(create).toBeEnabled();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("an account whose access expired is reconnected from its own row", async ({ page }) => {
+  const account = (id: string, status: string) => ({
+    id,
+    provider: "microsoft",
+    displayName: null,
+    email: `${id}@contoso.com`,
+    access: "readwrite",
+    status,
+    createdAt: "2026-01-01T00:00:00Z",
+  });
+  await page.route("**/api/v1/connections", (r) =>
+    r.fulfill({ json: [account("alice", "active"), account("bob", "reauth_required")] }),
+  );
+  let asked = 0;
+  await page.route("**/api/v1/connections/microsoft/authorize", (r) => {
+    asked++;
+    return r.fulfill({ json: { authorizationUrl: "/accounts?back" } });
+  });
+  await signIn(page);
+  await page.goto("/accounts");
+  const card = page.locator("section", { hasText: "Microsoft 365" });
+  await expect(card).toContainText("Reconnect needed");
+  const alice = page.getByRole("listitem").filter({ hasText: "alice@contoso.com" });
+  await expect(alice.getByRole("button", { name: "Reconnect" })).toHaveCount(0);
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "bob@contoso.com" })
+    .getByRole("button", { name: "Reconnect" })
+    .click();
+  await expect(page).toHaveURL(/back/);
+  expect(asked).toBe(1);
 });
