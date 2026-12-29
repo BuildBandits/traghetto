@@ -90,8 +90,6 @@ export interface IcsFeed {
   /** All VEVENTs, inside or outside the window. */
   total: number;
   events: CalendarEvent[];
-  /** Start of the last non-recurring event in the whole feed. */
-  lastSingleStart: string | null;
   skipped: { unsupported_recurrence: number; unknown_zone: number };
   /** Event or occurrence by id, wherever it is; "unreadable" when present but skipped. */
   find(id: string): CalendarEvent | "unreadable" | null;
@@ -119,7 +117,6 @@ Decisions: an event id is the UID; an occurrence id is `<UID>/<original start>`,
   - EXDATE removes one occurrence; `find` of it returns `null`
   - Review Focus 2, both directions
   - `FREQ=HOURLY`: nothing in `events`, `skipped.unsupported_recurrence === 1`, `find` returns `"unreadable"`
-  - `lastSingleStart` ignores an endless series
   - busy status and class mapping; `copyUids` sets `copyOf`
   - HTML text, and a feed without `END:VCALENDAR`: throws `feed_invalid`; a calendar without events: `total === 0`, no throw
 - [ ] **Step 2:** Run `pnpm --filter @traghetto/provider-ics test`. Expected: FAIL.
@@ -208,7 +205,7 @@ export function missingFromFeed(
 ): "delete" | "stop_tracking" | "keep";
 ```
 
-`missingFromFeed`: found or unreadable → `keep`; already started → `stop_tracking` (status `out_of_window`); later than `lastSingleStart` → `keep`, except when `total === 0`; otherwise `delete`. A found event outside the window follows the existing `out_of_window` path. `keep` does not make the run partial.
+`missingFromFeed`: found or unreadable → `keep`; already started → `stop_tracking` (status `out_of_window`); otherwise `delete`. A found event outside the window follows the existing `out_of_window` path. `keep` does not make the run partial.
 
 Engine rules, ICS only:
 
@@ -223,7 +220,7 @@ Engine rules, ICS only:
 - [ ] **Step 1: Write failing tests.** `ics-missing.test.ts`: one per rule above, plus an all-day event today (`stop_tracking`). `sync-ics.test.ts`, with a feed and a fake Google calendar:
   - first run creates copies; an identical second run writes nothing
   - an edited event is patched; a removed future event is deleted; a removed past event keeps its copy and is not checked again
-  - a feed cut from six to three months deletes nothing after its last single event
+  - a feed cut to a shorter period deletes the copies beyond it, or pauses when they exceed the bulk guard
   - truncated feed: run `failed`, `degraded` / `feed_invalid`, no writes; 404: `degraded` / `feed_unavailable`, and the next scheduled tick still dispatches it
   - empty feed pauses; after confirming with 60 copies, all future ones go over several slices without a second question; the next empty run succeeds quietly
   - seven series disappearing pauses the profile; one with only past occurrences keeps its copy

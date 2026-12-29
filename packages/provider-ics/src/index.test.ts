@@ -131,7 +131,6 @@ describe("single events", () => {
     expect(feed.total).toBe(4);
     expect(feed.find("after")).toMatchObject({ start: { kind: "date", date: "2027-06-01" } });
     expect(feed.find("nowhere")).toBeNull();
-    expect(feed.lastSingleStart).toBe("2027-06-01");
   });
 
   it("reads times without a zone in the user's zone", () => {
@@ -202,7 +201,6 @@ describe("series", () => {
       originalStart: utc("2027-03-30T07:00:00Z"),
       end: utc("2027-03-30T08:00:00Z"),
     });
-    expect(feed.lastSingleStart).toBeNull();
   });
 
   it("leaves out cancelled occurrences and moves the changed ones", () => {
@@ -337,7 +335,7 @@ describe("invalid feeds", () => {
   });
 
   it("accepts a calendar without events", () => {
-    expect(read(calendar())).toMatchObject({ total: 0, events: [], lastSingleStart: null });
+    expect(read(calendar())).toMatchObject({ total: 0, events: [] });
   });
 
   it("skips an event without a usable start or UID instead of failing", () => {

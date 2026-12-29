@@ -30,8 +30,6 @@ export interface IcsFeed {
   total: number;
   /** Events and occurrences that overlap the window. */
   events: CalendarEvent[];
-  /** Start of the last event of the whole feed that does not repeat. */
-  lastSingleStart: string | null;
   /** Events left out because they cannot be read faithfully. */
   skipped: { unsupported_recurrence: number; unknown_zone: number };
   /** An event or occurrence by id, wherever it is; "unreadable" when present but left out. */
@@ -90,8 +88,6 @@ export function readFeed(
   const singles = new Map<string, string>();
   const groups = new Map<string, { master?: string; changes: string[] }>();
   let total = 0;
-  let lastRaw = "";
-  let lastBlock: string | undefined;
   for (const block of eventBlocks(text)) {
     total++;
     const uid = rawValue(block, "UID");
@@ -105,11 +101,6 @@ export function readFeed(
       continue;
     }
     singles.set(uid, block);
-    const start = rawValue(block, "DTSTART") ?? "";
-    if (/^\d{8}/.test(start) && start > lastRaw) {
-      lastRaw = start;
-      lastBlock = block;
-    }
   }
 
   // 2. Parsing helpers.
@@ -334,16 +325,9 @@ export function readFeed(
     events.push(...reader.between(min, max));
   }
 
-  const last = lastBlock && entry(lastBlock);
   return {
     total,
     events,
-    lastSingleStart:
-      last && last !== "unknown_zone"
-        ? "date" in last.start
-          ? last.start.date
-          : isoInstant(last.start.instant)
-        : null,
     skipped,
     find(id) {
       const single = singles.get(id);

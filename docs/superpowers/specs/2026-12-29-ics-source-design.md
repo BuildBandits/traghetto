@@ -27,7 +27,7 @@ still be copied to a personal one.
 
 ## Anti-goals
 
-- Deleting good copies because a feed was empty, truncated, or covered a shorter period.
+- Deleting good copies because a feed was empty or truncated.
 - Presenting an uploaded file as if it were kept up to date.
 
 ## Approaches
@@ -106,10 +106,10 @@ A feed has no lookup for a single event, and it may cover a limited, moving peri
   pauses and asks, whatever the number of copies. Confirming removes the future copies, stops
   tracking the past ones, and accepts an empty feed until events return. The confirmation lasts
   until that work is finished, across continuations.
-- **Event missing from a valid feed:** the copy is removed only if the event had not started yet
-  and starts no later than the last single event in the feed. Later copies stay, because the
-  publisher may have shortened the period. Series do not count towards that end: an open-ended one
-  would hide it. The cost: if the last event of the calendar is cancelled, its copy stays.
+- **Event missing from a valid feed:** the copy is removed only if the event had not started yet.
+  Past copies stay. If the publisher shortens the period, copies beyond it go too: the originals are
+  untouched, the copies return when the period is extended again, and the bulk-delete guard asks
+  first when there are many.
 - **Series missing from a valid feed:** removed whole, past occurrences included, as for the other
   providers, but only if it still had future occurrences. While a series exists, its past
   occurrences are never cancelled because the feed no longer lists them.
@@ -142,14 +142,19 @@ the feed of a calendar Traghetto writes to.
 - A sign-in page instead of a calendar: same message.
 - Temporary errors: retried at the next run, like other providers.
 
-## First step: a real Outlook feed
+## What a real Outlook feed looks like
 
-Before building, read a feed published from Outlook on the web several times over at least a day.
-Microsoft's documentation did not settle what it contains, how often it is refreshed, or whether
-UIDs stay stable. Exchange documents a default published range of three months back and three ahead
-for its own setting.
+Checked on 2026-12-29 with a test calendar published from Outlook on the web by a work account.
 
-**Stop and redesign identity if UIDs change** between reads or after publishing again.
+- UIDs do not change after an edit, or after unpublishing and publishing again (which changes the
+  link). Still to check: a read a day later.
+- Changes appeared within minutes. The old link stops working once the calendar is unpublished.
+- Series keep their rule; a cancelled occurrence is an EXDATE, a changed one has a RECURRENCE-ID and
+  the UID of the series.
+- The feed covers about one year back and one ahead, and the UNTIL of a longer series is cut to that
+  period. The copy gets a later end as the feed moves forward.
+- Private events are marked `CLASS:PRIVATE` and have no description.
+- DTSTAMP is the time of the read and SEQUENCE stays 0: neither tells whether an event changed.
 
 ## Checks
 
