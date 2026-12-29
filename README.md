@@ -37,7 +37,8 @@ always works.
    `ADMIN_PASSWORD`.
 2. Sign in and open **Accounts**. The setup wizard guides you through registering your own
    Microsoft and Google OAuth apps, about 10 minutes each, once.
-3. Connect your accounts with one button per provider.
+3. Connect your accounts with one button per provider. If your organization does not allow app
+   registrations, add a published calendar link (ICS) instead: read-only, one-way.
 4. Create a sync profile, check its preview, start it.
 
 Full guide, in English and Italian: [traghetto.buildbandits.com/docs](https://traghetto.buildbandits.com/docs/).
@@ -77,6 +78,8 @@ Features and improvements:
 - [x] Signed-out home page for personal instances, not indexed by search engines (#6)
 - [x] Product site with user and self-hosting docs (traghetto.buildbandits.com)
 - [x] Report page with the next send and a preview of the e-mail
+- [x] Published calendar links (ICS) as a one-way source
+- [ ] Uploaded `.ics` files as a one-way source
 - [ ] Translated server error messages in the Italian interface (#8)
 
 ## Local development
@@ -114,6 +117,8 @@ apps/web           React + Vite + Tailwind dashboard, served by the Worker as st
 packages/core      Canonical event model, provider and OAuth contracts, mock provider
 packages/provider-microsoft, packages/provider-google
                    OAuth and Calendar API adapters
+packages/provider-ics
+                   Reader for published calendar links (ICS)
 packages/security  Encryption at rest, PKCE, tokens
 packages/shared    Types shared by API and UI
 packages/database  D1 helpers

@@ -126,6 +126,8 @@ Scaling from these numbers, per profile:
 
 - **10 ms CPU**: sync runs measure about 21 ms (P50). Not enforced today; if Cloudflare starts
   enforcing it, runs fail. Mitigation to explore before 1.0: smaller slices, less JSON parsing.
+- **Calendar links (ICS)**: a run downloads and reads the whole feed in every slice. Not measured on
+  Cloudflare yet; on a laptop 300 events take about 8 ms and 5,000 about 44 ms.
 - **Free plan queue ops** grow linearly with profiles × frequency: about 11 profiles at 5
   minutes per installation. Each person is capped at 10 profiles; with several people, use
   longer intervals.

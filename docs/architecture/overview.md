@@ -51,6 +51,7 @@ queue(): acquire D1 lease on profile ──> run bounded slice ──> checkpoin
 | `@traghetto/core`     | —              | Canonical model, provider and OAuth contracts, mock provider   |
 | `provider-microsoft`  | core, security | Entra ID OAuth, Microsoft Graph calendars                      |
 | `provider-google`     | core, security | Google OAuth, Calendar API v3                                  |
+| `provider-ics`        | core           | Reader for published calendar links (ADR 0015), no I/O         |
 | `apps/worker`         | all packages   | Hono app and handlers                                          |
 | `apps/web`            | shared         | React SPA                                                      |
 

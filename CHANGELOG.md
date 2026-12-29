@@ -6,6 +6,11 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Added
 
+- **Calendar links (ICS)** as a one-way source, for when your organization does not allow app
+  registrations: publish the calendar, add its link in **Accounts**, with instructions for Outlook,
+  and use it in a profile or in the e-mail report. The link is stored encrypted and never shown
+  again. Traghetto asks before deleting copies when the calendar behind the link is suddenly empty,
+  and keeps the copies of past events (migration 0022, ADR 0015).
 - A **Help** link in the sidebar, next to Privacy and Terms, opens the documentation in your
   language.
 - An address that does not exist shows a "Page not found" page instead of the Overview.

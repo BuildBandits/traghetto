@@ -29,6 +29,7 @@ apps/worker      Hono API + scheduled + queue handlers; also serves apps/web bui
 apps/web         React + Vite + Tailwind dashboard (SPA)
 packages/core      Canonical model, provider/OAuth contracts, mock provider (no I/O)
 packages/provider-microsoft, packages/provider-google  OAuth + Calendar API adapters
+packages/provider-ics  Reader for published calendar links (ICS), no I/O
 packages/security  Web Crypto: encryption at rest, PKCE, tokens
 packages/shared  Types shared by worker and web
 packages/database  D1 access helpers (job leases)
