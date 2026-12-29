@@ -241,7 +241,7 @@ Engine rules, ICS only:
 
 - [ ] **Step 1: Write a failing e2e test** with mocked API routes: add a link on Accounts, see "42 events found"; the link field is empty afterwards; the account row has no read/write switch and offers **Replace link**; the profile wizard offers it as source and not as destination; an existing ICS profile has no two-way switch.
 - [ ] **Step 2:** Run `pnpm test:e2e -g "ICS"`. Expected: FAIL.
-- [ ] **Step 3:** Implement. The card is visible to every user, not only the owner. Its text says: read-only; anyone with the link can read the calendar; updates depend on how often the publisher refreshes the feed; do not use the feed of a calendar Traghetto writes to. Add texts for `feed_unavailable` ("publish the calendar again and replace the link"), `feed_invalid`, the empty-feed question and the two skip reasons. Point to this card from the Microsoft setup, next to the IT request.
+- [ ] **Step 3:** Implement. The card is visible to every user, not only the owner. Its text says: read-only; anyone with the link can read the calendar; updates depend on how often the publisher refreshes the feed; do not use the feed of a calendar Traghetto writes to. Add texts for `feed_unavailable` ("publish the calendar again and replace the link"), `feed_invalid`, the empty-feed question and the two skip reasons. Point to this card from the Microsoft setup, next to the IT request. The card also has step-by-step instructions to find the link in Outlook on the web (Settings, Calendar, Shared calendars, Publish a calendar, all details, **ICS** link), saying that the "Sharing and permissions" window, which asks for an e-mail address, is not the right place, and that a missing section means the organization blocks publishing. Check every label against the real page in English and Italian.
 - [ ] **Step 4:** Run the e2e suite, including accessibility. Expected: PASS.
 - [ ] **Step 5:** Commit `feat(web): add ICS calendars from Accounts`.
 
@@ -250,7 +250,7 @@ Engine rules, ICS only:
 **Files:** Create `docs/adr/0015-ics-source.md`; modify `CLAUDE.md` (layout), `README.md`, `CHANGELOG.md`, `docs/architecture/{overview,free-tier}.md`, the privacy text used by `apps/web/src/Legal.tsx`.
 
 - [ ] **Step 1:** Write the ADR: reasons, own reader, deletion rules, loop detection and its limit, additive migration, network result from Task 4.
-- [ ] **Step 2:** Update the other documents. Privacy: the link is stored encrypted, and event content is read at each run and not stored in phase 1.
+- [ ] **Step 2:** Update the other documents. Prepare the same Outlook instructions, with screenshots free of personal data, as a page for the public documentation site (separate repository; publishing needs the user's go-ahead). Privacy: the link is stored encrypted, and event content is read at each run and not stored in phase 1.
 - [ ] **Step 3:** Run `pnpm check` and `pnpm test:e2e`. Expected: PASS.
 - [ ] **Step 4:** With the user's go-ahead, deploy to a test installation, run the Task 1 feed for a day, and record CPU P50 and P90 in `free-tier.md`. If the P50 is above 30 ms, reduce it before release.
 - [ ] **Step 5:** Commit `docs: ICS calendars as a source`.
