@@ -17,14 +17,12 @@ const weekdayOf = (day: number) => (((day + 4) % 7) + 7) % 7;
 
 /**
  * Local starts in [from, to), in order. `start`, `from` and `to` share one form: "YYYY-MM-DD" or
- * "YYYY-MM-DDTHH:MM:SS". `untilLocal` (same form, inclusive) replaces the date-only `rule.until`,
- * which cannot tell whether an occurrence on the last day is still included.
+ * "YYYY-MM-DDTHH:MM:SS". `rule.until` includes its whole day.
  */
 export function expandRule(
   rule: RuleWithWeekStart,
   start: string,
   range: { from: string; to: string },
-  untilLocal?: string,
 ): string[] {
   // Feeds are untrusted input: a zero or missing interval would never advance.
   const interval = Math.max(1, Math.trunc(rule.interval) || 1);
@@ -115,7 +113,8 @@ export function expandRule(
     }
   };
 
-  const until = untilLocal ?? (rule.until && `${rule.until}${time && "T23:59:59"}`);
+  const lastAllowed = rule.until ? toDay(rule.until) : Infinity;
+  const firstWanted = toDay(range.from);
   const lastDay = toDay(range.to);
   // Without a count nothing before the range matters: start one period early and skip the rest.
   const longest = { daily: 1, weekly: 7, monthly: 31, yearly: 366 }[rule.frequency] * interval;
@@ -128,9 +127,11 @@ export function expandRule(
     if (begin > lastDay) return found;
     for (const day of days()) {
       if (day < first) continue;
-      const local = `${fromDay(day)}${time}`;
-      if (local >= range.to || (until && local > until)) return found;
+      if (day > lastDay || day > lastAllowed) return found;
       if (rule.count && ++counted > rule.count) return found;
+      if (day < firstWanted) continue;
+      const local = `${fromDay(day)}${time}`;
+      if (local >= range.to) return found;
       if (local >= range.from) found.push(local);
     }
   }

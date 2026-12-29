@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { wallClock } from "./index";
-import { windowsTimeZone } from "./windowsZones";
+import { windowsTimeZone } from "@traghetto/core";
 
 describe("IANA to Windows time zones", () => {
   it("maps common zones", () => {

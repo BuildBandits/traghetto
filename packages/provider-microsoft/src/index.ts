@@ -18,9 +18,9 @@ import {
   requestToken,
 } from "@traghetto/core";
 import { decodeJwtPayload, sha256Hex } from "@traghetto/security";
-import { ianaTimeZone, windowsTimeZone } from "./windowsZones";
+import { ianaTimeZone, windowsTimeZone } from "@traghetto/core";
 
-export { ianaTimeZone, windowsTimeZone } from "./windowsZones";
+export { ianaTimeZone, windowsTimeZone } from "@traghetto/core";
 
 // Default: multi-tenant endpoint (work and school accounts plus personal Microsoft accounts).
 // With a tenant ID, the single-tenant endpoint is used and only that directory can sign in.

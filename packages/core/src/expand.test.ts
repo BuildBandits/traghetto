@@ -139,12 +139,14 @@ describe("expandRule", () => {
     ).toEqual(["2026-12-01", "2026-12-02"]);
   });
 
-  it("includes the until date, unless an exact local end is given", () => {
-    const rule: RuleWithWeekStart = { frequency: "daily", interval: 1, until: "2026-12-10" };
-    const last = (until?: string) => expandRule(rule, "2026-12-01T20:30:00", YEAR, until).at(-1);
-    expect(last()).toBe("2026-12-10T20:30:00");
-    expect(last("2026-12-10T20:00:00")).toBe("2026-12-09T20:30:00");
-    expect(last("2026-12-10T20:30:00")).toBe("2026-12-10T20:30:00");
+  it("includes the until date", () => {
+    expect(
+      expandRule(
+        { frequency: "daily", interval: 1, until: "2026-12-10" },
+        "2026-12-01T20:30:00",
+        YEAR,
+      ).at(-1),
+    ).toBe("2026-12-10T20:30:00");
   });
 
   it.each([
