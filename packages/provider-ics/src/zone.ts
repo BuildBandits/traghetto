@@ -1,6 +1,11 @@
-import { ianaTimeZone } from "@traghetto/core";
+import { ianaTimeZone, windowsTimeZone } from "@traghetto/core";
 
-/** Local wall clock <-> instant, in milliseconds. Offsets are cached: feeds repeat them a lot. */
+/**
+ * Local wall clock <-> instant, in milliseconds. Offsets are cached: feeds repeat them a lot.
+ *
+ * The first use of Intl in a new isolate loads its time zone data, which costs more CPU than
+ * reading the whole feed. Feeds define their own zones (VTIMEZONE), so Intl is the fallback.
+ */
 
 const formats = new Map<string, Intl.DateTimeFormat | null>();
 
@@ -32,20 +37,120 @@ export function resolveZone(tzid: string): string | null {
   if (/^(utc|gmt|tzone:\/\/microsoft\/utc)$/i.test(name)) return "UTC";
   const windows = ianaTimeZone(name);
   if (windows) return windows;
-  return format(name) ? name : null;
+  // A zone in the table is known to exist: no need to ask Intl.
+  return windowsTimeZone(name) !== "UTC" || format(name) ? name : null;
 }
 
 const DAY = 86_400_000;
 const QUARTER = 900_000;
 
+/** A clock change: once, or every year on the nth weekday of a month. */
+interface Change {
+  /** Local time of the first one, in the offset before it. */
+  first: number;
+  before: number;
+  after: number;
+  yearly?: { month: number; nth: number; weekday: number };
+}
+
+const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
+/** Clocks that follow Ramadan: no yearly rule describes them. */
+const NO_YEARLY_RULE = new Set([
+  "Africa/Casablanca",
+  "Africa/El_Aaiun",
+  "Asia/Gaza",
+  "Asia/Hebron",
+]);
+
+/** Zones the feed defines, by IANA name. Definitions with anything unusual are left out. */
+export function feedZones(text: string): Map<string, Change[]> {
+  const zones = new Map<string, Change[]>();
+  for (const [, block] of text.matchAll(/\nBEGIN:VTIMEZONE\r?\n([^]*?)\nEND:VTIMEZONE/g)) {
+    const tzid = /^TZID:(.+?)\r?$/m.exec(block!)?.[1];
+    const zone = tzid && resolveZone(tzid);
+    if (!zone || zones.has(zone) || NO_YEARLY_RULE.has(zone)) continue;
+    const parts = [...block!.matchAll(/BEGIN:(STANDARD|DAYLIGHT)\r?\n([^]*?)\nEND:\1/g)];
+    const changes = parts.map(([, , part]) => readChange(part!));
+    if (changes.length > 0 && changes.every((c) => c !== null)) zones.set(zone, changes);
+  }
+  return zones;
+}
+
+function readChange(part: string): Change | null {
+  const value = (name: string) => new RegExp(`^${name}:(.+?)\\r?$`, "m").exec(part)?.[1];
+  const offset = (name: string) => {
+    const m = /^([+-])(\d\d)(\d\d)$/.exec(value(name) ?? "");
+    return m ? (m[1] === "-" ? -1 : 1) * (+m[2]! * 60 + +m[3]!) * 60_000 : null;
+  };
+  const d = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)$/.exec(value("DTSTART") ?? "");
+  const before = offset("TZOFFSETFROM");
+  const after = offset("TZOFFSETTO");
+  if (!d || before === null || after === null || /^(RDATE|EXDATE)/m.test(part)) return null;
+  const first = Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!, +d[4]!, +d[5]!, +d[6]!);
+  const rrule = value("RRULE");
+  if (!rrule) return { first, before, after };
+  const rule = new Map(rrule.split(";").map((p) => p.split("=") as [string, string]));
+  const day = /^(-?[1-4])(SU|MO|TU|WE|TH|FR|SA)$/.exec(rule.get("BYDAY") ?? "");
+  const month = Number(rule.get("BYMONTH"));
+  const plain = [...rule].every(
+    ([k, v]) =>
+      k === "BYDAY" ||
+      k === "BYMONTH" ||
+      (k === "FREQ" && v === "YEARLY") ||
+      /^INTERVAL1$/.test(k + v),
+  );
+  if (!plain || !day || !(month >= 1 && month <= 12)) return null;
+  return {
+    first,
+    before,
+    after,
+    yearly: { month: month - 1, nth: +day[1]!, weekday: WEEKDAYS.indexOf(day[2]!) },
+  };
+}
+
+/** Offset at an instant: that of the latest clock change. Null before the first one. */
+function offsetFrom(changes: Change[], at: number): number | null {
+  let latest = -Infinity;
+  let offset: number | null = null;
+  const consider = (local: number, c: Change) => {
+    const instant = local - c.before;
+    if (local >= c.first && instant <= at && instant > latest) {
+      latest = instant;
+      offset = c.after;
+    }
+  };
+  const year = new Date(at).getUTCFullYear();
+  for (const c of changes) {
+    if (!c.yearly) consider(c.first, c);
+    // The next year too: its first hours can be this year in UTC.
+    else for (const y of [year - 1, year, year + 1]) consider(yearlyChange(c, c.yearly, y), c);
+  }
+  return offset;
+}
+
+function yearlyChange(c: Change, { month, nth, weekday }: Change["yearly"] & {}, year: number) {
+  const time = ((c.first % DAY) + DAY) % DAY;
+  // From the first day of the month, or back from the last one.
+  const edge = nth > 0 ? Date.UTC(year, month, 1) : Date.UTC(year, month + 1, 0);
+  const away = weekday - new Date(edge).getUTCDay();
+  const days = nth > 0 ? ((away + 7) % 7) + (nth - 1) * 7 : -((7 - away) % 7) + (nth + 1) * 7;
+  return edge + days * DAY + time;
+}
+
 /** Converter for one feed; the cache lives as long as the feed. */
-export function zoneClock() {
+export function zoneClock(defined: ReadonlyMap<string, Change[]> = new Map()) {
   const zones = new Map<string, Map<number, number>>();
-  /** Offset at an instant on a quarter hour. Formatting is slow, so each one is asked once. */
+  /** Offset at an instant on a quarter hour. Each one is worked out once. */
   const offsetAt = (zone: string, at: number): number => {
     let offsets = zones.get(zone);
     if (!offsets) zones.set(zone, (offsets = new Map()));
     let o = offsets.get(at);
+    if (o === undefined) {
+      const changes = defined.get(zone);
+      o = (changes && offsetFrom(changes, at)) ?? undefined;
+      if (o !== undefined) offsets.set(at, o);
+    }
     if (o === undefined) {
       const p: Record<string, number> = {};
       for (const { type, value } of format(zone)!.formatToParts(at)) p[type] = Number(value);

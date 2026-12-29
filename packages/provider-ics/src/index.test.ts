@@ -1,5 +1,5 @@
 import { isUnsupported, ProviderError } from "@traghetto/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFeed } from "./index";
 
 const WINDOW = { timeMin: "2026-12-01T00:00:00Z", timeMax: "2027-05-01T00:00:00Z" };
@@ -348,5 +348,111 @@ describe("invalid feeds", () => {
     );
     expect(feed.events.map((e) => e.id)).toEqual(["b"]);
     expect(feed.find("a")).toBe("unreadable");
+  });
+});
+
+describe("time zones defined in the feed", () => {
+  const zone = (
+    tzid: string,
+    ...parts: [kind: string, from: string, to: string, rule?: string][]
+  ) =>
+    [
+      "BEGIN:VTIMEZONE",
+      `TZID:${tzid}`,
+      ...parts.flatMap(([kind, from, to, rule]) => [
+        `BEGIN:${kind}`,
+        `DTSTART:16010101T0${kind === "DAYLIGHT" ? 2 : 3}0000`,
+        `TZOFFSETFROM:${from}`,
+        `TZOFFSETTO:${to}`,
+        ...(rule ? [`RRULE:FREQ=YEARLY;INTERVAL=1;${rule}`] : []),
+        `END:${kind}`,
+      ]),
+      "END:VTIMEZONE",
+    ].join("\r\n");
+  const ROME_RULES = zone(
+    "W. Europe Standard Time",
+    ["STANDARD", "+0200", "+0100", "BYDAY=-1SU;BYMONTH=10"],
+    ["DAYLIGHT", "+0100", "+0200", "BYDAY=-1SU;BYMONTH=3"],
+  );
+  const NEW_YORK_RULES = zone(
+    "Eastern Standard Time",
+    ["STANDARD", "-0400", "-0500", "BYDAY=1SU;BYMONTH=11"],
+    ["DAYLIGHT", "-0500", "-0400", "BYDAY=2SU;BYMONTH=3"],
+  ).replace("T030000", "T020000");
+  const SYDNEY_RULES = zone(
+    "AUS Eastern Standard Time",
+    ["STANDARD", "+1100", "+1000", "BYDAY=1SU;BYMONTH=4"],
+    ["DAYLIGHT", "+1000", "+1100", "BYDAY=1SU;BYMONTH=10"],
+  );
+  const KOLKATA_RULES = zone("India Standard Time", ["STANDARD", "+0530", "+0530"]);
+
+  /** One event every 7 hours for over a year, every hour near the ends of the months. */
+  const everywhere = (tzid: string) => {
+    const events: string[] = [];
+    const from = Date.UTC(2026, 11, 1);
+    for (let h = 0; h < 400 * 24; h++) {
+      const at = new Date(from + h * 3_600_000);
+      const day = at.getUTCDate();
+      if (h % 7 && day > 14 && day < 25) continue;
+      const local = at.toISOString().slice(0, 19).replace(/[-:]/g, "");
+      events.push(event(`UID:${h}`, `DTSTART;TZID=${tzid}:${local}`));
+    }
+    return events;
+  };
+  const all = (text: string) =>
+    readFeed(
+      text,
+      { timeMin: "2026-11-01T00:00:00Z", timeMax: "2028-03-01T00:00:00Z" },
+      { calendarId: "cal" },
+    ).events;
+
+  it.each([
+    ["W. Europe Standard Time", ROME_RULES],
+    ["Eastern Standard Time", NEW_YORK_RULES],
+    ["AUS Eastern Standard Time", SYDNEY_RULES],
+    ["India Standard Time", KOLKATA_RULES],
+  ])("reads the same times with or without the definition of %s", (tzid, rules) => {
+    const events = everywhere(tzid);
+    expect(events.length).toBeGreaterThan(4000);
+    expect(all(calendar(rules, ...events))).toEqual(all(calendar(...events)));
+  });
+
+  // Loading the runtime's time zone data is most of the CPU time of a run on a cold Worker.
+  it("does not load the runtime's time zone data for them", async () => {
+    vi.resetModules();
+    const fresh = await import("./index");
+    const formatter = vi.spyOn(Intl, "DateTimeFormat");
+    const readFresh = (...parts: string[]) =>
+      fresh.readFeed(calendar(...parts), WINDOW, { calendarId: "cal", timeZone: "Europe/Rome" });
+    const weekly = event(...WEEKLY, "RRULE:FREQ=WEEKLY;COUNT=30;BYDAY=TU");
+    expect(readFresh(ROME_RULES, weekly).events.length).toBeGreaterThan(20);
+    const iana = ROME_RULES.replace("W. Europe Standard Time", "Europe/Rome");
+    const single = event("UID:a", "DTSTART;TZID=Europe/Rome:20261210T090000");
+    expect(readFresh(iana, single).events).toHaveLength(1);
+    expect(formatter).not.toHaveBeenCalled();
+    readFresh(single);
+    expect(formatter).toHaveBeenCalled();
+    formatter.mockRestore();
+  });
+
+  it("ignores a definition it cannot follow", () => {
+    const start = `DTSTART;${ROME}:20270401T090000`;
+    const odd = [
+      ROME_RULES.replace("BYDAY=-1SU;BYMONTH=3", "BYYEARDAY=80"),
+      ROME_RULES.replace("BEGIN:DAYLIGHT", "BEGIN:DAYLIGHT\r\nRDATE:20270328T020000"),
+      ROME_RULES.replace("TZOFFSETTO:+0200", "TZOFFSETTO:nonsense"),
+      zone("W. Europe Standard Time"),
+    ];
+    for (const rules of odd) {
+      expect(starts(read(calendar(rules, event("UID:a", start))))).toEqual([
+        "2027-04-01T07:00:00Z",
+      ]);
+    }
+  });
+
+  it("does not trust a yearly rule where the clock follows Ramadan", () => {
+    const rules = zone("Morocco Standard Time", ["STANDARD", "+0000", "+0000"]);
+    const e = event("UID:a", "DTSTART;TZID=Morocco Standard Time:20261210T090000");
+    expect(starts(read(calendar(rules, e)))).toEqual(starts(read(calendar(e))));
   });
 });

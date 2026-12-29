@@ -9,7 +9,7 @@ import {
   ProviderError,
   type RuleWithWeekStart,
 } from "@traghetto/core";
-import { resolveZone, zoneClock } from "./zone";
+import { feedZones, resolveZone, zoneClock } from "./zone";
 
 /**
  * Reads an iCalendar feed (RFC 5545) into canonical events. Pure: no I/O.
@@ -76,7 +76,7 @@ export function readFeed(
     throw new ProviderError("feed_invalid", "Calendar link: not a complete calendar");
   }
 
-  const clock = zoneClock();
+  const clock = zoneClock(feedZones(text));
   const min = Date.parse(window.timeMin);
   const max = Date.parse(window.timeMax);
   // Raw dates are local: two days of margin cover every zone.
