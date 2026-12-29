@@ -5,6 +5,8 @@ export const ERROR_CATEGORIES = [
   "rate_limited",
   "provider_unavailable",
   "invalid_sync_cursor",
+  "feed_unavailable",
+  "feed_invalid",
   "unsupported_recurrence",
   "conflict_detected",
   "resource_budget_exceeded",
