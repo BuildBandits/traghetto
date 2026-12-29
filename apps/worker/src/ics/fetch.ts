@@ -61,6 +61,8 @@ export async function fetchIcs(fetchFn: typeof fetch, link: string): Promise<str
       }
       if (!res.ok) {
         await res.body?.cancel();
+        // Outlook sends an unpublished link through redirects to an error page with HTTP 500.
+        if (hop > 0 && res.status !== 429) throw unavailable(`redirected to HTTP ${res.status}`);
         throw statusError(res.status);
       }
       const text = await readLimited(res);

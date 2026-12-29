@@ -111,6 +111,15 @@ describe("fetchIcs", () => {
     expect((await failure(new Response("no", { status }))).category).toBe(category);
   });
 
+  it("recognizes an unpublished Outlook link: redirects that end in an error page", async () => {
+    const page = new Response("<html></html>", {
+      status: 500,
+      headers: { "Content-Type": "text/html" },
+    });
+    const r = await failure(redirect("/owa/auth/errorFE.aspx"), redirect("/mail/error.html"), page);
+    expect(r.category).toBe("feed_unavailable");
+  });
+
   it("treats a web page as an unavailable calendar", async () => {
     const page = (type: string) =>
       new Response("\n<!DOCTYPE html><title>Sign in</title>", {
