@@ -337,3 +337,126 @@ test("disconnecting an account names the profiles it deletes, and can be cancell
   await expect(alert).toHaveCount(0);
   expect(deleted).toBe(false);
 });
+
+test("ICS: a calendar link is added, replaced and used only as a one-way source", async ({
+  page,
+}) => {
+  const account = (id: string, provider: string, access: string, displayName: string) => ({
+    id,
+    provider,
+    displayName,
+    email: provider === "ics" ? null : "alice@contoso.com",
+    access,
+    status: "active",
+    createdAt: "2026-01-01T00:00:00Z",
+  });
+  const connections = [account("gg", "google", "readwrite", "Alice")];
+  const sent: unknown[] = [];
+  const calendar = (id: string, provider: string, name: string, canWrite: boolean) => ({
+    id,
+    provider,
+    name,
+    isPrimary: true,
+    canWrite,
+  });
+  await page.route("**/api/v1/connections", (r) => r.fulfill({ json: connections }));
+  await page.route("**/api/v1/connections/ics", (r) => {
+    sent.push(r.request().postDataJSON());
+    if (sent.length === 1) {
+      return r.fulfill({
+        status: 502,
+        json: { error: { category: "feed_unavailable", message: "x" } },
+      });
+    }
+    connections.push(account("link", "ics", "read", "Office"));
+    return r.fulfill({ status: 201, json: { id: "link", events: 42 } });
+  });
+  await page.route("**/api/v1/connections/link/ics", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: { events: 7 } });
+  });
+  await page.route("**/api/v1/connections/link/calendars", (r) =>
+    r.fulfill({ json: [calendar("link", "ics", "Office", false)] }),
+  );
+  await page.route("**/api/v1/connections/gg/calendars", (r) =>
+    r.fulfill({ json: [calendar("family", "google", "Family", true)] }),
+  );
+  let profiles: unknown[] = [];
+  await page.route("**/api/v1/sync-profiles", (r) => r.fulfill({ json: profiles }));
+
+  await signIn(page);
+  await page.goto("/accounts");
+  const card = page.locator("section", { hasText: "Where to find the link in Outlook" });
+  await card.getByText("Where to find the link in Outlook").click();
+  await expect(card.getByText("Shared calendars")).toBeVisible();
+  const url = "https://calendar.contoso.com/token/calendar.ics";
+  await card.getByLabel("Calendar name").fill("Office");
+  await card.getByLabel("ICS link").fill(url);
+  await card.getByRole("button", { name: "Add calendar" }).click();
+  await expect(card.getByRole("alert")).toContainText("No calendar at this link");
+  await card.getByRole("button", { name: "Add calendar" }).click();
+  await expect(card.getByRole("status")).toContainText("42 events found");
+  await expect(card.getByLabel("ICS link")).toHaveValue("");
+
+  const row = page.getByRole("listitem").filter({ hasText: "Office" });
+  await expect(row.getByRole("group", { name: "Access" })).toHaveCount(0);
+  await row.getByRole("button", { name: "Replace link" }).click();
+  await row.getByLabel("ICS link").fill(`${url}?new`);
+  await row.getByRole("button", { name: "Save new link" }).click();
+  await expect(row.getByRole("status")).toContainText("7 events found");
+  expect(sent).toEqual([{ name: "Office", url }, { name: "Office", url }, { url: `${url}?new` }]);
+
+  await page.goto("/profiles");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.getByLabel("Source account")).toHaveValue("link");
+  await expect(page.getByLabel("Source calendar")).toHaveValue("link");
+  await expect(page.getByLabel("Destination account").locator("option")).toHaveText([/Google/]);
+
+  profiles = [
+    {
+      id: "p1",
+      name: "Office to family",
+      source: { connectionId: "link", provider: "ics", calendarId: "link", calendarName: "Office" },
+      destination: {
+        connectionId: "gg",
+        provider: "google",
+        calendarId: "family",
+        calendarName: "Family",
+      },
+      direction: "a_to_b",
+      windowPastDays: 15,
+      windowFutureDays: 90,
+      intervalMinutes: 30,
+      options: {
+        copyDescription: false,
+        copyLocation: false,
+        privateEvents: "busy_placeholder",
+        privatePlaceholder: "Busy",
+        birthdays: "skip",
+        skipDeclined: true,
+        skipFree: false,
+        skipAllDay: false,
+        subjectPrefix: "",
+        subjectSuffix: "",
+        propagateDeletes: true,
+        recurrence: "series",
+        privateCopiesA: false,
+        privateCopiesB: false,
+      },
+      enabled: true,
+      previewedAt: "2026-01-01T00:00:00Z",
+      nextRunAt: null,
+      lastRunAt: null,
+      lastSuccessAt: null,
+      health: "paused",
+      healthReason: "empty_feed_confirmation",
+      typicalSeconds: null,
+    },
+  ];
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("no events at all");
+  await expect(page.getByRole("button", { name: "Delete these copies" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByText("Skip meetings I declined")).toBeVisible();
+  await expect(page.getByText(/^Two-way/)).toHaveCount(0);
+});

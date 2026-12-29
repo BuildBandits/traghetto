@@ -21,7 +21,14 @@ import {
   useState,
 } from "react";
 import { api, ApiRequestError } from "./api";
-import { isStale, profileState, staleMinutes, stateTone } from "./profileState";
+import {
+  isStale,
+  profileState,
+  staleMinutes,
+  stateTone,
+  awaitsConfirmation,
+  problemReason,
+} from "./profileState";
 import { ProfileRoute } from "./ProfileRoute";
 import { formatWhen, useSettings } from "./userSettings";
 import { section, strings } from "./strings";
@@ -222,7 +229,10 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
     api<ConnectionSummary[]>("/connections").then((list) => {
       const active = list.filter((c) => c.status === "active");
       setConnections(active);
-      setSourceConn(active.find((c) => c.provider === "microsoft")?.id ?? "");
+      setSourceConn(
+        (active.find((c) => c.provider === "microsoft") ?? active.find((c) => c.provider === "ics"))
+          ?.id ?? "",
+      );
       setDestConn(
         active.find((c) => c.provider === "google" && c.access === "readwrite")?.id ?? "",
       );
@@ -659,9 +669,9 @@ function ProfileCard({
           <span className="text-muted">{t.stepPreviewText}</span>
         </div>
       )}
-      {p.healthReason === "bulk_delete_confirmation" && (
+      {awaitsConfirmation(p) && (
         <div role="alert" className="mt-4 rounded-xl border border-warn bg-warn-soft p-3.5 text-sm">
-          <p>{t.bulkDelete}</p>
+          <p>{p.healthReason === "empty_feed_confirmation" ? t.emptyFeed : t.bulkDelete}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button variant="danger" disabled={busy} onClick={() => act("/confirm-deletes")}>
               {t.confirmDeletes}
@@ -674,9 +684,7 @@ function ProfileCard({
       )}
       {isStale(p) && <ErrorText>{t.stale(staleMinutes(p))}</ErrorText>}
       {!p.enabled && readOnlyWriter && <ErrorText>{t.readOnlyBlocked}</ErrorText>}
-      {p.enabled && p.healthReason && p.healthReason !== "bulk_delete_confirmation" && (
-        <ErrorText>{t.problem(p.healthReason)}</ErrorText>
-      )}
+      {p.enabled && problemReason(p) && <ErrorText>{t.problem(problemReason(p)!)}</ErrorText>}
 
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs tabular-nums">
         <dt className="text-muted">{t.lastRun}</dt>
@@ -1088,7 +1096,9 @@ function EditProfile({
         {t.name}
         <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
       </label>
-      <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
+      {p.source.provider !== "ics" && (
+        <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
+      )}
       <Section title={t.wizard[1]!}>
         <label className="block text-sm">
           {t.recurrence}

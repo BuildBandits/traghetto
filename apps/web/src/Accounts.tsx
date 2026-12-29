@@ -9,6 +9,7 @@ import type {
 } from "@traghetto/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
+import { IcsCard, ReplaceLink } from "./IcsCard";
 import { StepUp } from "./Security";
 import { guides } from "./setupGuide";
 import { strings } from "./strings";
@@ -68,6 +69,7 @@ export function Accounts() {
         {PROVIDERS.map((p) => (
           <ProviderCard key={p} provider={p} status={setup[p]} onChange={load} />
         ))}
+        <IcsCard onChange={load} />
       </div>
       <ConnectionList connections={connections} onChange={load} />
     </div>
@@ -305,6 +307,11 @@ function ItRequest({ text }: { text: string }) {
       <Button variant="secondary" onClick={copy}>
         {copied ? strings.setup.copied : strings.setup.copy}
       </Button>
+      <p className="mt-3">
+        <a href="#calendar-link" className="text-brand underline">
+          {strings.setup.itRequestIcs}
+        </a>
+      </p>
     </details>
   );
 }
@@ -382,6 +389,8 @@ function ConnectionItem({
   };
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const isLink = c.provider === "ics";
+  const [replacing, setReplacing] = useState(false);
   const setAccess = async (access: ConnectionSummary["access"]) => {
     if (access === c.access || saving) return;
     setError(null);
@@ -424,36 +433,51 @@ function ConnectionItem({
             <span className="ml-2 text-xs text-warn">{strings.accounts.reauthBadge}</span>
           )}
           {/* Saved on click; read-only pauses the profiles that write here. */}
-          <div
-            role="group"
-            aria-label={strings.accounts.accessLabel}
-            className="mt-1.5 flex w-fit rounded-full bg-brand-soft p-0.5"
-          >
-            {(["readwrite", "read"] as const).map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={c.access === a}
-                disabled={saving}
-                onClick={() => setAccess(a)}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
-                  c.access === a ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
-                }`}
-              >
-                {a === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
-              </button>
-            ))}
-          </div>
+          {!isLink && (
+            <div
+              role="group"
+              aria-label={strings.accounts.accessLabel}
+              className="mt-1.5 flex w-fit rounded-full bg-brand-soft p-0.5"
+            >
+              {(["readwrite", "read"] as const).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  aria-pressed={c.access === a}
+                  disabled={saving}
+                  onClick={() => setAccess(a)}
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                    c.access === a ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {a === "readwrite" ? strings.accounts.readWrite : strings.accounts.readOnly}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            onClick={showCalendars}
-            disabled={c.status !== "active"}
-            aria-expanded={!!calendars}
-          >
-            {calendars ? strings.accounts.hideCalendars : strings.accounts.showCalendars}
-          </Button>
+          {isLink ? (
+            <Button
+              variant="secondary"
+              aria-expanded={replacing}
+              onClick={() => {
+                setNotice(null);
+                setReplacing(!replacing);
+              }}
+            >
+              {strings.ics.replace}
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              onClick={showCalendars}
+              disabled={c.status !== "active"}
+              aria-expanded={!!calendars}
+            >
+              {calendars ? strings.accounts.hideCalendars : strings.accounts.showCalendars}
+            </Button>
+          )}
           <Button variant="danger" onClick={askDisconnect} disabled={!!doomed}>
             {strings.accounts.disconnect}
           </Button>
@@ -484,8 +508,21 @@ function ConnectionItem({
           </div>
         </div>
       )}
+      {replacing && (
+        <ReplaceLink
+          connectionId={c.id}
+          onCancel={() => setReplacing(false)}
+          onDone={(events) => {
+            setReplacing(false);
+            setNotice(strings.ics.replaced(events));
+            onChange();
+          }}
+        />
+      )}
       {c.access === "read" && !notice && (
-        <p className="mt-2 text-xs text-muted">{strings.accounts.readOnlyHint}</p>
+        <p className="mt-2 text-xs text-muted">
+          {isLink ? strings.ics.rowHint : strings.accounts.readOnlyHint}
+        </p>
       )}
       {notice && (
         <p role="status" className="mt-2 text-xs text-ok">

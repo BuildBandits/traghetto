@@ -67,6 +67,8 @@ export const it: Strings = {
     itRequest: "Non puoi registrare applicazioni?",
     itRequestHint:
       "Invia questo messaggio al reparto IT, poi inserisci qui sotto i valori che ti forniscono.",
+    itRequestIcs:
+      "Richiesta rifiutata? Copia un calendario pubblicato, a senso unico, con un link calendario",
     save: "Salva",
     keepSecret: "Lascia vuoto per mantenere il secret salvato",
     publicUrls: {
@@ -125,6 +127,47 @@ export const it: Strings = {
       authentication_required: "La sessione di Traghetto è terminata. Accedi e ricomincia.",
       instance_not_configured: "Questo servizio non è ancora configurato.",
       default: "Collegamento dell'account non riuscito. Riprova.",
+    },
+  },
+  ics: {
+    title: "Link calendario (ICS)",
+    intro:
+      "Copia gli eventi da un calendario pubblicato, senza registrare un'applicazione né accedere a un account. Sola lettura: può essere solo la sorgente di un profilo a senso unico.",
+    outlookTitle: "Dove trovare il link in Outlook",
+    outlookSteps: [
+      "Apri Outlook sul web, vai al calendario e seleziona Impostazioni (l'ingranaggio).",
+      "Seleziona Calendario, poi Calendari condivisi.",
+      "In «Pubblica un calendario» scegli il calendario e il livello con tutti i dettagli, poi seleziona Pubblica.",
+      "Copia il link ICS, non quello HTML, e incollalo qui sotto.",
+    ],
+    outlookNotes: [
+      "La finestra di condivisione e autorizzazioni, che chiede un indirizzo e-mail, non è il posto giusto: condivide con una persona e non fornisce un link.",
+      "Se «Pubblica un calendario» non c'è, probabilmente la tua organizzazione ha disattivato la pubblicazione: solo il reparto IT può consentirla.",
+    ],
+    name: "Nome del calendario",
+    link: "Link ICS",
+    add: "Aggiungi calendario",
+    checking: "Controllo del link…",
+    found: (n: number) =>
+      n === 1
+        ? "Calendario aggiunto: 1 evento trovato."
+        : `Calendario aggiunto: ${n} eventi trovati.`,
+    notes: [
+      "Chiunque abbia il link può leggere il calendario. Traghetto lo salva cifrato e non lo mostra più. Verifica che la tua organizzazione consenta la pubblicazione.",
+      "Le modifiche arrivano quando chi pubblica aggiorna il link: possono servire da pochi minuti ad alcune ore.",
+      "Non aggiungere il link di un calendario in cui Traghetto copia eventi.",
+    ],
+    replace: "Sostituisci link",
+    replaceSave: "Salva nuovo link",
+    replaced: (n: number) =>
+      n === 1 ? "Link sostituito: 1 evento trovato." : `Link sostituito: ${n} eventi trovati.`,
+    rowHint: "Sempre in sola lettura: solo sorgente di profili a senso unico.",
+    errors: {
+      invalid_request: "Inserisci un nome e un link pubblico https (o webcal).",
+      feed_unavailable:
+        "Nessun calendario a questo link. Controlla che sia il link ICS e che il calendario sia ancora pubblicato.",
+      feed_invalid: "Il link risponde, ma non con un calendario completo in formato ICS.",
+      default: "Impossibile leggere il link in questo momento. Riprova più tardi.",
     },
   },
   overview: {
@@ -227,7 +270,14 @@ export const it: Strings = {
     bulkDelete:
       "L'ultima sincronizzazione avrebbe cancellato molte copie insieme, quindi si è fermata. Conferma solo se te lo aspetti (per esempio se hai svuotato o accorciato il calendario di origine).",
     confirmDeletes: "Cancella queste copie",
-    problem: (reason: string) => `Problema nell'ultima sincronizzazione: ${reason}`,
+    emptyFeed:
+      "Il link calendario non contiene più nessun evento, quindi il profilo si è fermato prima di cancellare le copie. Se non hai svuotato il calendario, pubblicalo di nuovo e usa Sostituisci link in Account. Se confermi, le copie degli eventi futuri e delle serie ancora in corso vengono cancellate, a meno che il profilo conservi le copie.",
+    problem: (reason: string) =>
+      reason === "feed_unavailable"
+        ? "Il link calendario non funziona più. Pubblica di nuovo il calendario, poi usa Sostituisci link in Account."
+        : reason === "feed_invalid"
+          ? "Il link calendario non ha restituito un calendario completo. Nulla è stato modificato; Traghetto riprova più tardi."
+          : `Problema nell'ultima sincronizzazione: ${reason}`,
     stale: (minutes: number) =>
       `Nessuna sincronizzazione eseguita da ${minutes} minuti. Se continua, controlla Attività e i log di Cloudflare.`,
     lastRun: "Ultima sincronizzazione",
@@ -264,6 +314,8 @@ export const it: Strings = {
       private: "privati",
       birthday: "compleanni",
       series_master: "serie",
+      unsupported_recurrence: "ripetizione non supportata",
+      unknown_zone: "fuso orario sconosciuto",
       copy: "copie di Traghetto",
     },
     previewBulk: "Applicando ora verrebbero cancellate molte copie: ti verrà chiesta conferma.",
