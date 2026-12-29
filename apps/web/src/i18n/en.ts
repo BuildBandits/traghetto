@@ -289,6 +289,8 @@ export const en = {
     runStalled: "The run has not started yet. Try Run now again in a moment.",
     pause: "Pause",
     enable: "Start synchronizing",
+    needTwoAccounts:
+      "A new profile needs two connected accounts of different kinds: one to copy from and one with write access to copy to. Connect them in Accounts.",
     noWritableAccount:
       "No connected account allows writing, so no profile can copy events. In Accounts, switch at least one account to read and write.",
     readOnlyBlocked:

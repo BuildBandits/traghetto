@@ -19,6 +19,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ### Changed
 
+- **New** on the **Profiles** page is disabled until the accounts a profile needs are connected, and
+  the page says what is missing.
 - The Microsoft 365 setup no longer suggests a separate Microsoft Entra tenant for a work calendar:
   by default an administrator of your organization still has to approve calendar access.
 - The privacy policy and terms follow your language when you are signed in. Signed out, they are in

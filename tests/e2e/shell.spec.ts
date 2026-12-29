@@ -460,3 +460,35 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   await expect(page.getByText("Skip meetings I declined")).toBeVisible();
   await expect(page.getByText(/^Two-way/)).toHaveCount(0);
 });
+
+test("a new profile needs a source and a writable account of another provider", async ({
+  page,
+}) => {
+  const account = (provider: string, access: string) => ({
+    id: provider,
+    provider,
+    displayName: provider,
+    email: null,
+    access,
+    status: "active",
+    createdAt: "2026-01-01T00:00:00Z",
+  });
+  let connections = [account("ics", "read"), account("google", "read")];
+  await page.route("**/api/v1/connections", (r) => r.fulfill({ json: connections }));
+  await page.route("**/api/v1/sync-profiles", (r) => r.fulfill({ json: [] }));
+  await signIn(page);
+  await page.goto("/profiles");
+  const create = page.getByRole("button", { name: "New", exact: true });
+  await expect(page.getByRole("alert")).toContainText("No connected account allows writing");
+  await expect(create).toBeDisabled();
+
+  connections = [account("google", "readwrite")];
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("needs two connected accounts");
+  await expect(create).toBeDisabled();
+
+  connections = [account("ics", "read"), account("google", "readwrite")];
+  await page.reload();
+  await expect(create).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

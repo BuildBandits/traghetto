@@ -294,6 +294,8 @@ export const it: Strings = {
     runStalled: "L'esecuzione non è ancora partita. Riprova Esegui ora tra poco.",
     pause: "Metti in pausa",
     enable: "Avvia la sincronizzazione",
+    needTwoAccounts:
+      "Un nuovo profilo richiede due account collegati di tipo diverso: uno da cui copiare e uno in lettura e scrittura in cui copiare. Collegali in Account.",
     noWritableAccount:
       "Nessun account collegato consente la scrittura, quindi nessun profilo può copiare eventi. In Account metti almeno un account in lettura e scrittura.",
     readOnlyBlocked:

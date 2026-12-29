@@ -49,7 +49,8 @@ export function Profiles() {
     new Map<string, { since: string | null; at: number }>(),
   );
 
-  const [connections, setConnections] = useState<ConnectionSummary[]>([]);
+  // Null until loaded: nothing is blocked on a guess.
+  const [loaded, setConnections] = useState<ConnectionSummary[] | null>(null);
   const load = useCallback(() => {
     api<SyncProfileSummary[]>("/sync-profiles")
       .then(setProfiles)
@@ -87,6 +88,18 @@ export function Profiles() {
 
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!profiles) return <p>{strings.loading}</p>;
+  const connections = loaded ?? [];
+  // A one-way profile copies to a writable account of another provider (ADR 0008).
+  const usable = connections.filter((c) => c.status === "active");
+  const blocked =
+    !loaded ||
+    usable.some(
+      (dest) => dest.access === "readwrite" && usable.some((c) => c.provider !== dest.provider),
+    )
+      ? null
+      : connections.length > 0 && connections.every((c) => c.access !== "readwrite")
+        ? t.noWritableAccount
+        : t.needTwoAccounts;
   const readOnly = new Set(connections.filter((c) => c.access !== "readwrite").map((c) => c.id));
 
   // Enabled profiles that can start a manual run now.
@@ -114,9 +127,13 @@ export function Profiles() {
 
   return (
     <div className="space-y-4">
-      {connections.length > 0 && readOnly.size === connections.length && (
-        <div role="alert" className="rounded-xl border border-warn bg-warn-soft p-3.5 text-sm">
-          {t.noWritableAccount}
+      {blocked && (
+        <div
+          id="create-blocked"
+          role="alert"
+          className="rounded-xl border border-warn bg-warn-soft p-3.5 text-sm"
+        >
+          {blocked}
         </div>
       )}
       {!creating &&
@@ -132,7 +149,13 @@ export function Profiles() {
                 {t.runAll(runnable.length)}
               </Button>
             )}
-            <Button onClick={() => setCreating(true)}>{t.createButton}</Button>
+            <Button
+              disabled={!!blocked}
+              aria-describedby={blocked ? "create-blocked" : undefined}
+              onClick={() => setCreating(true)}
+            >
+              {t.createButton}
+            </Button>
           </>,
           actions,
         )}
