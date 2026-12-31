@@ -450,6 +450,31 @@ describe("time zones defined in the feed", () => {
     }
   });
 
+  // The destination repeats a series by the zone's real rules: times read by others would not match.
+  it("does not trust a definition that covers only part of the clock changes", () => {
+    const onlyOnce = ROME_RULES.replace(/\r\nRRULE:.*/g, "")
+      .replace("16010101T030000", "20261025T030000")
+      .replace("16010101T020000", "20260329T020000");
+    const onlyWinter = zone("Europe/Rome", ["STANDARD", "+0100", "+0100"]);
+    const summer = event("UID:a", `DTSTART;${ROME}:20270401T090000`);
+    for (const rules of [
+      onlyOnce,
+      onlyWinter,
+      // An incomplete definition first, then a complete one of the same zone.
+      `${onlyOnce}\r\n${ROME_RULES.replace("W. Europe Standard Time", "Europe/Berlin")}`,
+    ]) {
+      expect(starts(read(calendar(rules, summer)))).toEqual(["2027-04-01T07:00:00Z"]);
+    }
+  });
+
+  it("does not trust a yearly rule for zones that changed theirs", () => {
+    const rules = NEW_YORK_RULES.replace("Eastern Standard Time", "America/Vancouver")
+      .replaceAll("-0500", "-0800")
+      .replaceAll("-0400", "-0700");
+    const events = everywhere("America/Vancouver");
+    expect(all(calendar(rules, ...events))).toEqual(all(calendar(...events)));
+  });
+
   it("does not trust a yearly rule where the clock follows Ramadan", () => {
     const rules = zone("Morocco Standard Time", ["STANDARD", "+0000", "+0000"]);
     const e = event("UID:a", "DTSTART;TZID=Morocco Standard Time:20261210T090000");

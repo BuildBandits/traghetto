@@ -55,26 +55,69 @@ interface Change {
 
 const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
-/** Clocks that follow Ramadan: no yearly rule describes them. */
-const NO_YEARLY_RULE = new Set([
+/**
+ * Always read with the runtime's data: no single yearly rule describes them (clocks that follow
+ * Ramadan, for example), or their rules changed lately and feeds may still carry the old ones.
+ */
+const RUNTIME_ONLY = new Set([
+  "Africa/Cairo",
   "Africa/Casablanca",
   "Africa/El_Aaiun",
+  "America/Edmonton",
+  "America/Godthab",
+  "America/Inuvik",
+  "America/Nuuk",
+  "America/Santiago",
+  "America/Scoresbysund",
+  "America/Vancouver",
+  "America/Winnipeg",
+  "America/Yellowknife",
   "Asia/Gaza",
   "Asia/Hebron",
+  "Asia/Jerusalem",
+  "Asia/Tel_Aviv",
+  "Canada/Central",
+  "Canada/Mountain",
+  "Canada/Pacific",
+  "Chile/Continental",
+  "Egypt",
+  "Israel",
 ]);
 
-/** Zones the feed defines, by IANA name. Definitions with anything unusual are left out. */
+/**
+ * Zones the feed defines, by IANA name. The destination repeats a series by the zone's real rules,
+ * so a definition that may differ from them is left out: the hour would be wrong, and occurrences
+ * that do not match would be cancelled.
+ */
 export function feedZones(text: string): Map<string, Change[]> {
   const zones = new Map<string, Change[]>();
   for (const [, block] of text.matchAll(/\nBEGIN:VTIMEZONE\r?\n([^]*?)\nEND:VTIMEZONE/g)) {
     const tzid = /^TZID:(.+?)\r?$/m.exec(block!)?.[1];
     const zone = tzid && resolveZone(tzid);
-    if (!zone || zones.has(zone) || NO_YEARLY_RULE.has(zone)) continue;
+    if (!zone || zones.has(zone) || RUNTIME_ONLY.has(zone)) continue;
     const parts = [...block!.matchAll(/BEGIN:(STANDARD|DAYLIGHT)\r?\n([^]*?)\nEND:\1/g)];
     const changes = parts.map(([, , part]) => readChange(part!));
-    if (changes.length > 0 && changes.every((c) => c !== null)) zones.set(zone, changes);
+    if (changes.every((c) => c !== null) && isComplete(changes, zone !== tzid)) {
+      zones.set(zone, changes);
+    }
   }
   return zones;
+}
+
+/**
+ * True for a yearly pair of clock changes, or for one constant offset. The latter only under a
+ * Windows name: under an IANA name, some publishers write just the offset of the moment.
+ */
+function isComplete(changes: Change[], windowsName: boolean): boolean {
+  const [a, b] = changes;
+  if (changes.length === 1) return windowsName && a!.before === a!.after;
+  return (
+    changes.length === 2 &&
+    !!a!.yearly &&
+    !!b!.yearly &&
+    a!.before === b!.after &&
+    a!.after === b!.before
+  );
 }
 
 function readChange(part: string): Change | null {

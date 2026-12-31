@@ -58,6 +58,8 @@ limited period that moves forward, and no marker on the copies Traghetto made. T
 - Every slice of a run fetches and reads the whole feed again. With a small feed a run
   takes 17 ms of CPU (P50) on Cloudflare; see `docs/architecture/free-tier.md`.
 - Time zones come from the feed's own definitions (`VTIMEZONE`), because loading the runtime's costs
-  more CPU than reading the feed. Unusual or missing definitions, and zones whose clock follows
-  Ramadan, use the runtime.
+  more CPU than reading the feed. Only a complete yearly pair of changes, or a constant offset under
+  a Windows name, is trusted: the destination repeats series by the zone's real rules, and
+  occurrences that differ would be cancelled. Every other definition, and zones without one yearly
+  rule or whose rules changed lately, use the runtime.
 - Bypassing an organization's policy is not a goal: where publishing is turned off, there is no link.
