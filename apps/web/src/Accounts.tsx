@@ -182,6 +182,13 @@ function SourceTile({
         <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
         {state}
       </span>
+      {/* A connected source is not finished: it takes more accounts, or more links. */}
+      {connections.length > 0 && (
+        <span className="text-xs font-semibold text-brand">
+          <span aria-hidden="true">+ </span>
+          {strings.accounts.addAnother}
+        </span>
+      )}
     </button>
   );
 }

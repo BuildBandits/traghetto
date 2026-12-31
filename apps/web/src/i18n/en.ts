@@ -96,6 +96,7 @@ export const en = {
     connectedTitle: "Connected accounts",
     none: "None yet. Choose where to connect a calendar from.",
     connectAnother: "Connect another account",
+    addAnother: "Add another",
     reconnect: "Reconnect",
     state: {
       connected: "Connected",
@@ -139,7 +140,7 @@ export const en = {
   ics: {
     title: "Calendar link (ICS)",
     intro:
-      "Copies events from a published calendar, without registering an application or signing in to an account. Read-only: it can only be the source of a one-way profile.",
+      "Copies events from a published calendar, without registering an application or signing in to an account. Read-only: it can only be the source of a one-way profile. You can add more than one link: one for each calendar.",
     outlookTitle: "Where to find the link in Outlook",
     outlookSteps: [
       "Open Outlook on the web, go to the calendar and select Settings (the gear).",

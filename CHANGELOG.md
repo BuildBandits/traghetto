@@ -22,7 +22,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - **Accounts** starts with one tile per source, with its state (connected, reconnect needed, not
   connected, not set up). A tile opens a window with the setup guide or the sign-in, full screen on a
   phone; what you typed is kept if you close it before saving. An account whose access expired has
-  its own **Reconnect** button.
+  its own **Reconnect** button. A connected tile says **Add another**: every source takes more than
+  one account or link.
 - **New** on the **Profiles** page is disabled until the accounts a profile needs are connected, and
   the page says what is missing.
 - The Microsoft 365 setup no longer suggests a separate Microsoft Entra tenant for a work calendar:

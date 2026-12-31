@@ -98,6 +98,7 @@ export const it: Strings = {
     connectedTitle: "Account collegati",
     none: "Ancora nessuno. Scegli da dove collegare un calendario.",
     connectAnother: "Collega un altro account",
+    addAnother: "Aggiungi altro",
     reconnect: "Ricollega",
     state: {
       connected: "Collegato",
@@ -141,7 +142,7 @@ export const it: Strings = {
   ics: {
     title: "Link calendario (ICS)",
     intro:
-      "Copia gli eventi da un calendario pubblicato, senza registrare un'applicazione né accedere a un account. Sola lettura: può essere solo la sorgente di un profilo a senso unico.",
+      "Copia gli eventi da un calendario pubblicato, senza registrare un'applicazione né accedere a un account. Sola lettura: può essere solo la sorgente di un profilo a senso unico. Puoi aggiungere più di un link: uno per ogni calendario.",
     outlookTitle: "Dove trovare il link in Outlook",
     outlookSteps: [
       "Apri Outlook sul web, vai al calendario e seleziona Impostazioni (l'ingranaggio).",

@@ -404,6 +404,7 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   await page.goto("/accounts");
   const tile = page.getByRole("button", { name: /^Calendar link/ });
   await expect(tile).toContainText("Not connected");
+  await expect(tile).not.toContainText("Add another");
   await tile.click();
   const card = page.getByRole("dialog", { name: "Calendar link (ICS)" });
   await card.getByText("Where to find the link in Outlook").click();
@@ -414,10 +415,12 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   await card.getByRole("button", { name: "Add calendar" }).click();
   await expect(card.getByRole("alert")).toContainText("No calendar at this link");
   await card.getByRole("button", { name: "Add calendar" }).click();
-  await expect(page.getByRole("status")).toContainText("42 events found");
+  await expect(page.getByRole("status").filter({ hasText: "42 events found" })).toBeVisible();
   await expect(card).toBeHidden();
   await expect(tile).toContainText("Connected");
+  await expect(tile).toContainText("Add another");
   await tile.click();
+  await expect(card.getByText("You can add more than one link")).toBeVisible();
   await expect(card.getByLabel("ICS link")).toHaveValue("");
   await page.keyboard.press("Escape");
 
