@@ -4,6 +4,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
 ### Added
 
 - **Calendar links (ICS)** as a one-way source, for when your organization does not allow app
