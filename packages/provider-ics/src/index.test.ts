@@ -467,6 +467,17 @@ describe("time zones defined in the feed", () => {
     }
   });
 
+  it("reads definitions that never end without going over the feed again and again", () => {
+    const e = event("UID:a", `DTSTART;${ROME}:20270401T090000`);
+    const open = "BEGIN:VTIMEZONE\r\n".repeat(40_000);
+    const inner = `BEGIN:VTIMEZONE\r\nTZID:Europe/Rome\r\n${"BEGIN:DAYLIGHT\r\n".repeat(40_000)}END:VTIMEZONE`;
+    const began = performance.now();
+    for (const rules of [open, inner]) {
+      expect(starts(read(calendar(rules, e)))).toEqual(["2027-04-01T07:00:00Z"]);
+    }
+    expect(performance.now() - began).toBeLessThan(1000);
+  });
+
   it("does not trust a yearly rule for zones that changed theirs", () => {
     const rules = NEW_YORK_RULES.replace("Eastern Standard Time", "America/Vancouver")
       .replaceAll("-0500", "-0800")

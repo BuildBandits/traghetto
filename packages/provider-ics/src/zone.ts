@@ -1,4 +1,5 @@
 import { ianaTimeZone, windowsTimeZone } from "@traghetto/core";
+import { blocks } from "./blocks";
 
 /**
  * Local wall clock <-> instant, in milliseconds. Offsets are cached: feeds repeat them a lot.
@@ -91,12 +92,12 @@ const RUNTIME_ONLY = new Set([
  */
 export function feedZones(text: string): Map<string, Change[]> {
   const zones = new Map<string, Change[]>();
-  for (const [, block] of text.matchAll(/\nBEGIN:VTIMEZONE\r?\n([^]*?)\nEND:VTIMEZONE/g)) {
-    const tzid = /^TZID:(.+?)\r?$/m.exec(block!)?.[1];
+  for (const block of blocks(text, "VTIMEZONE")) {
+    const tzid = /^TZID:(.+?)\r?$/m.exec(block)?.[1];
     const zone = tzid && resolveZone(tzid);
     if (!zone || zones.has(zone) || RUNTIME_ONLY.has(zone)) continue;
-    const parts = [...block!.matchAll(/BEGIN:(STANDARD|DAYLIGHT)\r?\n([^]*?)\nEND:\1/g)];
-    const changes = parts.map(([, , part]) => readChange(part!));
+    const parts = [...blocks(block, "STANDARD"), ...blocks(block, "DAYLIGHT")];
+    const changes = parts.map(readChange);
     if (changes.every((c) => c !== null) && isComplete(changes, zone !== tzid)) {
       zones.set(zone, changes);
     }

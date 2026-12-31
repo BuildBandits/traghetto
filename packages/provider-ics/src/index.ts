@@ -9,6 +9,7 @@ import {
   ProviderError,
   type RuleWithWeekStart,
 } from "@traghetto/core";
+import { blocks } from "./blocks";
 import { feedZones, resolveZone, zoneClock } from "./zone";
 
 /**
@@ -88,7 +89,7 @@ export function readFeed(
   const singles = new Map<string, string>();
   const groups = new Map<string, { master?: string; changes: string[] }>();
   let total = 0;
-  for (const block of eventBlocks(text)) {
+  for (const block of blocks(text, "VEVENT")) {
     total++;
     const uid = rawValue(block, "UID");
     if (!uid) continue;
@@ -353,18 +354,6 @@ const AVAILABILITY: Record<string, Availability> = {
   OOF: "out_of_office",
   WORKINGELSEWHERE: "working_elsewhere",
 };
-
-/** Raw VEVENT blocks, each starting with a line break so every property is preceded by one. */
-function* eventBlocks(text: string): Generator<string> {
-  let at = 0;
-  while ((at = text.indexOf("\nBEGIN:VEVENT", at)) >= 0) {
-    const begin = at + "\nBEGIN:VEVENT".length;
-    const end = text.indexOf("\nEND:VEVENT", begin);
-    if (end < 0) return;
-    yield text.slice(begin, end + 1);
-    at = end;
-  }
-}
 
 /** Unfolded value of the first property with this name, without parsing the block. */
 function rawValue(block: string, name: string): string | undefined {
