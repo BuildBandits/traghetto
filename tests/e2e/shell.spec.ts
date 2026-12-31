@@ -405,6 +405,9 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   const tile = page.getByRole("button", { name: /^Calendar link/ });
   await expect(tile).toContainText("Not connected");
   await expect(tile).not.toContainText("Add another");
+  await page.getByRole("button", { name: /^Microsoft 365/ }).click();
+  await page.getByLabel("Application (client) ID").fill("half-typed");
+  await page.keyboard.press("Escape");
   await tile.click();
   const card = page.getByRole("dialog", { name: "Calendar link (ICS)" });
   await card.getByText("Where to find the link in Outlook").click();
@@ -419,6 +422,10 @@ test("ICS: a calendar link is added, replaced and used only as a one-way source"
   await expect(card).toBeHidden();
   await expect(tile).toContainText("Connected");
   await expect(tile).toContainText("Add another");
+  // The link was added; what was typed in another window is still there.
+  await page.getByRole("button", { name: /^Microsoft 365/ }).click();
+  await expect(page.getByLabel("Application (client) ID")).toHaveValue("half-typed");
+  await page.keyboard.press("Escape");
   await tile.click();
   await expect(card.getByText("You can add more than one link")).toBeVisible();
   await expect(card.getByLabel("ICS link")).toHaveValue("");
@@ -582,8 +589,14 @@ test("the preview goes away once the profile runs", async ({ page }) => {
     typicalSeconds: null,
   };
   await page.route("**/api/v1/sync-profiles", (r) => r.fulfill({ json: [profile] }));
-  await page.route("**/api/v1/sync-profiles/p1/preview", (r) =>
-    r.fulfill({
+  await page.route("**/api/v1/sync-profiles/p1/preview", (r) => {
+    // A run the page has not heard of yet ended before this preview: the preview is still good.
+    profile = {
+      ...profile,
+      lastRunAt: "2026-01-02T00:00:00Z",
+      previewedAt: "2026-01-02T00:01:00Z",
+    };
+    return r.fulfill({
       json: {
         window: { timeMin: "2026-01-01T00:00:00Z", timeMax: "2026-04-01T00:00:00Z" },
         creates: 4,
@@ -595,8 +608,8 @@ test("the preview goes away once the profile runs", async ({ page }) => {
         sample: [],
         bulkDeleteGuard: false,
       },
-    }),
-  );
+    });
+  });
   await page.route("**/api/v1/sync-profiles/p1/enable", (r) => {
     profile = { ...profile, enabled: true, health: "healthy" };
     return r.fulfill({ json: profile });
@@ -604,7 +617,11 @@ test("the preview goes away once the profile runs", async ({ page }) => {
   await signIn(page);
   await page.goto("/profiles");
   const summary = page.getByTestId("preview-summary");
+  const reloaded = page.waitForResponse((r) => r.url().endsWith("/api/v1/sync-profiles"));
   await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await reloaded;
+  // Leaves time for the reloaded profile to be drawn.
+  await page.waitForTimeout(200);
   await expect(summary).toBeVisible();
   await page.getByRole("button", { name: "Start synchronizing" }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();

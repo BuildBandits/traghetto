@@ -577,8 +577,10 @@ function ProfileCard({
   }, [running, run?.status]);
   const elapsed = running ? Math.max(0, Math.round((Date.now() - run.since) / 1000)) : 0;
   const [preview, setPreview] = useState<SyncPreview | TwoWayPreview | null>(null);
-  // A scheduled run also makes a preview out of date.
-  useEffect(() => setPreview(null), [p.lastRunAt]);
+  // A scheduled run also makes a preview out of date, unless it ended before the preview was made.
+  useEffect(() => {
+    if (p.lastRunAt && p.previewedAt && p.lastRunAt > p.previewedAt) setPreview(null);
+  }, [p.lastRunAt, p.previewedAt]);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
   // Opened from the overview with ?edit=<id>: start in edit mode, once.
   const [editing, setEditing] = useState(

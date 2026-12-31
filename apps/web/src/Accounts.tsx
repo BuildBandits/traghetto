@@ -41,13 +41,8 @@ export function Accounts() {
   }, []);
   useEffect(load, [load]);
 
-  // What was typed survives closing a window, until it has been saved.
-  const [forms, setForms] = useState(0);
-  const done = () => {
-    setOpen(null);
-    setForms((n) => n + 1);
-    load();
-  };
+  // What was typed survives closing a window. A saved link starts the next one from empty fields.
+  const [linkForm, setLinkForm] = useState(0);
   const of = (source: SourceId) => connections.filter((c) => c.provider === source);
 
   const params = new URLSearchParams(location.search);
@@ -111,16 +106,18 @@ export function Accounts() {
             <>
               <p className="mb-3 text-sm">{strings.ics.intro}</p>
               <IcsForm
-                key={forms}
+                key={linkForm}
                 onAdded={(events) => {
                   setNotice(strings.ics.found(events));
-                  done();
+                  // Another window may have been opened while the link was being checked.
+                  setOpen((now) => (now === "ics" ? null : now));
+                  setLinkForm((n) => n + 1);
+                  load();
                 }}
               />
             </>
           ) : (
             <ProviderPanel
-              key={forms}
               provider={source}
               status={setup[source]}
               hasAccounts={of(source).length > 0}
