@@ -32,7 +32,8 @@ export interface SeriesGroup {
 
 const timeKey = (t: EventTime) =>
   t.kind === "date" ? `d:${t.date}` : `t:${Date.parse(t.dateTime)}`;
-const occurrenceKey = (e: CalendarEvent) => timeKey(e.originalStart ?? e.start);
+/** Identifies an occurrence by its original start. */
+export const occurrenceKey = (e: CalendarEvent) => timeKey(e.originalStart ?? e.start);
 
 /** Fingerprint of a group: what would be written for each occurrence, by original start. */
 async function fingerprint(instances: CalendarEvent[], options: CopyOptions): Promise<string> {

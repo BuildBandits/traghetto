@@ -18,9 +18,9 @@ import {
   requestToken,
 } from "@traghetto/core";
 import { decodeJwtPayload, sha256Hex } from "@traghetto/security";
-import { ianaTimeZone, windowsTimeZone } from "./windowsZones";
+import { ianaTimeZone, windowsTimeZone } from "@traghetto/core";
 
-export { ianaTimeZone, windowsTimeZone } from "./windowsZones";
+export { ianaTimeZone, windowsTimeZone } from "@traghetto/core";
 
 // Default: multi-tenant endpoint (work and school accounts plus personal Microsoft accounts).
 // With a tenant ID, the single-tenant endpoint is used and only that directory can sign in.
@@ -425,7 +425,10 @@ export async function createMicrosoftCopy(
       singleValueExtendedProperties: [{ id: MARKER_PROPERTY, value: marker }],
     }),
   });
-  if (res.ok) return { status: "written", id: ((await res.json()) as { id: string }).id };
+  if (res.ok) {
+    const e = (await res.json()) as { id: string; iCalUId?: string };
+    return { status: "written", id: e.id, ...(e.iCalUId && { iCalUid: e.iCalUId }) };
+  }
   if (res.status === 409 || res.status === 400) {
     const existing = await findMicrosoftCopy(ctx, calendarId, marker);
     if (existing) return { status: "exists", id: existing };

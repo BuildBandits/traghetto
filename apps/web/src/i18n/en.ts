@@ -2,6 +2,7 @@
 export const en = {
   appName: "Traghetto",
   loading: "Loading…",
+  close: "Close",
   nav: {
     overview: "Overview",
     accounts: "Accounts",
@@ -63,6 +64,10 @@ export const en = {
       "Add them in the Cloudflare dashboard (Workers → traghetto → Settings → Variables and Secrets, type Secret) or with Wrangler:",
     copy: "Copy",
     copied: "Copied",
+    itRequest: "Not allowed to register applications?",
+    itRequestHint:
+      "Send this message to your IT department, then enter the values they give you below.",
+    itRequestIcs: "Refused? Copy a published calendar one way with a calendar link",
     save: "Save",
     keepSecret: "Leave empty to keep the saved secret",
     publicUrls: {
@@ -89,11 +94,20 @@ export const en = {
     connectFailed: "Could not start the sign-in. Try again.",
     connected: (provider: string) => `${provider} account connected.`,
     connectedTitle: "Connected accounts",
-    none: "No accounts connected yet.",
+    none: "None yet. Choose where to connect a calendar from.",
+    connectAnother: "Connect another account",
+    addAnother: "Add another",
+    reconnect: "Reconnect",
+    state: {
+      connected: "Connected",
+      expired: "Reconnect needed",
+      none: "Not connected",
+      setup: "Not set up",
+    },
     readOnly: "read-only",
     readWrite: "read and write",
     primary: "primary",
-    reauthBadge: "sign-in expired: connect again",
+    reauthBadge: "sign-in expired",
     reauth: "Access to this account has expired or was revoked. Connect it again.",
     showCalendars: "Show calendars",
     hideCalendars: "Hide calendars",
@@ -121,6 +135,45 @@ export const en = {
       authentication_required: "Your Traghetto session ended. Sign in and start again.",
       instance_not_configured: "This provider is not set up yet.",
       default: "Connecting the account failed. Try again.",
+    },
+  },
+  ics: {
+    title: "Calendar link (ICS)",
+    intro:
+      "Copies events from a published calendar, without registering an application or signing in to an account. Read-only: it can only be the source of a one-way profile. You can add more than one link: one for each calendar.",
+    outlookTitle: "Where to find the link in Outlook",
+    outlookSteps: [
+      "Open Outlook on the web, go to the calendar and select Settings (the gear).",
+      "Select Calendar, then Shared calendars.",
+      "Under “Publish a calendar”, choose the calendar and the level with all details, then select Publish.",
+      "Copy the ICS link, not the HTML one, and paste it below.",
+    ],
+    outlookNotes: [
+      "The “Sharing and permissions” window, which asks for an e-mail address, is not the right place: it shares with a person and gives no link.",
+      "If “Publish a calendar” is missing, your organization has probably turned publishing off: only your IT department can allow it.",
+    ],
+    name: "Calendar name",
+    link: "ICS link",
+    add: "Add calendar",
+    checking: "Checking the link…",
+    found: (n: number) =>
+      n === 1 ? "Calendar added: 1 event found." : `Calendar added: ${n} events found.`,
+    notes: [
+      "Anyone who has the link can read the calendar. Traghetto stores it encrypted and never shows it again. Check that your organization allows publishing.",
+      "Changes arrive when the publisher updates the link, which can take from minutes to hours.",
+      "Do not add the link of a calendar Traghetto copies events to.",
+    ],
+    replace: "Replace link",
+    replaceSave: "Save new link",
+    replaced: (n: number) =>
+      n === 1 ? "Link replaced: 1 event found." : `Link replaced: ${n} events found.`,
+    rowHint: "Always read-only: only a source for one-way profiles.",
+    errors: {
+      invalid_request: "Enter a name and a public https (or webcal) link.",
+      feed_unavailable:
+        "No calendar at this link. Check that it is the ICS link and that the calendar is still published.",
+      feed_invalid: "The link answers, but not with a complete calendar in ICS format.",
+      default: "The link could not be read right now. Try again later.",
     },
   },
   overview: {
@@ -178,7 +231,7 @@ export const en = {
     pickCalendars: "Choose both calendars.",
     needAccounts:
       "The destination must be an account of the other provider connected with write access. Connect it in Accounts first.",
-    providerName: { microsoft: "Microsoft 365", google: "Google" },
+    providerName: { microsoft: "Microsoft 365", google: "Google", ics: "Calendar link (ICS)" },
     pastDays: "Days in the past (0–365)",
     futureDays: "Days ahead (1–365)",
     privateEvents: "Private events",
@@ -222,7 +275,14 @@ export const en = {
     bulkDelete:
       "The last run would delete many copies at once, so it stopped. Confirm only if you expect this (for example, you cleared or shortened the source calendar).",
     confirmDeletes: "Delete these copies",
-    problem: (reason: string) => `Last run problem: ${reason}`,
+    emptyFeed:
+      "The calendar link has no events at all any more, so the profile stopped before deleting the copies. If you did not empty the calendar, publish it again and use Replace link in Accounts. If you confirm, the copies of future events, and of series still going on, are deleted unless the profile keeps copies.",
+    problem: (reason: string) =>
+      reason === "feed_unavailable"
+        ? "The calendar link no longer works. Publish the calendar again, then use Replace link in Accounts."
+        : reason === "feed_invalid"
+          ? "The calendar link did not return a complete calendar. Nothing was changed; Traghetto tries again later."
+          : `Last run problem: ${reason}`,
     stale: (minutes: number) =>
       `No synchronization has run for ${minutes} minutes. If this persists, check Activity and the Cloudflare logs.`,
     lastRun: "Last run",
@@ -239,6 +299,8 @@ export const en = {
     runStalled: "The run has not started yet. Try Run now again in a moment.",
     pause: "Pause",
     enable: "Start synchronizing",
+    needTwoAccounts:
+      "A new profile needs two connected accounts of different kinds: one to copy from and one with write access to copy to. Connect them in Accounts.",
     noWritableAccount:
       "No connected account allows writing, so no profile can copy events. In Accounts, switch at least one account to read and write.",
     readOnlyBlocked:
@@ -259,6 +321,8 @@ export const en = {
       private: "private",
       birthday: "birthdays",
       series_master: "series",
+      unsupported_recurrence: "repeat pattern not supported",
+      unknown_zone: "unknown time zone",
       copy: "copies made by Traghetto",
     },
     previewBulk: "Applying now would delete many copies and will ask for confirmation.",

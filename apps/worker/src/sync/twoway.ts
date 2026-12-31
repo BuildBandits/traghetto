@@ -19,6 +19,7 @@ import {
 import type { TwoWayPreview } from "@traghetto/shared";
 import { getAccessToken } from "../connections";
 import { type Deps, randomId } from "../context";
+import { copyUidRecorder } from "./open";
 import { destAdapter, sourceAdapter } from "./adapters";
 import {
   Budget,
@@ -63,7 +64,7 @@ async function sideIO(
   profileId: string,
   timeZone: string | undefined,
 ): Promise<SideIO> {
-  const conn = await env.DB.prepare("SELECT provider FROM connections WHERE id = ?")
+  const conn = await env.DB.prepare("SELECT kind AS provider FROM connections WHERE id = ?")
     .bind(connectionId)
     .first<{ provider: ProviderId }>();
   if (!conn) throw new ProviderError("authentication_required", "Connection removed");
@@ -78,7 +79,14 @@ async function sideIO(
   };
   return {
     read: sourceAdapter(conn.provider, ctx, calendarId),
-    write: destAdapter(conn.provider, ctx, calendarId, profileId, timeZone),
+    write: destAdapter(
+      conn.provider,
+      ctx,
+      calendarId,
+      profileId,
+      timeZone,
+      copyUidRecorder(env, profileId),
+    ),
   };
 }
 

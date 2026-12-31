@@ -104,6 +104,10 @@ function PrivacyEn() {
           default descriptions, locations and attendees are not copied.
         </li>
         <li>
+          Calendar links (ICS) you add, stored encrypted and never shown again. The published
+          calendar is read at each synchronization and is not kept.
+        </li>
+        <li>
           For each signed-in session: the browser&apos;s User-Agent, the IP address and the
           approximate location (country and city) reported by Cloudflare, so you can see and end
           your sessions. They are kept only while the session is active.
@@ -215,6 +219,10 @@ function PrivacyIt() {
           Per ogni sessione di accesso: lo User-Agent del browser, l&apos;indirizzo IP e la
           posizione approssimativa (Paese e città) indicata da Cloudflare, per permetterti di vedere
           e chiudere le tue sessioni. Sono conservati solo finché la sessione è attiva.
+        </li>
+        <li>
+          I link calendario (ICS) che aggiungi, salvati cifrati e mai più mostrati. Il calendario
+          pubblicato viene letto a ogni sincronizzazione e non viene conservato.
         </li>
       </ul>
       <h2>Report via e-mail (facoltativo)</h2>

@@ -1,6 +1,6 @@
 {
   "name": "@traghetto/worker",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "@traghetto/core": "workspace:*",
     "@traghetto/database": "workspace:*",
     "@traghetto/provider-google": "workspace:*",
+    "@traghetto/provider-ics": "workspace:*",
     "@traghetto/provider-microsoft": "workspace:*",
     "@traghetto/security": "workspace:*",
     "@traghetto/shared": "workspace:*",

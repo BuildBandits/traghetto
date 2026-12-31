@@ -4,7 +4,7 @@
 -- ids: the owner is the user stored as instance_settings 'owner_user_id'.
 
 DELETE FROM users WHERE id = 'user-bob';
-DELETE FROM connections WHERE id IN ('conn-ms', 'conn-g');
+DELETE FROM connections WHERE id IN ('conn-ms', 'conn-g', 'conn-ics');
 DELETE FROM sync_profiles WHERE id IN ('prof-work', 'prof-family', 'prof-busy');
 
 UPDATE users SET display_name = 'Alice'
@@ -21,6 +21,12 @@ SELECT 'conn-ms', value, 'microsoft', '00000000-0000-0000-0000-000000000000:0000
 INSERT INTO connections (id, user_id, provider, provider_subject, display_name, email, access, granted_scopes, status, created_at, updated_at)
 SELECT 'conn-g', value, 'google', '100000000000000000001', 'Alice', 'alice@fabrikam.com', 'readwrite', '', 'active',
        strftime('%s','now') * 1000 - 86400000 * 40, strftime('%s','now') * 1000
+  FROM instance_settings WHERE key = 'owner_user_id';
+
+-- A calendar link (ADR 0015): stored with a placeholder provider, "kind" reads the ics_url column.
+INSERT INTO connections (id, user_id, provider, provider_subject, display_name, email, access, granted_scopes, status, created_at, updated_at, ics_url)
+SELECT 'conn-ics', value, 'google', 'ics:screenshots', 'Project calendar', NULL, 'read', '', 'active',
+       strftime('%s','now') * 1000 - 86400000 * 3, strftime('%s','now') * 1000, 'screenshot'
   FROM instance_settings WHERE key = 'owner_user_id';
 
 -- Side A is the source of a one-way profile.

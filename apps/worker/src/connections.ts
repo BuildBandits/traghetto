@@ -2,13 +2,14 @@ import {
   type AccessLevel,
   type OAuthAdapter,
   type ProviderId,
+  type SourceId,
   ProviderError,
   ReauthRequiredError,
 } from "@traghetto/core";
 import { googleOAuth, listGoogleCalendars, revokeGoogleToken } from "@traghetto/provider-google";
 import { listMicrosoftCalendars, microsoftOAuth } from "@traghetto/provider-microsoft";
 import { createPkcePair, randomToken, sha256Hex } from "@traghetto/security";
-import type { ConnectionSummary } from "@traghetto/shared";
+import type { CalendarSummary, ConnectionSummary } from "@traghetto/shared";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import * as z from "zod/mini";
@@ -65,13 +66,13 @@ export const connectionRoutes = new Hono<AppEnv>()
   .use(requireUser)
   .get("/", async (c) => {
     const { results } = await c.env.DB.prepare(
-      `SELECT id, provider, display_name, email, access, status, created_at
+      `SELECT id, kind AS provider, display_name, email, access, status, created_at
          FROM connections WHERE user_id = ? ORDER BY created_at`,
     )
       .bind(c.var.userId)
       .all<{
         id: string;
-        provider: ProviderId;
+        provider: SourceId;
         display_name: string | null;
         email: string | null;
         access: AccessLevel;
@@ -135,10 +136,10 @@ export const connectionRoutes = new Hono<AppEnv>()
   })
   .delete("/:id", async (c) => {
     const conn = await c.env.DB.prepare(
-      "SELECT id, provider FROM connections WHERE id = ? AND user_id = ?",
+      "SELECT id, kind AS provider FROM connections WHERE id = ? AND user_id = ?",
     )
       .bind(c.req.param("id"), c.var.userId)
-      .first<{ id: string; provider: ProviderId }>();
+      .first<{ id: string; provider: SourceId }>();
     if (!conn) return apiError(c, 404, "not_found", "Connection not found");
     await removeConnection(c.env, c.var.deps, c.var.userId, conn);
     return c.body(null, 204);
@@ -150,11 +151,14 @@ export const connectionRoutes = new Hono<AppEnv>()
     if (!body) return apiError(c, 400, "invalid_request", "access must be read or readwrite");
     const id = c.req.param("id");
     const conn = await c.env.DB.prepare(
-      "SELECT provider, granted_scopes FROM connections WHERE id = ? AND user_id = ?",
+      "SELECT kind AS provider, granted_scopes FROM connections WHERE id = ? AND user_id = ?",
     )
       .bind(id, c.var.userId)
-      .first<{ provider: ProviderId; granted_scopes: string }>();
+      .first<{ provider: SourceId; granted_scopes: string }>();
     if (!conn) return apiError(c, 404, "not_found", "Connection not found");
+    if (conn.provider === "ics") {
+      return apiError(c, 400, "invalid_request", "A calendar link is always read-only");
+    }
     if (
       body.access === "readwrite" &&
       missingScopes(adapters[conn.provider].scopesFor("readwrite"), conn.granted_scopes).length > 0
@@ -175,11 +179,23 @@ export const connectionRoutes = new Hono<AppEnv>()
   })
   .get("/:id/calendars", async (c) => {
     const conn = await c.env.DB.prepare(
-      "SELECT id, provider, status FROM connections WHERE id = ? AND user_id = ?",
+      "SELECT id, kind AS provider, status, display_name FROM connections WHERE id = ? AND user_id = ?",
     )
       .bind(c.req.param("id"), c.var.userId)
-      .first<{ id: string; provider: ProviderId; status: string }>();
+      .first<{ id: string; provider: SourceId; status: string; display_name: string | null }>();
     if (!conn) return apiError(c, 404, "not_found", "Connection not found");
+    if (conn.provider === "ics") {
+      // The connection is the calendar.
+      return c.json<CalendarSummary[]>([
+        {
+          provider: "ics",
+          id: conn.id,
+          name: conn.display_name ?? "",
+          isPrimary: true,
+          canWrite: false,
+        },
+      ]);
+    }
     if (conn.status !== "active") {
       return apiError(c, 409, "authentication_required", "Reconnect this account first");
     }
@@ -435,7 +451,7 @@ export async function removeConnection(
   env: Env,
   deps: Deps,
   userId: string,
-  conn: { id: string; provider: ProviderId },
+  conn: { id: string; provider: SourceId },
 ): Promise<void> {
   const shared = await env.DB.prepare(
     `SELECT 1 FROM connections c JOIN connections o ON o.provider = c.provider

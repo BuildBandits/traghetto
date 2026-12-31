@@ -23,13 +23,15 @@ export interface ProviderGuide {
   /** Microsoft only: optional tenant field. */
   tenantLabel?: string;
   notes: string[];
+  /** Microsoft only: a message for the IT department, for users who cannot register apps. */
+  itRequest?: (redirectUri: string) => string;
 }
 
 const en: Record<ProviderId, ProviderGuide> = {
   microsoft: {
     title: "Microsoft 365",
     intro:
-      "Register Traghetto as an application in Microsoft Entra ID. Use an account that is allowed to register applications: your work account if your organization permits it, or a separate free Microsoft Entra tenant.",
+      "Register Traghetto as an application in Microsoft Entra ID. For a work calendar, register it in your organization's directory. If you are not allowed to, ask your IT department with the message below the steps.",
     steps: [
       {
         text: "Open App registrations in the Microsoft Entra admin center and choose New registration.",
@@ -58,7 +60,23 @@ const en: Record<ProviderId, ProviderGuide> = {
     tenantLabel: "Directory (tenant) ID — only for single-tenant registrations",
     notes: [
       "Your organization may require an administrator to approve Traghetto before you can connect a work account. If sign-in reports that admin approval is required, ask your IT department; Traghetto cannot bypass this.",
+      "Registering the app in another directory usually does not help: by default, Microsoft requires an administrator of your organization to approve calendar access.",
     ],
+    itRequest: (redirectUri) => `Hello,
+
+I would like to connect my work calendar to Traghetto, an open-source calendar synchronization app (https://github.com/BuildBandits/traghetto) that runs on a self-hosted installation. Could you create an app registration for it in Microsoft Entra ID?
+
+- Name: Traghetto
+- Supported account types: accounts in this organizational directory only (single tenant)
+- Redirect URI (platform "Web"): ${redirectUri}
+- Microsoft Graph delegated permissions, with admin consent: Calendars.ReadWrite, offline_access, openid, profile
+- A client secret
+
+The permissions are delegated: the app acts as the signed-in user and has no access of its own to other mailboxes. You can also limit it to my account with "Assignment required" in the enterprise application.
+
+Please send me the application (client) ID and the directory (tenant) ID, and the client secret value with its expiry date through a secure channel.
+
+Thank you`,
   },
   google: {
     title: "Google Calendar",
@@ -118,7 +136,7 @@ const it: Record<ProviderId, ProviderGuide> = {
   microsoft: {
     title: "Microsoft 365",
     intro:
-      "Registra Traghetto come applicazione in Microsoft Entra ID. Usa un account che può registrare applicazioni: il tuo account di lavoro se l'organizzazione lo consente, oppure un tenant Microsoft Entra gratuito separato.",
+      "Registra Traghetto come applicazione in Microsoft Entra ID. Per un calendario di lavoro, registrala nella directory della tua organizzazione. Se non ti è consentito, chiedi al reparto IT con il messaggio che trovi sotto i passaggi.",
     steps: [
       {
         text: "Apri «App registrations» nel Microsoft Entra admin center e scegli «New registration».",
@@ -147,7 +165,23 @@ const it: Record<ProviderId, ProviderGuide> = {
     tenantLabel: "Directory (tenant) ID: solo per registrazioni single-tenant",
     notes: [
       "La tua organizzazione può richiedere che un amministratore approvi Traghetto prima di poter collegare un account di lavoro. Se l'accesso segnala che serve l'approvazione di un amministratore, rivolgiti al tuo reparto IT: Traghetto non può aggirare questo controllo.",
+      "Registrare l'app in un'altra directory di solito non aiuta: per impostazione predefinita Microsoft richiede che un amministratore della tua organizzazione approvi l'accesso ai calendari.",
     ],
+    itRequest: (redirectUri) => `Buongiorno,
+
+vorrei collegare il mio calendario di lavoro a Traghetto, un'app open source per la sincronizzazione dei calendari (https://github.com/BuildBandits/traghetto) che gira su un'installazione self-hosted. Potete creare una app registration in Microsoft Entra ID?
+
+- Nome: Traghetto
+- Supported account types: solo account di questa directory (single tenant)
+- Redirect URI (piattaforma «Web»): ${redirectUri}
+- Permessi delegati Microsoft Graph, con consenso dell'amministratore: Calendars.ReadWrite, offline_access, openid, profile
+- Un client secret
+
+I permessi sono delegati: l'app agisce come l'utente che ha eseguito l'accesso e non ha un accesso proprio ad altre caselle. Potete anche limitarla al mio account con «Assignment required» nella enterprise application.
+
+Vi chiedo di inviarmi l'Application (client) ID e il Directory (tenant) ID e, tramite un canale sicuro, il valore del client secret con la sua scadenza.
+
+Grazie`,
   },
   google: {
     title: "Google Calendar",

@@ -12,4 +12,4 @@ pnpm screenshots
 The run starts its own `wrangler dev` on port 8790 with state in `.wrangler/screenshots`
 (deleted on every run), signs in, seeds D1, and writes 24 PNGs (1280x800) to
 `scripts/screenshots/out/<lang>/<page>-<theme>.png`. A page showing an error alert fails the run.
-Copy the PNGs into the site repository's `public/assets/tour-v1/`.
+Copy the PNGs into the site repository's `public/assets/`, in a new `tour-vN/` folder.

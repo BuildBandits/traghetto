@@ -11,6 +11,7 @@ import {
   SESSION_COOKIE,
 } from "./auth";
 import { type AppEnv, apiError, type Deps } from "./context";
+import { icsRoutes } from "./ics/routes";
 import { connectionRoutes, oauthCallbackRoutes } from "./connections";
 import { secretsStatus } from "./instance";
 import { mfaRoutes } from "./mfa";
@@ -63,6 +64,7 @@ export function createApp(deps: Deps) {
   app.route("/v1/people", peopleRoutes);
   app.route("/v1/invitations", invitationRoutes);
   app.route("/v1/setup", setupRoutes);
+  app.route("/v1/connections", icsRoutes);
   app.route("/v1/connections", connectionRoutes);
   app.route("/v1/oauth", oauthCallbackRoutes);
   app.route("/v1/sync-profiles", profileRoutes);
