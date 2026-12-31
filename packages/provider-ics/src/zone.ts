@@ -212,9 +212,17 @@ export function zoneClock(defined: ReadonlyMap<string, Change[]> = new Map()) {
     return offsetAt(zone, Math.floor(instant / QUARTER) * QUARTER);
   };
   return {
+    /**
+     * Around a clock change the offset before it applies (RFC 5545, 3.3.5): a time that does not
+     * exist moves forward, and of a time that comes twice this is the first.
+     */
     toInstant(local: number, zone: string): number {
-      const guess = local - offset(zone, local);
-      return local - offset(zone, guess);
+      const before = offset(zone, local - DAY);
+      const early = local - before;
+      const after = offset(zone, early);
+      if (after === before) return early;
+      const late = local - after;
+      return offset(zone, late) === after ? late : early;
     },
     toLocal: (instant: number, zone: string): number => instant + offset(zone, instant),
   };

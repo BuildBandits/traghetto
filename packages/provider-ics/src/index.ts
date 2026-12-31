@@ -301,7 +301,8 @@ export function readFeed(
         const at = Date.parse(key);
         if (Number.isNaN(at)) return null;
         const id = `${master.uid}/${key}`;
-        return regular(at, at + 1000).find((e) => e.id === id) ?? null;
+        // From a little earlier: a time skipped by a clock change is found by its local hour.
+        return regular(at - 2 * 3_600_000, at + 1000).find((e) => e.id === id) ?? null;
       },
     };
   };

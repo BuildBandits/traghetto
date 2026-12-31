@@ -478,6 +478,41 @@ describe("time zones defined in the feed", () => {
     expect(performance.now() - began).toBeLessThan(1000);
   });
 
+  // RFC 5545, 3.3.5: the offset before the change applies in both cases.
+  it.each([
+    ["Eastern Standard Time", NEW_YORK_RULES, "20270314T013000", "2027-03-14T06:30:00Z"],
+    // 02:30 does not exist that day: 03:30.
+    ["Eastern Standard Time", NEW_YORK_RULES, "20270314T023000", "2027-03-14T07:30:00Z"],
+    ["Eastern Standard Time", NEW_YORK_RULES, "20270314T033000", "2027-03-14T07:30:00Z"],
+    ["W. Europe Standard Time", ROME_RULES, "20270328T023000", "2027-03-28T01:30:00Z"],
+    // 02:30 comes twice: the first one.
+    ["W. Europe Standard Time", ROME_RULES, "20271031T023000", "2027-10-31T00:30:00Z"],
+    ["W. Europe Standard Time", ROME_RULES, "20271031T033000", "2027-10-31T02:30:00Z"],
+    ["AUS Eastern Standard Time", SYDNEY_RULES, "20271003T023000", "2027-10-02T16:30:00Z"],
+    ["AUS Eastern Standard Time", SYDNEY_RULES, "20270404T023000", "2027-04-03T15:30:00Z"],
+  ])("reads a time near a clock change in %s", (tzid, rules, local, instant) => {
+    const e = event("UID:a", `DTSTART;TZID=${tzid}:${local}`);
+    const at = (text: string) =>
+      all(text).map((x) => x.start.kind === "dateTime" && x.start.dateTime);
+    expect(at(calendar(rules, e))).toEqual([instant]);
+    expect(at(calendar(e))).toEqual([instant]);
+  });
+
+  it("finds again the occurrence of a series whose time does not exist that day", () => {
+    const daily = event(
+      "UID:a",
+      "DTSTART;TZID=Eastern Standard Time:20270310T023000",
+      "RRULE:FREQ=DAILY;COUNT=10",
+    );
+    const feed = readFeed(
+      calendar(NEW_YORK_RULES, daily),
+      { timeMin: "2027-03-01T00:00:00Z", timeMax: "2027-04-01T00:00:00Z" },
+      { calendarId: "cal" },
+    );
+    expect(feed.events).toHaveLength(10);
+    for (const e of feed.events) expect(feed.find(e.id)).toEqual(e);
+  });
+
   it("does not trust a yearly rule for zones that changed theirs", () => {
     const rules = NEW_YORK_RULES.replace("Eastern Standard Time", "America/Vancouver")
       .replaceAll("-0500", "-0800")

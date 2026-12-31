@@ -62,4 +62,6 @@ limited period that moves forward, and no marker on the copies Traghetto made. T
   a Windows name, is trusted: the destination repeats series by the zone's real rules, and
   occurrences that differ would be cancelled. Every other definition, and zones without one yearly
   rule or whose rules changed lately, use the runtime.
+- A local time skipped by a clock change moves forward, and of a time that comes twice the first one
+  counts (RFC 5545, 3.3.5).
 - Bypassing an organization's policy is not a goal: where publishing is turned off, there is no link.
