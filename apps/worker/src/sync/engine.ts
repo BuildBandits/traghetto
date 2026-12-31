@@ -244,6 +244,7 @@ async function loadAndPlan(
   let singles = events;
   let mappingsForPlan = mappings;
   const occurrenceCopiesToRemove: MappingState[] = [];
+  let copiedSeries = 0;
   if (seriesMode) {
     const grouped = await groupSeries(events, options);
     const handled = grouped.groups.filter(
@@ -255,6 +256,11 @@ async function loadAndPlan(
     ];
     for (const g of grouped.groups) {
       const existing = bySource.get(g.masterId);
+      // A copy made by any profile is never copied again: nothing to announce or to look up.
+      if (!existing && g.instances.every((e) => e.copyOf !== undefined)) {
+        copiedSeries++;
+        continue;
+      }
       if (!existing || existing.hash !== g.hash) series.changed.push({ group: g, existing });
     }
     const inGroups = new Set(grouped.groups.map((g) => g.masterId));
@@ -271,6 +277,7 @@ async function loadAndPlan(
     series.obsolete = seriesRows.filter((m) => m.kind === "series");
   }
   const plan = await planOneWay(singles, mappingsForPlan, options);
+  if (copiedSeries > 0) plan.skipped.copy = (plan.skipped.copy ?? 0) + copiedSeries;
   for (const m of occurrenceCopiesToRemove)
     plan.removals.push({ mapping: m, reason: "series_master" });
   for (const [reason, n] of Object.entries(source.feed?.skipped ?? {})) {

@@ -281,6 +281,20 @@ describe("copying a calendar link", () => {
     const { preview } = await start("google");
     expect(preview).toMatchObject({ creates: 1, skipped: { copy: 2 } });
   });
+
+  it("does not announce a copied series found in the feed", async () => {
+    const weekly = "RRULE:FREQ=WEEKLY;COUNT=5";
+    w.event("s", 1, weekly);
+    await run((await start("google")).id);
+    const copyId = [...w.google.keys()][0]!;
+    w.source.clear();
+    w.event(`${copyId}@google.com`, 1, weekly);
+    w.event("mine", 2, weekly);
+    const { id, preview } = await start("google");
+    expect(preview).toMatchObject({ series: { create: 1 }, skipped: { copy: 1 } });
+    await run(id);
+    expect(w.google.size).toBe(2);
+  });
 });
 
 describe("events missing from the feed", () => {
