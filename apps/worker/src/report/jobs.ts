@@ -1,17 +1,16 @@
 import {
   composeReport,
   dueReportPeriod,
-  type ProviderId,
+  type SourceId,
   type ReportEvent,
   reportWindow,
 } from "@traghetto/core";
 import type { ReportCalendar, ReportJobMessage } from "@traghetto/shared";
-import { getAccessToken } from "../connections";
 import type { Deps } from "../context";
 import { mailSender, readChannel, setChannelReady } from "../mail/channel";
 import { MailError } from "../mail/sender";
 import { readSettings } from "../settings";
-import { sourceAdapter } from "../sync/adapters";
+import { openSource } from "../sync/open";
 import { Budget, countingFetch } from "../sync/engine";
 import { readReport, type ReportRow } from "./routes";
 
@@ -145,9 +144,9 @@ export async function buildReport(
   const calendars = JSON.parse(row.calendars) as ReportCalendar[];
   const connections = new Map(
     (
-      await env.DB.prepare("SELECT id, provider FROM connections WHERE user_id = ?")
+      await env.DB.prepare("SELECT id, kind AS provider FROM connections WHERE user_id = ?")
         .bind(row.user_id)
-        .all<{ id: string; provider: ProviderId }>()
+        .all<{ id: string; provider: SourceId }>()
     ).results.map((c) => [c.id, c.provider]),
   );
   const budget = new Budget(REPORT_CALL_BUDGET);
@@ -161,16 +160,17 @@ export async function buildReport(
     const provider = connections.get(cal.connectionId);
     try {
       if (!provider) throw new Error("connection removed");
-      const ctx = {
-        accessToken: await getAccessToken(
-          env,
-          { ...deps, fetch: counted },
-          cal.connectionId,
-          provider,
-        ),
-        fetch: counted,
-      };
-      const source = sourceAdapter(provider, ctx, cal.calendarId);
+      const source = await openSource(
+        env,
+        { ...deps, fetch: counted },
+        {
+          userId: row.user_id,
+          connection: { id: cal.connectionId, provider },
+          calendarId: cal.calendarId,
+          timeZone,
+        },
+        window,
+      );
       let page: string | undefined;
       for (let i = 0; i < MAX_PAGES_PER_CALENDAR && budget.left >= 1; i++) {
         const r = await source.list({ timeMin: window.timeMin, timeMax: window.timeMax }, page);
@@ -182,7 +182,8 @@ export async function buildReport(
         page = r.next;
         if (!page) break;
       }
-      if (page) incomplete.push(cal.name);
+      const { unsupported_recurrence = 0, unknown_zone = 0 } = source.feed?.skipped ?? {};
+      if (page || unsupported_recurrence + unknown_zone > 0) incomplete.push(cal.name);
     } catch {
       unreadable.push(cal.name);
     }

@@ -10,6 +10,12 @@ const LEASE_MS = 5 * 60 * 1000;
 const MAX_DISPATCH_PER_TICK = 50;
 const BACKOFF_MINUTES = 30;
 
+/**
+ * Cron ticks do not arrive at exact intervals. Without this margin, a tick a few milliseconds
+ * early skipped the profile until the next one: every 5 minutes became every 10.
+ */
+const TICK_JITTER_MS = 60_000;
+
 /** Central scheduler (ADR 0003): one queue message per due profile. */
 export async function dispatchDueProfiles(env: Env, now: number): Promise<number> {
   const { results } = await env.DB.prepare(
@@ -19,7 +25,7 @@ export async function dispatchDueProfiles(env: Env, now: number): Promise<number
         AND (next_run_at IS NULL OR next_run_at <= ?)
       ORDER BY next_run_at LIMIT ?`,
   )
-    .bind(now, MAX_DISPATCH_PER_TICK)
+    .bind(now + TICK_JITTER_MS, MAX_DISPATCH_PER_TICK)
     .all<{ id: string; sync_interval_minutes: number }>();
 
   if (results.length > 0) {
@@ -120,7 +126,16 @@ export async function processSyncMessage(env: Env, deps: Deps, msg: SyncJobMessa
       `UPDATE sync_profiles SET health_status = ?1, health_reason = ?2, last_run_at = ?3,
          next_run_at = COALESCE(?4, next_run_at), updated_at = ?3 WHERE id = ?5`,
     )
-      .bind(health, category, deps.now(), retryAt, profile.id)
+      .bind(
+        health,
+        // The answer about an empty calendar link holds until the deletion is finished.
+        retryAt && profile.health_reason === "empty_feed_confirmed"
+          ? profile.health_reason
+          : category,
+        deps.now(),
+        retryAt,
+        profile.id,
+      )
       .run();
     await recordRun(env, profile, msg.trigger, now, deps.now(), {
       outcome: "failed",

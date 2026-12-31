@@ -273,6 +273,9 @@ importers:
       '@traghetto/provider-google':
         specifier: workspace:*
         version: link:../../packages/provider-google
+      '@traghetto/provider-ics':
+        specifier: workspace:*
+        version: link:../../packages/provider-ics
       '@traghetto/provider-microsoft':
         specifier: workspace:*
         version: link:../../packages/provider-microsoft
@@ -316,6 +319,16 @@ importers:
       '@traghetto/security':
         specifier: workspace:*
         version: link:../security
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/provider-ics:
+    dependencies:
+      '@traghetto/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       vitest:
         specifier: 5.1.2

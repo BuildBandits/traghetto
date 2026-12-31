@@ -4,9 +4,11 @@
  */
 
 export type ProviderId = "microsoft" | "google";
+/** Where events can be read from: an account, or a published calendar link (read-only). */
+export type SourceId = ProviderId | "ics";
 
 export interface Calendar {
-  provider: ProviderId;
+  provider: SourceId;
   /** Provider calendar identifier, opaque. */
   id: string;
   name: string;
@@ -47,7 +49,7 @@ export interface Person {
 }
 
 export interface CalendarEvent {
-  provider: ProviderId;
+  provider: SourceId;
   calendarId: string;
   /** Provider event identifier, opaque. */
   id: string;

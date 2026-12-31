@@ -99,6 +99,9 @@ export class ProviderError extends Error {
       | "rate_limited"
       | "provider_unavailable"
       | "invalid_sync_cursor"
+      /** ICS link: gone, refused or not a calendar any more / not readable as a calendar. */
+      | "feed_unavailable"
+      | "feed_invalid"
       | "unexpected_error",
     message: string,
     readonly status?: number,

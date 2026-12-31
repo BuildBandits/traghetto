@@ -15,13 +15,26 @@ export function isStale(p: SyncProfileSummary): boolean {
 export type ProfileState =
   "needs_preview" | "confirm_deletes" | "reconnect" | "problem" | "stale" | "paused" | "in_sync";
 
+/** The run stopped and asks before deleting copies. */
+export function awaitsConfirmation(p: SyncProfileSummary): boolean {
+  return (
+    p.healthReason === "bulk_delete_confirmation" || p.healthReason === "empty_feed_confirmation"
+  );
+}
+
+/** What went wrong in the last run. An answer given to a question above is not a problem. */
+export function problemReason(p: SyncProfileSummary): string | null {
+  if (awaitsConfirmation(p) || p.healthReason?.endsWith("_confirmed")) return null;
+  return p.healthReason;
+}
+
 /** One state per profile, the most urgent first: what the UI shows and asks for next. */
 export function profileState(p: SyncProfileSummary): ProfileState {
-  if (p.healthReason === "bulk_delete_confirmation") return "confirm_deletes";
+  if (awaitsConfirmation(p)) return "confirm_deletes";
   if (p.health === "reauth_required") return "reconnect";
   if (!p.enabled) return p.previewedAt ? "paused" : "needs_preview";
   if (isStale(p)) return "stale";
-  if (p.health === "degraded" || p.healthReason) return "problem";
+  if (p.health === "degraded" || problemReason(p)) return "problem";
   return "in_sync";
 }
 

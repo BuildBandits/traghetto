@@ -1,4 +1,11 @@
-import { type ButtonHTMLAttributes, type ReactNode, useRef, useState } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { strings } from "./strings";
 
 // Fixed height: selects render 1px shorter than inputs with the same padding.
@@ -279,5 +286,48 @@ export function Pager({
         </li>
       </ul>
     </nav>
+  );
+}
+
+/**
+ * A modal window: full screen on a phone, centered on larger screens. Escape and the button close
+ * it; a click outside does not, so a form is not lost by accident. The content stays mounted, so
+ * what was typed is still there when it opens again.
+ */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (open && !d?.open) d?.showModal();
+    if (!open && d?.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      onClose={onClose}
+      className="m-0 h-dvh max-h-none w-screen max-w-none flex-col bg-surface text-ink backdrop:bg-black/50 open:flex sm:m-auto sm:h-fit sm:max-h-[88dvh] sm:w-full sm:max-w-2xl sm:rounded-xl sm:border sm:border-line"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <h2 id={id} className="text-lg font-semibold">
+          {title}
+        </h2>
+        <Button variant="secondary" onClick={() => ref.current?.close()}>
+          {strings.close}
+        </Button>
+      </div>
+      <div className="overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
+    </dialog>
   );
 }

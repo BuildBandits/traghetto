@@ -115,6 +115,37 @@ describe("report jobs", () => {
     expect(sent[0]!.text).not.toMatch(/new conflict/i);
   });
 
+  it("includes a calendar link, and says when part of it could not be read", async () => {
+    const link = "https://calendar.contoso.com/secret-token/calendar.ics";
+    const event = (uid: string, start: string) =>
+      ["BEGIN:VEVENT", `UID:${uid}`, `SUMMARY:Subject ${uid}`, start, "END:VEVENT"].join("\r\n");
+    const feed = (...events: string[]) =>
+      ["BEGIN:VCALENDAR", ...events, "END:VCALENDAR", ""].join("\r\n");
+    const good = event("one", "DTSTART:20261210T090000Z");
+    const odd = event("two", "DTSTART;TZID=Mars:20261210T110000");
+    const app = testApp(stubFetch({ [link]: () => new Response(feed(good)) }), () => NOW);
+    const cookie = await login(app);
+    const added = await app.request("/api/v1/connections/ics", {
+      method: "POST",
+      cookie,
+      json: { name: "Office", url: link },
+    });
+    const { id } = (await added.json()) as { id: string };
+    await env.DB.prepare("UPDATE email_reports SET calendars = ?")
+      .bind(JSON.stringify([{ connectionId: id, calendarId: id, name: "Office" }]))
+      .run();
+
+    await run({ [link]: () => new Response(feed(good)) });
+    expect(sent[0]!.text).toContain("Subject one");
+    const complete = sent[0]!.text;
+    await env.DB.prepare("UPDATE email_reports SET last_sent_period = NULL").run();
+    await run({ [link]: () => new Response(feed(good, odd)) });
+    expect(sent[1]!.text).toContain("Subject one");
+    expect(sent[1]!.text).not.toContain("Subject two");
+    expect(sent[1]!.text.length).toBeGreaterThan(complete.length);
+    expect(sent.map((m) => m.text).join()).not.toContain("secret-token");
+  });
+
   it("reads the calendars, drops copies and sends one e-mail", async () => {
     await run({
       [`${GOOGLE}calendar/v3/calendars/primary/events`]: () =>

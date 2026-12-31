@@ -21,7 +21,14 @@ import {
   useState,
 } from "react";
 import { api, ApiRequestError } from "./api";
-import { isStale, profileState, staleMinutes, stateTone } from "./profileState";
+import {
+  isStale,
+  profileState,
+  staleMinutes,
+  stateTone,
+  awaitsConfirmation,
+  problemReason,
+} from "./profileState";
 import { ProfileRoute } from "./ProfileRoute";
 import { formatWhen, useSettings } from "./userSettings";
 import { section, strings } from "./strings";
@@ -42,7 +49,8 @@ export function Profiles() {
     new Map<string, { since: string | null; at: number }>(),
   );
 
-  const [connections, setConnections] = useState<ConnectionSummary[]>([]);
+  // Null until loaded: nothing is blocked on a guess.
+  const [loaded, setConnections] = useState<ConnectionSummary[] | null>(null);
   const load = useCallback(() => {
     api<SyncProfileSummary[]>("/sync-profiles")
       .then(setProfiles)
@@ -80,6 +88,18 @@ export function Profiles() {
 
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!profiles) return <p>{strings.loading}</p>;
+  const connections = loaded ?? [];
+  // A one-way profile copies to a writable account of another provider (ADR 0008).
+  const usable = connections.filter((c) => c.status === "active");
+  const blocked =
+    !loaded ||
+    usable.some(
+      (dest) => dest.access === "readwrite" && usable.some((c) => c.provider !== dest.provider),
+    )
+      ? null
+      : connections.length > 0 && connections.every((c) => c.access !== "readwrite")
+        ? t.noWritableAccount
+        : t.needTwoAccounts;
   const readOnly = new Set(connections.filter((c) => c.access !== "readwrite").map((c) => c.id));
 
   // Enabled profiles that can start a manual run now.
@@ -107,9 +127,13 @@ export function Profiles() {
 
   return (
     <div className="space-y-4">
-      {connections.length > 0 && readOnly.size === connections.length && (
-        <div role="alert" className="rounded-xl border border-warn bg-warn-soft p-3.5 text-sm">
-          {t.noWritableAccount}
+      {blocked && (
+        <div
+          id="create-blocked"
+          role="alert"
+          className="rounded-xl border border-warn bg-warn-soft p-3.5 text-sm"
+        >
+          {blocked}
         </div>
       )}
       {!creating &&
@@ -125,7 +149,13 @@ export function Profiles() {
                 {t.runAll(runnable.length)}
               </Button>
             )}
-            <Button onClick={() => setCreating(true)}>{t.createButton}</Button>
+            <Button
+              disabled={!!blocked}
+              aria-describedby={blocked ? "create-blocked" : undefined}
+              onClick={() => setCreating(true)}
+            >
+              {t.createButton}
+            </Button>
           </>,
           actions,
         )}
@@ -222,7 +252,10 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
     api<ConnectionSummary[]>("/connections").then((list) => {
       const active = list.filter((c) => c.status === "active");
       setConnections(active);
-      setSourceConn(active.find((c) => c.provider === "microsoft")?.id ?? "");
+      setSourceConn(
+        (active.find((c) => c.provider === "microsoft") ?? active.find((c) => c.provider === "ics"))
+          ?.id ?? "",
+      );
       setDestConn(
         active.find((c) => c.provider === "google" && c.access === "readwrite")?.id ?? "",
       );
@@ -286,8 +319,7 @@ function CreateProfile({ onCreated, onCancel }: { onCreated: () => void; onCance
   };
 
   const label = (c: ConnectionSummary) => `${c.email ?? c.displayName ?? c.id}`;
-  const providerName = (c: ConnectionSummary) =>
-    c.provider === "microsoft" ? "Microsoft 365" : "Google";
+  const providerName = (c: ConnectionSummary) => t.providerName[c.provider];
 
   return (
     <Card>
@@ -545,6 +577,10 @@ function ProfileCard({
   }, [running, run?.status]);
   const elapsed = running ? Math.max(0, Math.round((Date.now() - run.since) / 1000)) : 0;
   const [preview, setPreview] = useState<SyncPreview | TwoWayPreview | null>(null);
+  // A scheduled run also makes a preview out of date, unless it ended before the preview was made.
+  useEffect(() => {
+    if (p.lastRunAt && p.previewedAt && p.lastRunAt > p.previewedAt) setPreview(null);
+  }, [p.lastRunAt, p.previewedAt]);
   const [duplicates, setDuplicates] = useState<DuplicateScan | null>(null);
   // Opened from the overview with ?edit=<id>: start in edit mode, once.
   const [editing, setEditing] = useState(
@@ -565,6 +601,8 @@ function ProfileCard({
     try {
       await api(`/sync-profiles/${p.id}${path}`, { method });
       if (path === "/run") onRun();
+      // The preview says what would happen; once it happens, it is out of date.
+      if (path !== "/pause") setPreview(null);
       onChange();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : t.actionFailed);
@@ -660,9 +698,9 @@ function ProfileCard({
           <span className="text-muted">{t.stepPreviewText}</span>
         </div>
       )}
-      {p.healthReason === "bulk_delete_confirmation" && (
+      {awaitsConfirmation(p) && (
         <div role="alert" className="mt-4 rounded-xl border border-warn bg-warn-soft p-3.5 text-sm">
-          <p>{t.bulkDelete}</p>
+          <p>{p.healthReason === "empty_feed_confirmation" ? t.emptyFeed : t.bulkDelete}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button variant="danger" disabled={busy} onClick={() => act("/confirm-deletes")}>
               {t.confirmDeletes}
@@ -675,9 +713,7 @@ function ProfileCard({
       )}
       {isStale(p) && <ErrorText>{t.stale(staleMinutes(p))}</ErrorText>}
       {!p.enabled && readOnlyWriter && <ErrorText>{t.readOnlyBlocked}</ErrorText>}
-      {p.enabled && p.healthReason && p.healthReason !== "bulk_delete_confirmation" && (
-        <ErrorText>{t.problem(p.healthReason)}</ErrorText>
-      )}
+      {p.enabled && problemReason(p) && <ErrorText>{t.problem(problemReason(p)!)}</ErrorText>}
 
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs tabular-nums">
         <dt className="text-muted">{t.lastRun}</dt>
@@ -1089,7 +1125,9 @@ function EditProfile({
         {t.name}
         <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
       </label>
-      <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
+      {p.source.provider !== "ics" && (
+        <CheckRow checked={twoWay} onChange={setTwoWay} label={t.twoWay} hint={t.twoWayNote} />
+      )}
       <Section title={t.wizard[1]!}>
         <label className="block text-sm">
           {t.recurrence}

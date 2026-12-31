@@ -38,7 +38,7 @@ export async function runCleanup(
   const fetchFn = countingFetch(deps, budget);
   const counted = { ...deps, fetch: fetchFn };
   const { results: conns } = await env.DB.prepare(
-    "SELECT id, provider, access FROM connections WHERE id IN (?, ?)",
+    "SELECT id, kind AS provider, access FROM connections WHERE id IN (?, ?)",
   )
     .bind(profile.a_connection_id, profile.b_connection_id)
     .all<{ id: string; provider: ProviderId; access: string }>();

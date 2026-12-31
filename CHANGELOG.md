@@ -4,22 +4,47 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
 ### Added
 
+- **Calendar links (ICS)** as a one-way source, for when your organization does not allow app
+  registrations: publish the calendar, add its link in **Accounts**, with instructions for Outlook,
+  and use it in a profile or in the e-mail report. The link is stored encrypted and never shown
+  again. Traghetto asks before deleting copies when the calendar behind the link is suddenly empty,
+  and keeps the copies of past events (migration 0022, ADR 0015).
 - A **Help** link in the sidebar, next to Privacy and Terms, opens the documentation in your
   language.
 - An address that does not exist shows a "Page not found" page instead of the Overview.
+- The Microsoft 365 setup has a ready-made message for your IT department, for when you are not
+  allowed to register applications.
 
 ### Changed
 
+- **Accounts** starts with one tile per source, with its state (connected, reconnect needed, not
+  connected, not set up). A tile opens a window with the setup guide or the sign-in, full screen on a
+  phone; what you typed is kept if you close it before saving. An account whose access expired has
+  its own **Reconnect** button. A connected tile says **Add another**: every source takes more than
+  one account or link.
+- **New** on the **Profiles** page is disabled until the accounts a profile needs are connected, and
+  the page says what is missing.
+- The Microsoft 365 setup no longer suggests a separate Microsoft Entra tenant for a work calendar:
+  by default an administrator of your organization still has to approve calendar access.
 - The privacy policy and terms follow your language when you are signed in. Signed out, they are in
   English.
 - The Traghetto icon in the sidebar opens the product website instead of the GitHub repository.
 - In Italian the sidebar says **Profili**; the page keeps its full title, **Profili di
   sincronizzazione**.
-
 - The button that opens a new sync profile on the **Profiles** page now just says **New**; the
   form keeps its full title.
+
+### Fixed
+
+- Profiles run at the interval you chose. A scheduler tick a few milliseconds early used to skip a
+  profile until the next one, so "every 5 minutes" was often every 10.
+- The preview no longer lists series that are Traghetto copies as series to create. The sync already
+  skipped them; they now count as skipped copies.
+- The preview result goes away once the profile runs, instead of still listing events to create.
 
 ## [0.8.2] - 2026-12-13
 
