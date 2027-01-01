@@ -4,6 +4,14 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.9.1] - 2027-01-01
+
+### Changed
+
+- Updated dependencies, among them Hono 5.0.6, Vite 8.4.6, Wrangler 4.177.0 and the Titillium Web
+  font 6.0.0. Font files are always served as separate files, as the Content Security Policy
+  requires. No change to how Traghetto works.
+
 ## [0.9.0] - 2026-12-31
 
 ### Added
