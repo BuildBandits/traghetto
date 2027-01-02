@@ -10,6 +10,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261223.1"
+    "@cloudflare/workers-types": "5.20261227.1"
   }
 }
